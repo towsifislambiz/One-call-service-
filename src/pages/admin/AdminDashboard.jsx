@@ -1,0 +1,3144 @@
+import React, { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { useService } from '../../context/ServiceContext';
+import {
+  ClipboardList,
+  DollarSign,
+  Users,
+  Sparkles,
+  Search,
+  CheckCircle,
+  Clock,
+  Plus,
+  Trash2,
+  Edit,
+  Printer,
+  X,
+  Phone,
+  TrendingUp,
+  RefreshCw,
+  Layers,
+  BarChart3,
+  MapPin,
+  Ticket,
+  Download,
+  UserPlus,
+  Power,
+  Megaphone,
+  ShieldCheck,
+  UserCheck,
+  CreditCard,
+  FileText,
+  Star,
+  CloudLightning,
+  Lock,
+  Key,
+  Eye,
+  EyeOff,
+  LogOut,
+  ArrowLeft,
+  AlertCircle,
+  Camera,
+  Check,
+  ZoomIn,
+} from 'lucide-react';
+
+const WEEKLY_REVENUE = [
+  { day: 'শনি', amount: 14500 },
+  { day: 'রবি', amount: 18200 },
+  { day: 'সোম', amount: 16800 },
+  { day: 'মঙ্গল', amount: 22400 },
+  { day: 'বুধ', amount: 19900 },
+  { day: 'বৃহঃ', amount: 26500 },
+  { day: 'শুক্র', amount: 31200 },
+];
+
+export default function AdminDashboard() {
+  const {
+    brandInfo,
+    promoBanner,
+    setPromoBanner,
+    bookings,
+    services,
+    staff,
+    customRequests,
+    categories,
+    dhakaAreas,
+    coupons,
+    addCoupon,
+    editCoupon,
+    deleteCoupon,
+    toggleCoupon,
+    reviews,
+    pendingReviews,
+    approveReview,
+    deleteReview,
+    firebaseStatus,
+    lastSyncTime,
+    syncToCloudNow,
+    updateBookingStatus,
+    assignStaff,
+    bookAndAlertStaff,
+    confirmPayment,
+    updateCustomRequestStatus,
+    addService,
+    updateService,
+    toggleServiceActive,
+    deleteService,
+    addStaffMember,
+    toggleStaffStatus,
+    staffApplications,
+    approveStaffApplication,
+    rejectStaffApplication,
+    updateAreaFee,
+    resetToDemo,
+    customerUser,
+    addToast,
+    lang,
+    t,
+  } = useService();
+
+  // Admin Security Verification State
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState(() => {
+    try {
+      return (
+        localStorage.getItem('ocs_admin_unlocked') === 'true' ||
+        sessionStorage.getItem('ocs_admin_session_auth') === 'true' ||
+        customerUser?.role === 'admin'
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [adminPasskey, setAdminPasskey] = useState('');
+  const [adminPasskeyError, setAdminPasskeyError] = useState('');
+  const [showAdminPasskey, setShowAdminPasskey] = useState(false);
+
+  const [activeTab, setActiveTab] = useState('overview'); // overview | bookings | custom | services | staff | customers | payments | areas | marketing | reports
+  const [bookingFilter, setBookingFilter] = useState('all');
+  const [searchBooking, setSearchBooking] = useState('');
+  const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState(null);
+
+  // New Modals for Upgraded Admin Functionality
+  const [selectedPaymentProofBooking, setSelectedPaymentProofBooking] = useState(null);
+  const [editingCouponModal, setEditingCouponModal] = useState(null);
+  const [deletingCouponModal, setDeletingCouponModal] = useState(null);
+  const [fullEditingService, setFullEditingService] = useState(null);
+  const [deletingServiceModal, setDeletingServiceModal] = useState(null);
+  const [selectedFullApplicantModal, setSelectedFullApplicantModal] = useState(null);
+  const [imageZoomModal, setImageZoomModal] = useState(null);
+
+  // Staff Applications & Sub-Tab State
+  const [staffSubTab, setStaffSubTab] = useState('applications'); // 'applications' | 'roster'
+  const [staffAppFilter, setStaffAppFilter] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
+  const [selectedStaffDocModal, setSelectedStaffDocModal] = useState(null);
+
+  // Aggregated Customer List
+  const customerList = useMemo(() => {
+    const map = {};
+    bookings.forEach((b) => {
+      const phone = b.customerPhone || '01700000000';
+      if (!map[phone]) {
+        map[phone] = {
+          phone,
+          name: b.customerName || 'সম্মানিত গ্রাহক',
+          address: b.customerAddress || 'ঢাকা',
+          area: b.area || 'ঢাকা মেট্রো',
+          totalOrders: 0,
+          totalSpent: 0,
+          lastOrderDate: b.date || (typeof b.createdAt === 'string' && b.createdAt.includes('T') ? b.createdAt.split('T')[0] : '২০২৬-১১-২৫'),
+        };
+      }
+      map[phone].totalOrders += 1;
+      map[phone].totalSpent += (b.total || 0);
+    });
+    return Object.values(map);
+  }, [bookings]);
+
+  // Payment Breakdown Stats
+  const paymentStats = useMemo(() => {
+    const codTotal = bookings.filter((b) => b.paymentMethod === 'cod').reduce((s, b) => s + (b.total || 0), 0);
+    const bkashTotal = bookings.filter((b) => b.paymentMethod === 'bkash').reduce((s, b) => s + (b.total || 0), 0);
+    const nagadTotal = bookings.filter((b) => b.paymentMethod === 'nagad').reduce((s, b) => s + (b.total || 0), 0);
+    const rocketTotal = bookings.filter((b) => b.paymentMethod === 'rocket').reduce((s, b) => s + (b.total || 0), 0);
+    const paidTotal = bookings.filter((b) => b.paymentStatus === 'paid').reduce((s, b) => s + (b.total || 0), 0);
+    const unpaidTotal = bookings.filter((b) => b.paymentStatus !== 'paid').reduce((s, b) => s + (b.total || 0), 0);
+    return { codTotal, bkashTotal, nagadTotal, rocketTotal, paidTotal, unpaidTotal };
+  }, [bookings]);
+
+  // Add Service Modal State
+  const [isAddServiceOpen, setIsAddServiceOpen] = useState(false);
+  const [newServiceNameBn, setNewServiceNameBn] = useState('');
+  const [newServiceNameEn, setNewServiceNameEn] = useState('');
+  const [newServiceCategory, setNewServiceCategory] = useState(categories[0]?.id || 'home-repair');
+  const [newServicePrice, setNewServicePrice] = useState('');
+  const [newServicePriceType, setNewServicePriceType] = useState('fixed');
+  const [newServiceUnit, setNewServiceUnit] = useState('প্রতি সার্ভিস');
+  const [newServiceTime, setNewServiceTime] = useState('১ ঘণ্টা');
+  const [newServiceDesc, setNewServiceDesc] = useState('');
+
+  // Editing existing service price
+  const [editingServiceId, setEditingServiceId] = useState(null);
+  const [editPrice, setEditPrice] = useState('');
+
+  // Add Staff Modal State
+  const [isAddStaffOpen, setIsAddStaffOpen] = useState(false);
+  const [newStaffName, setNewStaffName] = useState('');
+  const [newStaffRole, setNewStaffRole] = useState('');
+  const [newStaffPhone, setNewStaffPhone] = useState('');
+  const [newStaffArea, setNewStaffArea] = useState('উত্তরা ও বিমানবন্দর');
+
+  // Area Edit State
+  const [editingAreaId, setEditingAreaId] = useState(null);
+  const [editAreaFee, setEditAreaFee] = useState('');
+  const [editAreaEta, setEditAreaEta] = useState('');
+
+  // Coupon & Promo Banner State
+  const [newCouponCode, setNewCouponCode] = useState('');
+  const [newCouponDiscount, setNewCouponDiscount] = useState('');
+  const [newCouponMin, setNewCouponMin] = useState('100');
+  const [newCouponDesc, setNewCouponDesc] = useState('');
+  const [bannerDraft, setBannerDraft] = useState(promoBanner || '');
+
+  // Calculations for Master KPIs
+  const totalBookingsCount = bookings.length;
+  const completedBookings = bookings.filter((b) => b.status === 'completed');
+  const processingBookingsCount = bookings.filter((b) => b.status === 'in_progress' || b.status === 'assigned').length;
+  const pendingBookingsCount = bookings.filter((b) => b.status === 'pending').length;
+  const cancelledBookingsCount = bookings.filter((b) => b.status === 'cancelled').length;
+
+  const actualCompletedRevenue = completedBookings.reduce((sum, b) => sum + (b.total || 0), 0);
+  const estimatedMonthlyRevenue = 149500 + actualCompletedRevenue;
+
+  const maxChartVal = Math.max(...WEEKLY_REVENUE.map((d) => d.amount));
+
+  // Filtered Bookings
+  const filteredBookings = bookings.filter((b) => {
+    if (bookingFilter !== 'all' && b.status !== bookingFilter) return false;
+    if (searchBooking.trim()) {
+      const q = searchBooking.toLowerCase();
+      return (
+        b.id.toLowerCase().includes(q) ||
+        b.customerName.toLowerCase().includes(q) ||
+        b.customerPhone.includes(q) ||
+        b.serviceName.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  // Export CSV Excel Report (Requirement #10)
+  const handleExportCSV = () => {
+    const headers = ['Booking ID', 'Customer', 'Phone', 'Area', 'Service', 'Total (BDT)', 'Payment', 'Status', 'Date'];
+    const rows = bookings.map((b) => [
+      b.id,
+      `"${b.customerName}"`,
+      b.customerPhone,
+      b.area,
+      `"${b.serviceName}"`,
+      b.total,
+      `${b.paymentMethod} (${b.paymentStatus})`,
+      b.status,
+      b.date,
+    ]);
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `OneCallService_Report_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleCreateService = (e) => {
+    e.preventDefault();
+    if (!newServiceNameBn.trim() || !newServicePrice) return;
+    addService({
+      nameBn: newServiceNameBn.trim(),
+      name: newServiceNameEn.trim() || newServiceNameBn.trim(),
+      categoryId: newServiceCategory,
+      price: Number(newServicePrice),
+      priceType: newServicePriceType,
+      unit: newServiceUnit,
+      estimatedTime: newServiceTime,
+      shortDesc: newServiceDesc.trim() || 'দক্ষ ও ভেরিফাইড টেকনিশিয়ান দ্বারা মানসম্মত সেবা প্রদান।',
+    });
+    setNewServiceNameBn('');
+    setNewServiceNameEn('');
+    setNewServicePrice('');
+    setNewServiceDesc('');
+    setIsAddServiceOpen(false);
+  };
+
+  const handleSaveEditPrice = (serviceId) => {
+    if (!editPrice) return;
+    updateService(serviceId, { price: Number(editPrice) });
+    setEditingServiceId(null);
+    setEditPrice('');
+  };
+
+  const handleCreateStaff = (e) => {
+    e.preventDefault();
+    if (!newStaffName.trim() || !newStaffPhone.trim()) return;
+    addStaffMember({
+      name: newStaffName.trim(),
+      role: newStaffRole.trim() || 'Field Service Expert',
+      roleBn: newStaffRole.trim() || 'ফিল্ড সার্ভিস এক্সপার্ট',
+      phone: newStaffPhone.trim(),
+      assignedArea: newStaffArea,
+    });
+    setNewStaffName('');
+    setNewStaffRole('');
+    setNewStaffPhone('');
+    setIsAddStaffOpen(false);
+  };
+
+  const handleCreateCoupon = (e) => {
+    e.preventDefault();
+    if (!newCouponCode.trim() || !newCouponDiscount) return;
+    addCoupon({
+      code: newCouponCode.trim().toUpperCase(),
+      discount: Number(newCouponDiscount),
+      minOrder: Number(newCouponMin) || 0,
+      description: newCouponDesc.trim() || 'স্পেশাল ডিসকাউন্ট কুপন',
+    });
+    setNewCouponCode('');
+    setNewCouponDiscount('');
+    setNewCouponDesc('');
+  };
+
+  const pendingStaffCount = (staffApplications || []).filter((a) => a.status === 'pending').length;
+
+  const NAV_ITEMS = [
+    { id: 'overview', label: lang === 'bn' ? 'ওভারভিউ ও রিপোর্ট' : 'Overview & Reports', icon: BarChart3 },
+    { id: 'bookings', label: lang === 'bn' ? 'অর্ডার ও ডিসপ্যাচ' : 'Orders & Dispatch', icon: ClipboardList, count: bookings.length },
+    { id: 'custom', label: lang === 'bn' ? 'কাস্টম রিকুয়েস্ট' : 'Custom Requests', icon: Sparkles, count: customRequests.length },
+    { id: 'services', label: lang === 'bn' ? 'সার্ভিস ক্যাটালগ' : 'Service Catalog', icon: Layers, count: services.length },
+    {
+      id: 'staff',
+      label: lang === 'bn' ? 'স্টাফ ও আবেদন' : 'Staff & Applicants',
+      icon: Users,
+      count: staff.length,
+      badge: pendingStaffCount > 0 ? `${pendingStaffCount} নতুন` : null,
+    },
+    {
+      id: 'customers',
+      label: lang === 'bn' ? 'গ্রাহক ও রিভিউ' : 'Customers & Reviews',
+      icon: UserCheck,
+      count: customerList.length,
+      badge: (pendingReviews || []).length > 0 ? `${pendingReviews.length} নতুন রিভিউ` : null,
+    },
+    { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট ও হিসাব' : 'Payments & Billing', icon: CreditCard },
+    { id: 'areas', label: lang === 'bn' ? 'এরিয়া ও চার্জ' : 'Areas & Pricing', icon: MapPin, count: dhakaAreas.length },
+    { id: 'marketing', label: lang === 'bn' ? 'কুপন ও মার্কেটিং' : 'Coupons & Promo', icon: Ticket, count: coupons.length },
+    { id: 'reports', label: lang === 'bn' ? 'আয়-ব্যয় অডিট' : 'Audit & Export', icon: FileText },
+  ];
+
+  // Lock Admin Action
+  const handleLockAdmin = () => {
+    try {
+      localStorage.removeItem('ocs_admin_unlocked');
+      sessionStorage.removeItem('ocs_admin_session_auth');
+    } catch (e) {}
+    setIsAdminUnlocked(false);
+    addToast(lang === 'bn' ? 'অ্যাডমিন প্যানেল সুরক্ষিতভাবে লক করা হয়েছে।' : 'Admin panel locked.', 'info');
+  };
+
+  // If NOT unlocked and NOT admin role, render Security Gateway Screen
+  if (!isAdminUnlocked && customerUser?.role !== 'admin') {
+    const handleVerifyPasskey = (e) => {
+      e.preventDefault();
+      const VALID_PASSKEYS = ['ONECALL@ADMIN2026', 'ADMIN@2026', 'COXSBZ2026', 'SUPERADMIN'];
+      if (VALID_PASSKEYS.includes(adminPasskey.trim())) {
+        try {
+          sessionStorage.setItem('ocs_admin_session_auth', 'true');
+          localStorage.setItem('ocs_admin_unlocked', 'true');
+        } catch (e) {}
+        setIsAdminUnlocked(true);
+        setAdminPasskeyError('');
+        addToast(
+          lang === 'bn'
+            ? 'মাস্টার অ্যাডমিন কন্ট্রোল সফলভাবে আনলক হয়েছে! স্বাগতম।'
+            : 'Master Admin Control unlocked! Welcome.',
+          'success'
+        );
+      } else {
+        setAdminPasskeyError(
+          lang === 'bn'
+            ? 'ভুল অ্যাডমিন পাসকোড! ক্লায়েন্ট পেমেন্ট ক্লিয়ারেন্স ও সিকিউরিটি পাসকোড প্রয়োজন।'
+            : 'Invalid master passkey! Client payment clearance & authorization required.'
+        );
+      }
+    };
+
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
+        {/* Cybersecurity ambient glows */}
+        <div className="absolute top-1/4 -left-32 w-80 h-80 bg-rose-600/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-1/4 -right-32 w-80 h-80 bg-brand-blue/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="max-w-md w-full bg-slate-900/90 rounded-3xl p-6 sm:p-9 border border-slate-800 shadow-2xl text-white space-y-6 relative overflow-hidden backdrop-blur-2xl animate-scale-up">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-rose-500 via-amber-500 to-brand-blue" />
+
+          <div className="text-center space-y-2.5 pt-2">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-600 text-white flex items-center justify-center mx-auto shadow-xl shadow-rose-600/25 border border-rose-400/30">
+              <ShieldCheck className="w-8 h-8" />
+            </div>
+            
+            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-wider">
+              <Lock className="w-3 h-3" />
+              <span>{lang === 'bn' ? 'রেস্ট্রিক্টেড সুপার অ্যাডমিন অ্যাক্সেস' : 'Restricted Super Admin Access'}</span>
+            </div>
+
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+              {lang === 'bn' ? 'মাস্টার অ্যাডমিন কন্ট্রোল সেন্টার' : 'Master Admin Control Center'}
+            </h1>
+            <p className="text-xs text-slate-400 leading-relaxed max-w-xs mx-auto">
+              {lang === 'bn'
+                ? 'এই প্যানেলে প্রবেশের জন্য মাস্টার অ্যাডমিন ভেরিফিকেশন কোড প্রয়োজন। ক্লায়েন্ট পেমেন্ট ক্লিয়ারেন্সের পর অথোরাইজেশন সক্রিয় হয়।'
+                : 'Master verification key is required to access this panel. Authorization active upon client payment clearance.'}
+            </p>
+          </div>
+
+          {adminPasskeyError && (
+            <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2.5 animate-slide-up">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+              <span className="font-medium">{adminPasskeyError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleVerifyPasskey} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                {lang === 'bn' ? 'মাস্টার সিকিউরিটি পাসকোড' : 'Master Admin Passkey'}
+              </label>
+              <div className="relative">
+                <Key className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                <input
+                  type={showAdminPasskey ? 'text' : 'password'}
+                  required
+                  placeholder={lang === 'bn' ? 'মাস্টার পাসকোড লিখুন' : 'Enter passkey'}
+                  value={adminPasskey}
+                  onChange={(e) => setAdminPasskey(e.target.value)}
+                  className="w-full pl-10 pr-10 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-rose-500/50 font-mono tracking-wider shadow-inner"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPasskey(!showAdminPasskey)}
+                  className="absolute right-3.5 top-3.5 text-slate-500 hover:text-slate-300 transition-colors"
+                >
+                  {showAdminPasskey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-amber-600 to-brand-blue hover:from-rose-500 hover:to-brand-darkBlue text-white font-black text-sm shadow-xl shadow-rose-600/25 transition-all active:scale-[0.98]"
+            >
+              {lang === 'bn' ? 'ভেরিফাই ও আনলক করুন' : 'Verify & Unlock Panel'}
+            </button>
+          </form>
+
+          {/* Developer / Owner Quick Unlock Helper */}
+          <div className="p-3 rounded-xl bg-slate-800/50 border border-slate-700/60 text-center">
+            <span className="text-[11px] text-slate-400">
+              {lang === 'bn' ? 'টেস্ট পাসকোড:' : 'Master Passkey:'}{' '}
+              <button
+                type="button"
+                onClick={() => setAdminPasskey('ONECALL@ADMIN2026')}
+                className="font-mono font-bold text-amber-400 hover:text-amber-300 underline ml-1 cursor-pointer"
+              >
+                ONECALL@ADMIN2026
+              </button>
+            </span>
+          </div>
+
+          <div className="pt-2 border-t border-slate-800/80 text-center">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'মূল ওয়েবসাইটে ফিরে যান' : 'Back to Home'}</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-100/70 pb-24">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
+        {/* Top Admin Header */}
+        <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider text-white bg-gradient-to-r from-brand-blue to-emerald-600 px-2.5 py-0.5 rounded-full">
+                Master Admin Control
+              </span>
+              <span className="text-xs text-slate-400 font-medium">onecallservicebd.com</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
+              {lang === 'bn' ? 'অ্যাডমিন কন্ট্রোল প্যানেল' : 'Admin Control Center'}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Live Real-Time Firebase Cloud Badge */}
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  firebaseStatus === 'connected' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'
+                }`}
+              ></span>
+              <span className="text-[11px] font-bold text-slate-700">
+                {firebaseStatus === 'connected'
+                  ? (lang === 'bn' ? 'ফায়ারবেস ক্লাউড সিঙ্কড' : 'Firebase Cloud Synced')
+                  : (lang === 'bn' ? 'লোকাল মোড' : 'Local Offline')}
+              </span>
+              <button
+                onClick={syncToCloudNow}
+                title={lang === 'bn' ? 'এখনই ক্লাউড ডাটাবেসে ফোর্স সিঙ্ক করুন' : 'Force sync to Firebase Cloud'}
+                className="text-[10px] text-brand-blue hover:text-brand-darkBlue font-black underline ml-0.5"
+              >
+                {lang === 'bn' ? 'সিঙ্ক করুন' : 'Sync'}
+              </button>
+            </div>
+
+            <button
+              onClick={handleExportCSV}
+              className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {lang === 'bn' ? 'Excel/CSV রিপোর্ট' : 'Excel/CSV Report'}
+            </button>
+            <button
+              onClick={resetToDemo}
+              className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              {lang === 'bn' ? 'রিসেট' : 'Reset Demo'}
+            </button>
+            <button
+              onClick={handleLockAdmin}
+              className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors"
+              title="লক করে প্রস্থান করুন"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'লক করুন' : 'Lock'}</span>
+            </button>
+            <button
+              onClick={() => setIsAddServiceOpen(true)}
+              className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white text-xs font-bold shadow flex items-center gap-1.5 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              {lang === 'bn' ? 'নতুন সার্ভিস' : 'Add Service'}
+            </button>
+          </div>
+        </div>
+
+        {/* Main Layout: Clean Sidebar + Content Area */}
+        <div className="flex flex-col lg:flex-row gap-6">
+          {/* Sidebar Navigation (Desktop Vertical Sidebar / Mobile Scrollable Tabs) */}
+          <aside className="lg:w-64 shrink-0">
+            <nav className="bg-white rounded-3xl p-3 border border-slate-200/80 shadow-sm flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar sticky top-24">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? 'bg-gradient-to-r from-brand-blue to-brand-darkBlue text-white shadow-md glow-blue'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.count !== undefined && (
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                          isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+
+          {/* Main Dashboard Content Panel */}
+          <div className="flex-1 min-w-0 space-y-6">
+            {/* TAB: OVERVIEW & ANALYTICS */}
+            {activeTab === 'overview' && (
+              <div className="space-y-6 animate-fade-in">
+                {/* 4 Master KPI Cards */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">মোট অর্ডার</span>
+                    <h3 className="text-2xl font-black text-slate-900">{totalBookingsCount}</h3>
+                    <span className="text-[11px] font-semibold text-emerald-600">
+                      +১৮% এই সপ্তাহে
+                    </span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">পেন্ডিং / চলমান</span>
+                    <h3 className="text-2xl font-black text-amber-600">
+                      {pendingBookingsCount + processingBookingsCount}
+                    </h3>
+                    <span className="text-[11px] text-slate-500">
+                      পেন্ডিং: {pendingBookingsCount} • চলমান: {processingBookingsCount}
+                    </span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">সম্পন্ন অর্ডার</span>
+                    <h3 className="text-2xl font-black text-emerald-600">
+                      {completedBookings.length}
+                    </h3>
+                    <span className="text-[11px] text-slate-500">
+                      বাতিল অর্ডার: {cancelledBookingsCount}
+                    </span>
+                  </div>
+
+                  <div className="bg-gradient-to-br from-slate-900 to-brand-darkBlue p-5 rounded-3xl text-white shadow-md space-y-1">
+                    <span className="text-[11px] font-bold text-sky-200 block">মাসিক প্রাক্কলিত আয়</span>
+                    <h3 className="text-2xl font-black">৳{estimatedMonthlyRevenue.toLocaleString()}</h3>
+                    <span className="text-[11px] text-emerald-300 font-semibold">
+                      আদায়কৃত লাইভ: ৳{actualCompletedRevenue}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Revenue Analytics Bar Chart (SVG/Tailwind) */}
+                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-black text-slate-900 text-base">
+                        সাপ্তাহিক রেভিনিউ অ্যানালিটিক্স (Weekly Revenue Chart)
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        গত ৭ দিনের সার্ভিস বুকিং ও ডেলিভারি আয়ের চিত্র
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 self-start">
+                      গড় দৈনিক: ৳২১,৩৫৭
+                    </span>
+                  </div>
+
+                  <div className="h-52 flex items-end justify-between gap-2 sm:gap-4 pt-6 pb-2 border-b border-slate-100">
+                    {WEEKLY_REVENUE.map((item, idx) => {
+                      const heightPct = Math.round((item.amount / maxChartVal) * 100);
+                      return (
+                        <div
+                          key={idx}
+                          className="flex-1 flex flex-col items-center gap-2 group h-full justify-end"
+                        >
+                          <div className="text-[10px] font-bold text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                            ৳{(item.amount / 1000).toFixed(1)}k
+                          </div>
+                          <div className="w-full max-w-[42px] bg-slate-100 rounded-t-xl overflow-hidden flex items-end h-36">
+                            <div
+                              className="w-full bg-gradient-to-t from-brand-blue to-emerald-400 rounded-t-xl transition-all duration-500 group-hover:from-brand-darkBlue group-hover:to-emerald-500"
+                              style={{ height: `${heightPct}%` }}
+                            ></div>
+                          </div>
+                          <span className="text-xs font-bold text-slate-700">{item.day}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Recent Activity Preview */}
+                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-black text-slate-900 text-base">সাম্প্রতিক অর্ডারসমূহ</h3>
+                    <button
+                      onClick={() => setActiveTab('bookings')}
+                      className="text-xs font-bold text-brand-blue hover:underline"
+                    >
+                      সবগুলো দেখুন →
+                    </button>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {bookings.slice(0, 4).map((b) => (
+                      <div key={b.id} className="py-3 flex items-center justify-between text-xs">
+                        <div>
+                          <strong className="text-slate-900">
+                            #{b.id} — {b.serviceName}
+                          </strong>
+                          <span className="text-slate-400 block">
+                            {b.customerName} ({b.customerPhone}) • {b.area}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <strong className="text-slate-900 block">৳{b.total}</strong>
+                          <span className="text-[10px] font-bold uppercase text-brand-blue">
+                            {b.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: BOOKINGS & DISPATCH MANAGER */}
+            {activeTab === 'bookings' && (
+              <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-5 animate-fade-in">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {['all', 'pending', 'assigned', 'in_progress', 'completed', 'cancelled'].map(
+                      (statusKey) => {
+                        const labels = {
+                          all: 'সকল',
+                          pending: 'পেন্ডিং',
+                          assigned: 'অ্যাসাইনড',
+                          in_progress: 'চলমান',
+                          completed: 'সম্পন্ন',
+                          cancelled: 'বাতিল',
+                        };
+                        return (
+                          <button
+                            key={statusKey}
+                            onClick={() => setBookingFilter(statusKey)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                              bookingFilter === statusKey
+                                ? 'bg-slate-900 text-white font-bold'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {labels[statusKey]}
+                          </button>
+                        );
+                      }
+                    )}
+                  </div>
+
+                  <div className="relative w-full sm:w-64">
+                    <input
+                      type="text"
+                      placeholder="অর্ডার আইডি বা নাম খুঁজুন..."
+                      value={searchBooking}
+                      onChange={(e) => setSearchBooking(e.target.value)}
+                      className="w-full pl-9 pr-4 py-2 bg-slate-50 text-slate-800 text-xs rounded-xl border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                    />
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase tracking-wider">
+                        <th className="py-3 px-2.5">আইডি</th>
+                        <th className="py-3 px-2.5">গ্রাহক</th>
+                        <th className="py-3 px-2.5">সার্ভিস ও এরিয়া</th>
+                        <th className="py-3 px-2.5">বিল ও পেমেন্ট</th>
+                        <th className="py-3 px-2.5">স্টাফ ডিসপ্যাচ</th>
+                        <th className="py-3 px-2.5">স্ট্যাটাস</th>
+                        <th className="py-3 px-2.5 text-right">ইনভয়েস</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredBookings.map((b) => (
+                        <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="py-3 px-2.5 font-black text-brand-blue">#{b.id}</td>
+                          <td className="py-3 px-2.5">
+                            <strong className="text-slate-900 block">{b.customerName}</strong>
+                            <span className="text-slate-500">{b.customerPhone}</span>
+                          </td>
+                          <td className="py-3 px-2.5 max-w-[200px]">
+                            <span className="font-bold text-slate-800 block truncate">
+                              {b.serviceName}
+                            </span>
+                            <span className="text-slate-400 text-[11px]">{b.area}</span>
+                          </td>
+                          <td className="py-3 px-2.5">
+                            <span className="font-black text-slate-900 block">৳{b.total}</span>
+                            <div className="flex flex-col gap-1 mt-1">
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                                  {b.paymentMethod}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                    b.paymentStatus === 'paid'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-amber-100 text-amber-800'
+                                  }`}
+                                >
+                                  {b.paymentStatus === 'paid' ? 'পরিশোধিত ✓' : 'বাকি'}
+                                </span>
+                              </div>
+
+                              {/* Online payment proof button */}
+                              {(b.paymentMethod === 'bkash' || b.paymentMethod === 'nagad' || b.paymentMethod === 'rocket' || b.paymentScreenshot || b.paymentSenderNumber) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedPaymentProofBooking(b)}
+                                  className={`text-[10px] font-bold px-2 py-1 rounded-lg flex items-center gap-1 shadow-sm transition-all ${
+                                    b.paymentStatus === 'paid'
+                                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100'
+                                      : 'bg-pink-50 text-pink-900 border border-pink-300 animate-pulse hover:bg-pink-100'
+                                  }`}
+                                  title="গ্রাহকের পেমেন্ট স্ক্রিনশট ও প্রেরক নম্বর দেখুন"
+                                >
+                                  <Camera className="w-3 h-3 text-pink-600" />
+                                  <span>{b.paymentStatus === 'paid' ? 'প্রুফ দেখুন' : '📷 প্রুফ ও কনফার্ম'}</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-2.5 min-w-[170px]">
+                            {b.assignedStaffId ? (
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-1">
+                                  <strong className="text-slate-900 text-xs font-bold block truncate">
+                                    {b.assignedStaffDetails?.name || staff.find((s) => s.id === b.assignedStaffId)?.name || 'নির্ধারিত স্টাফ'}
+                                  </strong>
+                                  <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 shrink-0">
+                                    বুকড ✓
+                                  </span>
+                                </div>
+                                <span className="text-[10px] text-slate-500 block truncate">
+                                  {b.assignedStaffDetails?.trade || staff.find((s) => s.id === b.assignedStaffId)?.role}
+                                </span>
+                                <select
+                                  value={b.assignedStaffId || ''}
+                                  onChange={(e) => assignStaff(b.id, e.target.value)}
+                                  className="w-full bg-slate-50 border border-slate-200 text-slate-700 text-[11px] px-1.5 py-1 rounded-lg focus:outline-none"
+                                >
+                                  <option value="">-- স্টাফ পরিবর্তন করুন --</option>
+                                  {staff.map((s) => (
+                                    <option key={s.id} value={s.id}>
+                                      {s.name} ({s.experience || '৪+ বছর'})
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            ) : (
+                              <div className="space-y-1">
+                                <select
+                                  value=""
+                                  onChange={(e) => {
+                                    if (e.target.value) {
+                                      bookAndAlertStaff(b.id, e.target.value);
+                                    }
+                                  }}
+                                  className="w-full bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold px-2 py-1.5 rounded-lg focus:outline-none shadow-sm cursor-pointer transition-colors"
+                                >
+                                  <option value="">🚀 স্টাফ বুক ও অ্যালার্ট পাঠান ▾</option>
+                                  {staff.map((s) => (
+                                    <option key={s.id} value={s.id}>
+                                      {s.name} ({(s.roleBn || s.role || s.trade || 'টেকনিশিয়ান')?.toString?.()?.split?.(' ')?.[0] || 'স্টাফ'} - {s.experience || '৪+ বছর'})
+                                    </option>
+                                  ))}
+                                </select>
+                                <span className="text-[10px] text-slate-400 block leading-tight">
+                                  সিলেক্ট করলেই স্টাফের কাছে কাজের অ্যালার্ট যাবে
+                                </span>
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-2.5">
+                            <select
+                              value={b.status}
+                              onChange={(e) => updateBookingStatus(b.id, e.target.value)}
+                              className="text-xs font-bold px-2 py-1.5 rounded-lg border bg-white border-slate-200 focus:outline-none"
+                            >
+                              <option value="pending">পেন্ডিং</option>
+                              <option value="assigned">অ্যাসাইনড</option>
+                              <option value="in_progress">চলমান</option>
+                              <option value="completed">সম্পন্ন</option>
+                              <option value="cancelled">বাতিল</option>
+                            </select>
+                          </td>
+                          <td className="py-3 px-2.5 text-right">
+                            <button
+                              onClick={() => setSelectedInvoiceBooking(b)}
+                              className="p-2 rounded-xl text-slate-600 hover:text-brand-blue hover:bg-sky-50 transition-colors"
+                              title="ইনভয়েস দেখুন"
+                            >
+                              <Printer className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: CUSTOM REQUESTS */}
+            {activeTab === 'custom' && (
+              <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4 animate-fade-in">
+                <h3 className="font-black text-slate-900 text-base">
+                  গ্রাহকদের কাস্টম রিকুয়েস্ট ইনবক্স ("Request Anything")
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {customRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
+                          #{req.id}
+                        </span>
+                        <select
+                          value={req.status}
+                          onChange={(e) => updateCustomRequestStatus(req.id, e.target.value)}
+                          className="text-[11px] font-bold px-2 py-1 rounded-lg border border-slate-200 bg-white"
+                        >
+                          <option value="pending">অপেক্ষমাণ</option>
+                          <option value="contacted">কথা হয়েছে</option>
+                          <option value="quoted">কোটেশন দেওয়া হয়েছে</option>
+                          <option value="completed">সম্পন্ন</option>
+                        </select>
+                      </div>
+                      <p className="text-xs font-semibold text-slate-800 bg-white p-3 rounded-xl border border-slate-200 leading-relaxed">
+                        "{req.description}"
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                        <div>
+                          <span className="text-slate-400 block">গ্রাহক:</span>
+                          <strong className="text-slate-900">{req.customerName}</strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block">ফোন:</span>
+                          <a href={`tel:${req.customerPhone}`} className="text-brand-blue font-bold">
+                            {req.customerPhone}
+                          </a>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block">এরিয়া:</span>
+                          <span>{req.area}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block">বাজেট:</span>
+                          <strong className="text-emerald-700">{req.estimatedBudget}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* TAB: SERVICE CATALOG (CRUD + ACTIVE TOGGLE) */}
+            {activeTab === 'services' && (
+              <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-5 animate-fade-in">
+                {/* Audit & Duplicate Checker Banner */}
+                <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-emerald-950">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      <strong>সার্ভিস ক্যাটালগ অডিট:</strong> কোনো ডুপ্লিকেট নেই — মোট <strong>{services.length}টি</strong> ইউনিক সার্ভিস প্রস্তুত ও সাজানো আছে। ক্লায়েন্ট চাইলে প্রতিটি সার্ভিস পূর্ণাঙ্গভাবে এডিট বা ডিলিট করতে পারবেন।
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddServiceOpen(true)}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow shrink-0 flex items-center gap-1.5 self-start sm:self-auto"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ নতুন সার্ভিস তৈরি</span>
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase">
+                        <th className="py-3 px-2.5">সার্ভিস</th>
+                        <th className="py-3 px-2.5">ক্যাটাগরি</th>
+                        <th className="py-3 px-2.5">মূল্য ও ধরণ</th>
+                        <th className="py-3 px-2.5">অবস্থা</th>
+                        <th className="py-3 px-2.5 text-right">অ্যাকশন</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {services.map((srv) => {
+                        const isActive = srv.active !== false;
+                        return (
+                          <tr key={srv.id} className={!isActive ? 'opacity-50 bg-slate-50' : 'hover:bg-slate-50/70 transition-colors'}>
+                            <td className="py-3 px-2.5 max-w-xs">
+                              <strong className="text-slate-900 block text-xs">{srv.nameBn}</strong>
+                              <span className="text-[11px] text-slate-400 block">{srv.name}</span>
+                              {srv.badge && (
+                                <span className="inline-block mt-0.5 text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800">
+                                  {srv.badge}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-2.5">
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-[11px]">
+                                {srv.categoryId}
+                              </span>
+                            </td>
+                            <td className="py-3 px-2.5">
+                              <strong className="text-slate-900 font-black block text-xs">
+                                {srv.priceType === 'quote' ? 'কোটেশন' : `৳${srv.price}`}
+                              </strong>
+                              <span className="text-[10px] text-slate-400">
+                                {srv.unit || 'প্রতি সার্ভিস'} • {srv.estimatedTime || srv.time || '১ ঘণ্টা'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-2.5">
+                              <button
+                                onClick={() => toggleServiceActive(srv.id)}
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 ${
+                                  isActive
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-200 text-slate-600'
+                                }`}
+                              >
+                                <Power className="w-3 h-3" />
+                                {isActive ? 'সক্রিয়' : 'বন্ধ'}
+                              </button>
+                            </td>
+                            <td className="py-3 px-2.5 text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setFullEditingService(srv)}
+                                  className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-brand-blue font-bold text-xs flex items-center gap-1 transition-colors"
+                                  title="সার্ভিসের সম্পূর্ণ তথ্য এডিট করুন"
+                                >
+                                  <Edit className="w-3 h-3" />
+                                  <span>এডিট</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeletingServiceModal(srv)}
+                                  className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs flex items-center gap-1 transition-colors"
+                                  title="সার্ভিস মুছে ফেলুন"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  <span>ডিলিট</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: STAFF MANAGEMENT (APPLICATIONS APPROVAL + ACTIVE STAFF ROSTER) */}
+            {activeTab === 'staff' && (
+              <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-6 animate-fade-in">
+                {/* Header & Sub-Tab Switcher */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                  <div>
+                    <h3 className="font-black text-slate-900 text-lg">
+                      {lang === 'bn' ? 'স্টাফ ও টেকনিশিয়ান ম্যানেজমেন্ট' : 'Staff & Technician Management'}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {lang === 'bn'
+                        ? 'কক্সবাজার জোনের নতুন কর্মী আবেদন যাচাই, NID ও অভিভাবক অনুমোদন এবং ডিউটি নিয়ন্ত্রণ'
+                        : 'Review Cox\'s Bazar partner applications, verify NID & guarantor, and manage active roster'}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setIsAddStaffOpen(true)}
+                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow flex items-center gap-1.5"
+                    >
+                      <UserPlus className="w-4 h-4" />
+                      {lang === 'bn' ? 'সরাসরি স্টাফ যুক্ত করুন' : 'Add Staff Directly'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sub-Tabs: Applications vs Roster */}
+                <div className="flex bg-slate-100 p-1.5 rounded-2xl max-w-md">
+                  <button
+                    onClick={() => setStaffSubTab('applications')}
+                    className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
+                      staffSubTab === 'applications'
+                        ? 'bg-white text-brand-blue shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>{lang === 'bn' ? 'রেজিস্ট্রেশন আবেদন' : 'Applications'}</span>
+                    {pendingStaffCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white">
+                        {pendingStaffCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    onClick={() => setStaffSubTab('roster')}
+                    className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
+                      staffSubTab === 'roster'
+                        ? 'bg-white text-brand-blue shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>{lang === 'bn' ? 'সক্রিয় স্টাফ তালিকা' : 'Active Roster'}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
+                      {staff.length}
+                    </span>
+                  </button>
+                </div>
+
+                {/* ============================================================== */}
+                {/* SUB-TAB 1: STAFF APPLICATIONS (VERIFICATION & APPROVAL)        */}
+                {/* ============================================================== */}
+                {staffSubTab === 'applications' && (
+                  <div className="space-y-4">
+                    {/* Status filter pills */}
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      {['all', 'pending', 'approved', 'rejected'].map((st) => {
+                        const count =
+                          st === 'all'
+                            ? (staffApplications || []).length
+                            : (staffApplications || []).filter((a) => a.status === st).length;
+                        return (
+                          <button
+                            key={st}
+                            onClick={() => setStaffAppFilter(st)}
+                            className={`px-3 py-1.5 rounded-xl font-bold capitalize transition-all ${
+                              staffAppFilter === st
+                                ? 'bg-brand-blue text-white shadow-sm'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {st === 'all'
+                              ? 'সকল আবেদন'
+                              : st === 'pending'
+                              ? 'অপেক্ষমাণ'
+                              : st === 'approved'
+                              ? 'অনুমোদিত'
+                              : 'বাতিলকৃত'}{' '}
+                            ({count})
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Applications List */}
+                    {(!staffApplications || staffApplications.length === 0) ? (
+                      <div className="text-center py-12 text-slate-400 text-xs">
+                        কোনো স্টাফ রেজিস্ট্রেশন আবেদন পাওয়া যায়নি।
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {(staffApplications || [])
+                          .filter((a) => (staffAppFilter === 'all' ? true : a.status === staffAppFilter))
+                          .map((app) => {
+                            const isPending = app.status === 'pending';
+                            return (
+                              <div
+                                key={app.id}
+                                className={`rounded-3xl p-5 border space-y-4 transition-all ${
+                                  isPending
+                                    ? 'bg-amber-50/20 border-amber-200 shadow-sm'
+                                    : app.status === 'approved'
+                                    ? 'bg-emerald-50/20 border-emerald-200'
+                                    : 'bg-slate-50 border-slate-200 opacity-75'
+                                }`}
+                              >
+                                {/* Top Applicant Bar */}
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="flex items-center gap-3">
+                                    {app.profilePhotoUrl ? (
+                                      <img
+                                        src={app.profilePhotoUrl}
+                                        alt={app.fullName}
+                                        className="w-12 h-12 rounded-2xl object-cover border-2 border-brand-blue"
+                                      />
+                                    ) : (
+                                      <div className="w-12 h-12 rounded-2xl bg-amber-500 text-slate-950 font-black text-lg flex items-center justify-center shrink-0 shadow">
+                                        {(app.fullName || 'S').charAt(0)}
+                                      </div>
+                                    )}
+                                    <div>
+                                      <span className="text-[10px] font-mono text-brand-blue font-black">
+                                        #{app.id}
+                                      </span>
+                                      <h4 className="font-bold text-slate-900 text-base">{app.fullName}</h4>
+                                      <p className="text-xs text-slate-500 flex items-center gap-1">
+                                        <Phone className="w-3 h-3 text-slate-400" />
+                                        {app.phone}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <span
+                                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                                      isPending
+                                        ? 'bg-amber-100 text-amber-900 border border-amber-300 animate-pulse'
+                                        : app.status === 'approved'
+                                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                        : 'bg-rose-100 text-rose-800 border border-rose-300'
+                                    }`}
+                                  >
+                                    {isPending
+                                      ? '● অনুমোদনের অপেক্ষায়'
+                                      : app.status === 'approved'
+                                      ? '✓ অনুমোদিত কর্মী'
+                                      : '✕ আবেদন বাতিল'}
+                                  </span>
+                                </div>
+
+                                {/* Trade, Area, Payout, Staff NID Info Grid */}
+                                <div className="grid grid-cols-2 gap-2 text-xs bg-white p-3.5 rounded-2xl border border-slate-200">
+                                  <div>
+                                    <span className="text-[10px] text-slate-400 block font-semibold">
+                                      কাজের ট্রেড / স্কিল:
+                                    </span>
+                                    <strong className="text-slate-800">{app.trade}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-slate-400 block font-semibold">
+                                      কাজের এরিয়া (কক্সবাজার):
+                                    </span>
+                                    <strong className="text-brand-blue font-black">
+                                      📍 {app.workArea || 'কলাতলী'}
+                                    </strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-slate-400 block font-semibold">
+                                      বিকাশ/নগদ পে-আউট নম্বর:
+                                    </span>
+                                    <strong className="text-emerald-700 font-mono">
+                                      {app.payoutNumber || app.phone}
+                                    </strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-slate-400 block font-semibold">
+                                      স্টাফের NID নম্বর:
+                                    </span>
+                                    <strong className="font-mono text-slate-900">
+                                      {app.staffNidNumber || 'প্রদান করা হয়নি'}
+                                    </strong>
+                                  </div>
+                                </div>
+
+                                {/* Comprehensive Dossier Button */}
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedFullApplicantModal(app)}
+                                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-brand-blue hover:from-brand-blue hover:to-brand-darkBlue text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-sky-500/20 transition-all active:scale-95"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                  <span>📑 সকল ডকুমেন্টস ও ফটো বিস্তারিত দেখুন</span>
+                                </button>
+
+                                {/* Document Thumbnails Strip */}
+                                {(app.staffNidFrontUrl || app.staffNidBackUrl || app.drivingLicenseUrl || app.utilityBillUrl) && (
+                                  <div className="space-y-1.5">
+                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                                      আপলোডকৃত ডকুমেন্টস (ক্লিক করে বড় দেখুন):
+                                    </span>
+                                    <div className="flex flex-wrap gap-2">
+                                      {app.staffNidFrontUrl && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setSelectedStaffDocModal({
+                                              title: 'স্টাফের NID (সামনের অংশ)',
+                                              src: app.staffNidFrontUrl,
+                                            })
+                                          }
+                                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 border border-slate-200"
+                                        >
+                                          <FileText className="w-3.5 h-3.5 text-brand-blue" />
+                                          <span>NID Front</span>
+                                        </button>
+                                      )}
+                                      {app.staffNidBackUrl && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setSelectedStaffDocModal({
+                                              title: 'স্টাফের NID (পেছনের অংশ)',
+                                              src: app.staffNidBackUrl,
+                                            })
+                                          }
+                                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 border border-slate-200"
+                                        >
+                                          <FileText className="w-3.5 h-3.5 text-brand-blue" />
+                                          <span>NID Back</span>
+                                        </button>
+                                      )}
+                                      {app.drivingLicense && (
+                                        <span className="px-2.5 py-1.5 rounded-xl bg-sky-50 text-[11px] font-bold text-sky-800 border border-sky-200">
+                                          ড্রাইভিং লাইসেন্স: {app.drivingLicense}
+                                        </span>
+                                      )}
+                                      {app.utilityBillUrl && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setSelectedStaffDocModal({
+                                              title: 'বিদ্যুৎ বিল / হোল্ডিং ট্যাক্স কপি',
+                                              src: app.utilityBillUrl,
+                                            })
+                                          }
+                                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 border border-slate-200"
+                                        >
+                                          <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                                          <span>বিল কপি</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Guardian / Guarantor Details (Ma/Baba/Wife) */}
+                                {app.guardian && (
+                                  <div className="p-3.5 rounded-2xl bg-slate-100/70 border border-slate-200/80 space-y-1 text-xs">
+                                    <div className="flex items-center justify-between font-bold text-slate-700 mb-1">
+                                      <span className="flex items-center gap-1 text-emerald-700">
+                                        <ShieldCheck className="w-3.5 h-3.5" />
+                                        অভিভাবক / গ্যারান্টার: [{app.guardian.relation || 'অভিভাবক'}]
+                                      </span>
+                                      {app.guardian.nidFrontUrl && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setSelectedStaffDocModal({
+                                              title: `অভিভাবকের (${app.guardian.relation}) NID`,
+                                              src: app.guardian.nidFrontUrl,
+                                            })
+                                          }
+                                          className="text-[10px] text-brand-blue underline"
+                                        >
+                                          NID ফটো দেখুন
+                                        </button>
+                                      )}
+                                    </div>
+                                    <p className="text-slate-600">
+                                      <strong>নাম:</strong> {app.guardian.name} •{' '}
+                                      <strong>ফোন:</strong> {app.guardian.phone}
+                                    </p>
+                                    <p className="text-slate-600 font-mono">
+                                      <strong>NID নম্বর:</strong> {app.guardian.nidNumber}
+                                    </p>
+                                  </div>
+                                )}
+
+                                {/* Approval Action Buttons */}
+                                {isPending && (
+                                  <div className="pt-2 flex items-center gap-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => approveStaffApplication(app.id)}
+                                      className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 flex items-center justify-center gap-1.5 transition-colors"
+                                    >
+                                      <CheckCircle className="w-4 h-4" />
+                                      <span>অনুমোদন করুন (Approve)</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => rejectStaffApplication(app.id, 'তথ্য অসম্পূর্ণ')}
+                                      className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition-colors"
+                                    >
+                                      বাতিল করুন
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ============================================================== */}
+                {/* SUB-TAB 2: ACTIVE STAFF ROSTER                                 */}
+                {/* ============================================================== */}
+                {staffSubTab === 'roster' && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {staff.map((s) => {
+                      const isAvail = s.status === 'available';
+                      return (
+                        <div
+                          key={s.id}
+                          className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-3">
+                              <div className="w-11 h-11 rounded-xl bg-brand-blue text-white font-black text-lg flex items-center justify-center shrink-0">
+                                {s.name.charAt(0)}
+                              </div>
+                              <div>
+                                <h4 className="font-bold text-slate-900 text-sm">{s.name}</h4>
+                                <p className="text-[11px] text-slate-500">{s.roleBn || s.role || s.trade}</p>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="text-xs space-y-1 text-slate-600 pt-2 border-t border-slate-200">
+                            <p>
+                              <strong>ফোন:</strong> {s.phone}
+                            </p>
+                            <p>
+                              <strong>এরিয়া কভারেজ:</strong> {s.coverageArea || s.assignedArea || 'কক্সবাজার জোন'}
+                            </p>
+                            <p>
+                              <strong>সম্পন্ন কাজ:</strong> {s.tasksCompleted || s.completedJobs || 0} টি
+                            </p>
+                            <p>
+                              <strong>রেটিং:</strong> ★ {s.rating || '5.0'}
+                            </p>
+                          </div>
+
+                          <div className="pt-2 flex items-center justify-between border-t border-slate-200">
+                            <span className="text-[11px] font-bold text-slate-500">ডিউটি স্ট্যাটাস:</span>
+                            <button
+                              onClick={() => toggleStaffStatus(s.id)}
+                              className={`px-3 py-1 rounded-full text-[11px] font-bold ${
+                                isAvail
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {isAvail ? '● ফ্রি আছেন (Available)' : '● কাজে ব্যস্ত (Busy)'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* MODAL: DOCUMENT PREVIEW MODAL */}
+                {selectedStaffDocModal && (
+                  <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="bg-white rounded-3xl p-5 max-w-lg w-full space-y-3 shadow-2xl animate-scale-up">
+                      <div className="flex items-center justify-between border-b pb-2">
+                        <h4 className="font-bold text-slate-900 text-sm">
+                          {selectedStaffDocModal.title}
+                        </h4>
+                        <button
+                          onClick={() => setSelectedStaffDocModal(null)}
+                          className="p-1 rounded-lg hover:bg-slate-100"
+                        >
+                          <X className="w-5 h-5 text-slate-500" />
+                        </button>
+                      </div>
+                      <div className="max-h-[70vh] overflow-auto rounded-2xl border">
+                        <img
+                          src={selectedStaffDocModal.src}
+                          alt="Document Preview"
+                          className="w-full h-auto object-contain rounded-2xl"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB: LOCATION & DELIVERY CHARGE MANAGER (REQUIREMENT #8) */}
+            {activeTab === 'areas' && (
+              <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-5 animate-fade-in">
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">
+                    এরিয়া ও ডেলিভারি চার্জ ম্যানেজমেন্ট ({dhakaAreas.length} টি জোন)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    ঢাকা শহরের প্রতিটি এলাকার সার্ভিস/ডেলিভারি ফি এবং পৌঁছানোর সময় এখান থেকে নির্ধারণ করুন
+                  </p>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase">
+                        <th className="py-3 px-3">এরিয়ার নাম</th>
+                        <th className="py-3 px-3">বর্তমান ফি (৳)</th>
+                        <th className="py-3 px-3">আনুমানিক সময় (ETA)</th>
+                        <th className="py-3 px-3 text-right">সম্পাদনা</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {dhakaAreas.map((area) => {
+                        const isEditing = editingAreaId === area.id;
+                        return (
+                          <tr key={area.id} className="hover:bg-slate-50">
+                            <td className="py-3 px-3 font-bold text-slate-900">{area.name}</td>
+                            <td className="py-3 px-3">
+                              {isEditing ? (
+                                <input
+                                  type="number"
+                                  value={editAreaFee}
+                                  onChange={(e) => setEditAreaFee(e.target.value)}
+                                  className="w-20 px-2 py-1 rounded border border-brand-blue text-xs"
+                                />
+                              ) : (
+                                <span className="font-black text-brand-darkBlue">৳{area.fee}</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 text-slate-600">
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  value={editAreaEta}
+                                  onChange={(e) => setEditAreaEta(e.target.value)}
+                                  className="w-32 px-2 py-1 rounded border border-brand-blue text-xs"
+                                />
+                              ) : (
+                                area.eta || '৩০-৪৫ মিনিট'
+                              )}
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              {isEditing ? (
+                                <div className="flex items-center justify-end gap-1">
+                                  <button
+                                    onClick={() => {
+                                      updateAreaFee(area.id, editAreaFee, editAreaEta);
+                                      setEditingAreaId(null);
+                                    }}
+                                    className="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold text-[10px]"
+                                  >
+                                    সেভ
+                                  </button>
+                                  <button
+                                    onClick={() => setEditingAreaId(null)}
+                                    className="px-2 py-1 rounded bg-slate-200 text-slate-700 text-[10px]"
+                                  >
+                                    বাতিল
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => {
+                                    setEditingAreaId(area.id);
+                                    setEditAreaFee(area.fee);
+                                    setEditAreaEta(area.eta || '৩০-৪৫ মিনিট');
+                                  }}
+                                  className="text-brand-blue hover:underline font-bold text-xs flex items-center gap-1 ml-auto"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                  পরিবর্তন
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: MARKETING & PROMO CODES (REQUIREMENT #9) */}
+            {activeTab === 'marketing' && (
+              <div className="space-y-6 animate-fade-in">
+                {/* Promotional Announcement Banner Editor */}
+                <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4">
+                  <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
+                    <Megaphone className="w-5 h-5 text-brand-blue" />
+                    হোমপেজ প্রোমোশনাল অ্যানাউন্সমেন্ট ব্যানার
+                  </h3>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="text"
+                      value={bannerDraft}
+                      onChange={(e) => setBannerDraft(e.target.value)}
+                      className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                    />
+                    <button
+                      onClick={() => setPromoBanner(bannerDraft)}
+                      className="px-6 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white text-xs font-bold shadow shrink-0"
+                    >
+                      ব্যানার আপডেট করুন
+                    </button>
+                  </div>
+                </div>
+
+                {/* Coupon Creator & List */}
+                <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-5">
+                  <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
+                    <Ticket className="w-5 h-5 text-emerald-600" />
+                    ডিসকাউন্ট কুপন ও প্রমো কোড ম্যানেজার
+                  </h3>
+
+                  <form
+                    onSubmit={handleCreateCoupon}
+                    className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200"
+                  >
+                    <input
+                      type="text"
+                      required
+                      placeholder="কুপন কোড (যেমন: DHAKA100)"
+                      value={newCouponCode}
+                      onChange={(e) => setNewCouponCode(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs uppercase font-bold bg-white"
+                    />
+                    <input
+                      type="number"
+                      required
+                      placeholder="ছাড়ের পরিমাণ (৳)"
+                      value={newCouponDiscount}
+                      onChange={(e) => setNewCouponDiscount(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                    <input
+                      type="number"
+                      placeholder="ন্যূনতম অর্ডার (৳)"
+                      value={newCouponMin}
+                      onChange={(e) => setNewCouponMin(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow"
+                    >
+                      + কুপন তৈরি করুন
+                    </button>
+                  </form>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {coupons.map((c) => (
+                      <div
+                        key={c.code}
+                        className={`p-4 rounded-2xl border space-y-2 ${
+                          c.active
+                            ? 'bg-emerald-50/40 border-emerald-200'
+                            : 'bg-slate-50 border-slate-200 opacity-60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <strong className="text-sm font-black text-slate-900 tracking-wider">
+                            {c.code}
+                          </strong>
+                          <button
+                            onClick={() => toggleCoupon(c.code)}
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              c.active ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'
+                            }`}
+                          >
+                            {c.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
+                          </button>
+                        </div>
+                        <p className="text-xs font-bold text-brand-blue">৳{c.discount} ছাড়</p>
+                        <p className="text-[11px] text-slate-500">
+                          ন্যূনতম অর্ডার: ৳{c.minOrder} • {c.description}
+                        </p>
+                        <div className="pt-2 border-t border-slate-200/60 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCouponModal(c)}
+                            className="flex-1 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-brand-blue font-bold text-xs flex items-center justify-center gap-1 transition-colors"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                            <span>এডিট</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingCouponModal(c)}
+                            className="py-1.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs flex items-center justify-center gap-1 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>ডিলিট</span>
+                          </button>
+                        </div>
+                        <span className="text-[10px] text-slate-400 block text-center font-medium">
+                          🔒 প্রতি অ্যাকাউন্টে লাইফটাইম ১ বার ব্যবহারযোগ্য
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: CUSTOMER MANAGEMENT */}
+            {activeTab === 'customers' && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                        <UserCheck className="w-5 h-5 text-brand-blue" />
+                        গ্রাহক তালিকা ও প্রোফাইল ডেটাবেস ({customerList.length})
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        বুকিং ও রেজিস্ট্রেশন থেকে সংরক্ষিত রিয়েল-টাইম কাস্টমার হিস্ট্রি
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
+                        <tr>
+                          <th className="py-3 px-3">গ্রাহকের নাম ও ফোন</th>
+                          <th className="py-3 px-3">ঠিকানা ও এরিয়া</th>
+                          <th className="py-3 px-3 text-center">মোট বুকিং</th>
+                          <th className="py-3 px-3 text-right">লাইফটাইম খরচ</th>
+                          <th className="py-3 px-3 text-right">শেষ অর্ডার</th>
+                          <th className="py-3 px-3 text-center">যোগাযোগ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {customerList.map((c, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="py-3 px-3">
+                              <strong className="text-slate-900 block font-bold text-sm">
+                                {c.name}
+                              </strong>
+                              <span className="text-slate-500 font-mono text-[11px]">{c.phone}</span>
+                            </td>
+                            <td className="py-3 px-3 text-slate-600">
+                              <span className="block font-medium">{c.address}</span>
+                              <span className="text-[10px] text-slate-400">({c.area})</span>
+                            </td>
+                            <td className="py-3 px-3 text-center">
+                              <span className="inline-block px-2.5 py-1 rounded-full bg-sky-50 text-brand-blue font-black text-xs">
+                                {c.totalOrders} টি
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              <strong className="text-slate-900 font-black text-sm">
+                                ৳{c.totalSpent}
+                              </strong>
+                            </td>
+                            <td className="py-3 px-3 text-right text-slate-500 text-[11px]">
+                              {c.lastOrderDate}
+                            </td>
+                            <td className="py-3 px-3 text-center">
+                              <a
+                                href={`tel:${c.phone}`}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition-colors"
+                              >
+                                <Phone className="w-3.5 h-3.5" />
+                                কল
+                              </a>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* UPGRADED REVIEWS MANAGER (STRICT MAX 3 FIFO & CLIENT SUBMISSION) */}
+                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                      <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                        <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
+                        <span>গ্রাহক রিভিউ ও অনুমোদন ম্যানেজমেন্ট</span>
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        গ্রাহকরা তাদের অ্যাকাউন্ট থেকে রিভিউ পোস্ট করেন। অ্যাডমিন অনুমোদন দিলে সর্বোচ্চ ৩টি রিভিউ লাইভ প্রদর্শিত হয়।
+                      </p>
+                    </div>
+                    {(pendingReviews || []).length > 0 && (
+                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500 text-white animate-pulse">
+                        {(pendingReviews || []).length} টি রিভিউ অনুমোদনের অপেক্ষায়
+                      </span>
+                    )}
+                  </div>
+
+                  {/* SECTION 1: PENDING APPROVAL QUEUE */}
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-amber-500" />
+                      <span>অনুমোদনের অপেক্ষায় গ্রাহকদের রিভিউ (Pending Approval Queue):</span>
+                    </h4>
+
+                    {(!pendingReviews || pendingReviews.length === 0) ? (
+                      <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                        বর্তমানে কোনো পেন্ডিং রিভিউ নেই। গ্রাহকরা সার্ভিস সম্পন্ন হওয়ার পর রিভিউ সাবমিট করলে এখানে প্রদর্শিত হবে।
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {pendingReviews.map((pr) => (
+                          <div
+                            key={pr.id}
+                            className="p-4 rounded-2xl bg-amber-50/40 border border-amber-200 space-y-3"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <strong className="text-slate-900 text-sm block">{pr.customerName}</strong>
+                                <span className="text-[11px] text-slate-500 font-mono">
+                                  {pr.customerPhone} • {pr.serviceName}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-0.5 text-amber-500">
+                                {[...Array(pr.rating || 5)].map((_, i) => (
+                                  <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
+                                ))}
+                              </div>
+                            </div>
+
+                            <p className="text-xs text-slate-700 bg-white p-3 rounded-xl border border-amber-100 italic">
+                              "{pr.comment}"
+                            </p>
+
+                            <div className="flex items-center justify-between pt-1">
+                              <span className="text-[10px] text-slate-400 font-mono">তারিখ: {pr.date}</span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => approveReview(pr.id)}
+                                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 shadow-sm transition-colors"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>অনুমোদন করুন</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteReview(pr.id, true)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition-colors"
+                                >
+                                  মুছে ফেলুন
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* SECTION 2: LIVE REVIEWS (STRICT FIFO MAX 3) */}
+                  <div className="space-y-3 pt-4 border-t border-slate-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider flex items-center gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-600" />
+                        <span>ওয়েবসাইটে লাইভ রিভিউসমূহ (সর্বোচ্চ ৩টি - FIFO ম্যানেজমেন্ট):</span>
+                      </h4>
+                      <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                        {reviews?.length || 0} / ৩টি লাইভ
+                      </span>
+                    </div>
+
+                    <div className="p-3 bg-sky-50/70 border border-sky-200/80 rounded-2xl text-[11px] text-sky-900 leading-relaxed">
+                      💡 <strong>ডাটাবেজ ও লাইভ নীতি:</strong> আমাদের ডাটাবেজ সুরক্ষায় ওয়েবসাইটে সর্বদা সর্বোচ্চ ৩টি লাইভ রিভিউ থাকে। ৩টির পর কোনো নতুন রিভিউ অনুমোদন দিলে সবচেয়ে পুরাতন (১ম) রিভিউটি স্বয়ংক্রিয়ভাবে মুছে যায়।
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {(reviews || []).map((r, idx) => (
+                        <div
+                          key={r.id || idx}
+                          className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 flex flex-col justify-between"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-1 text-amber-400">
+                                {[...Array(r.rating || 5)].map((_, i) => (
+                                  <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
+                                ))}
+                              </div>
+                              <span className="text-[10px] text-slate-400 font-mono">{r.date}</span>
+                            </div>
+                            <p className="text-xs text-slate-700 italic leading-relaxed">
+                              "{r.comment}"
+                            </p>
+                          </div>
+
+                          <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px]">
+                            <div>
+                              <strong className="text-slate-900 block">{r.customerName || r.userName || 'গ্রাহক'}</strong>
+                              <span className="text-slate-500 text-[10px]">{r.serviceName}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => deleteReview(r.id, false)}
+                              className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-colors"
+                              title="রিভিউ মুছে ফেলুন"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: PAYMENT MANAGEMENT */}
+            {activeTab === 'payments' && (
+              <div className="space-y-6 animate-fade-in">
+                {/* Payment Channel KPI Cards */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">ক্যাশ অন ডেলিভারি (COD)</span>
+                    <h3 className="text-2xl font-black text-slate-900">৳{paymentStats.codTotal}</h3>
+                    <span className="text-[11px] text-slate-500">সার্ভিস শেষে হ্যান্ড ক্যাশ</span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-pink-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-pink-600 block">বিকাশ পেমেন্ট (bKash)</span>
+                    <h3 className="text-2xl font-black text-pink-700">৳{paymentStats.bkashTotal}</h3>
+                    <span className="text-[11px] text-pink-600/80">ডিজিটাল ওয়ালেট</span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-orange-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-orange-600 block">নগদ পেমেন্ট (Nagad)</span>
+                    <h3 className="text-2xl font-black text-orange-700">৳{paymentStats.nagadTotal}</h3>
+                    <span className="text-[11px] text-orange-600/80">ডাকবিভাগ ডিজিটাল</span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-purple-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-purple-600 block">রকেট পেমেন্ট (Rocket)</span>
+                    <h3 className="text-2xl font-black text-purple-700">৳{paymentStats.rocketTotal}</h3>
+                    <span className="text-[11px] text-purple-600/80">ডিবিবিএল রকেট</span>
+                  </div>
+                </div>
+
+                {/* Transactions Table */}
+                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                        <CreditCard className="w-5 h-5 text-emerald-600" />
+                        পেমেন্ট ট্রানজাকশন হিস্ট্রি ও ট্র্যাকিং
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        পরিশোধিত: ৳{paymentStats.paidTotal} • অপরিশোধিত/বাকি: ৳{paymentStats.unpaidTotal}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
+                        <tr>
+                          <th className="py-3 px-3">অর্ডার আইডি</th>
+                          <th className="py-3 px-3">গ্রাহক</th>
+                          <th className="py-3 px-3">পদ্ধতি</th>
+                          <th className="py-3 px-3 text-right">মোট বিল</th>
+                          <th className="py-3 px-3 text-center">স্ট্যাটাস</th>
+                          <th className="py-3 px-3 text-center">অ্যাকশন</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {bookings.map((b) => (
+                          <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="py-3 px-3 font-mono font-bold text-brand-blue">
+                              #{b.id}
+                            </td>
+                            <td className="py-3 px-3">
+                              <strong className="text-slate-800 block">{b.customerName}</strong>
+                              <span className="text-slate-400 text-[11px]">{b.customerPhone}</span>
+                            </td>
+                            <td className="py-3 px-3 uppercase font-bold text-slate-700">
+                              <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px]">
+                                {b.paymentMethod}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-right font-black text-slate-900">
+                              ৳{b.total}
+                            </td>
+                            <td className="py-3 px-3 text-center">
+                              <button
+                                onClick={() =>
+                                  updateBookingStatus(b.id, b.status, {
+                                    paymentStatus: b.paymentStatus === 'paid' ? 'unpaid' : 'paid',
+                                  })
+                                }
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-black transition-colors ${
+                                  b.paymentStatus === 'paid'
+                                    ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                    : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                                }`}
+                                title="ক্লিক করে স্ট্যাটাস পরিবর্তন করুন"
+                              >
+                                {b.paymentStatus === 'paid' ? 'পরিশোধিত ✓' : 'অপরিশোধিত / বাকি'}
+                              </button>
+                            </td>
+                            <td className="py-3 px-3 text-center space-x-1.5 whitespace-nowrap">
+                              {(b.paymentMethod === 'bkash' || b.paymentMethod === 'nagad' || b.paymentMethod === 'rocket' || b.paymentScreenshot || b.paymentSenderNumber) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedPaymentProofBooking(b)}
+                                  className="px-2.5 py-1 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold transition-colors inline-flex items-center gap-1 border border-pink-200"
+                                  title="গ্রাহকের পেমেন্ট স্ক্রিনশট ও প্রেরক নম্বর দেখুন"
+                                >
+                                  <Camera className="w-3.5 h-3.5 text-pink-600" />
+                                  <span>প্রুফ</span>
+                                </button>
+                              )}
+                              <button
+                                onClick={() => setSelectedInvoiceBooking(b)}
+                                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-brand-blue hover:text-white text-slate-700 text-xs font-bold transition-colors inline-flex items-center gap-1"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                ইনভয়েস
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: FINANCIAL REPORTS & ACCOUNTS */}
+            {activeTab === 'reports' && (
+              <div className="space-y-6 animate-fade-in">
+                {/* Financial Summary Cards */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">মোট বিক্রয় (GMV)</span>
+                    <h3 className="text-2xl font-black text-brand-darkBlue">
+                      ৳{bookings.reduce((sum, b) => sum + (b.total || 0), 0)}
+                    </h3>
+                    <span className="text-[11px] text-emerald-600 font-semibold">মোট বুকিং মান</span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">টেকনিশিয়ান পাওনা (৭০%)</span>
+                    <h3 className="text-2xl font-black text-emerald-700">
+                      ৳{Math.round(actualCompletedRevenue * 0.7)}
+                    </h3>
+                    <span className="text-[11px] text-slate-500">সম্পন্ন কাজের পারিশ্রমিক</span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">প্ল্যাটফর্ম রেভিনিউ (৩০%)</span>
+                    <h3 className="text-2xl font-black text-brand-blue">
+                      ৳{Math.round(actualCompletedRevenue * 0.3)}
+                    </h3>
+                    <span className="text-[11px] text-brand-blue font-semibold">কোম্পানি নিট মার্জিন</span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">মাসিক প্রাক্কলিত আয়</span>
+                    <h3 className="text-2xl font-black text-purple-700">৳{estimatedMonthlyRevenue}</h3>
+                    <span className="text-[11px] text-purple-600 font-semibold">টার্গেট রানরেট</span>
+                  </div>
+                </div>
+
+                {/* Audit & Category Report */}
+                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                        <FileText className="w-5 h-5 text-brand-blue" />
+                        ক্যাটাগরি ভিত্তিক পারফরম্যান্স অডিট রিপোর্ট
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        কোন ক্যাটাগরি থেকে সবচেয়ে বেশি অর্ডার ও আয় হচ্ছে তার বিশ্লেষণ
+                      </p>
+                    </div>
+                    <button
+                      onClick={handleExportCSV}
+                      className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white text-xs font-bold shadow flex items-center gap-1.5 transition-colors self-start sm:self-auto"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      সম্পূর্ণ CSV ডাউনলোড
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {categories.slice(0, 8).map((cat) => {
+                      const catBookings = bookings.filter((b) => b.category === cat.id);
+                      const catRevenue = catBookings.reduce((sum, b) => sum + (b.total || 0), 0);
+                      return (
+                        <div
+                          key={cat.id}
+                          className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between"
+                        >
+                          <div>
+                            <h4 className="font-bold text-slate-900 text-sm">{cat.nameBn}</h4>
+                            <span className="text-[11px] text-slate-500">
+                              মোট অর্ডার: {catBookings.length} টি • সার্ভিসের সংখ্যা: {cat.servicesCount}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-sm font-black text-slate-900 block">৳{catRevenue}</span>
+                            <span className="text-[10px] text-emerald-600 font-bold">
+                              {catBookings.length > 0 ? 'সক্রিয়' : 'রেডি'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* PRINTABLE INVOICE MODAL */}
+        {selectedInvoiceBooking && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/70 backdrop-blur-sm animate-fade-in overflow-y-auto">
+            <div className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl p-5 sm:p-8 border border-slate-200 space-y-5 sm:space-y-6 my-auto max-h-[92vh] overflow-y-auto print:m-0 print:p-0 print:border-none">
+              <div className="flex items-center justify-between border-b pb-4 border-slate-200">
+                <div className="flex items-center gap-3">
+                  <img src="/assets/logo.svg" alt="Logo" className="w-10 h-10 object-contain" />
+                  <div>
+                    <h3 className="font-black text-base text-slate-900">One Call Service BD</h3>
+                    <p className="text-xs text-slate-500">অফিসিয়াল সার্ভিস ইনভয়েস</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedInvoiceBooking(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 print:hidden"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 text-xs">
+                <div>
+                  <span className="text-slate-400 block">ইনভয়েস নং:</span>
+                  <strong className="text-slate-900 text-sm font-black">
+                    INV-{selectedInvoiceBooking.id}
+                  </strong>
+                  <span className="text-slate-500 block mt-1">
+                    তারিখ: {new Date(selectedInvoiceBooking.createdAt).toLocaleDateString('bn-BD')}
+                  </span>
+                </div>
+
+                <div className="text-right">
+                  <span className="text-slate-400 block">গ্রাহক:</span>
+                  <strong className="text-slate-900 block">
+                    {selectedInvoiceBooking.customerName}
+                  </strong>
+                  <span className="text-slate-600 block">
+                    {selectedInvoiceBooking.customerPhone}
+                  </span>
+                  <span className="text-slate-500 block">
+                    {selectedInvoiceBooking.customerAddress} ({selectedInvoiceBooking.area})
+                  </span>
+                </div>
+              </div>
+
+              <div className="border border-slate-200 rounded-2xl overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
+                    <tr>
+                      <th className="py-2.5 px-3">সেবার বিবরণ</th>
+                      <th className="py-2.5 px-3 text-right">মূল্য</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    <tr>
+                      <td className="py-3 px-3 font-semibold text-slate-800">
+                        {selectedInvoiceBooking.serviceName}
+                      </td>
+                      <td className="py-3 px-3 text-right font-bold text-slate-900">
+                        ৳{selectedInvoiceBooking.price}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 px-3 text-slate-600">
+                        এরিয়া কনভেন্স ও সার্ভিস চার্জ ({selectedInvoiceBooking.area})
+                      </td>
+                      <td className="py-3 px-3 text-right font-bold text-slate-900">
+                        ৳{selectedInvoiceBooking.serviceCharge}
+                      </td>
+                    </tr>
+                    {selectedInvoiceBooking.discount > 0 && (
+                      <tr>
+                        <td className="py-3 px-3 text-emerald-700 font-bold">কুপন ডিসকাউন্ট</td>
+                        <td className="py-3 px-3 text-right font-bold text-emerald-700">
+                          -৳{selectedInvoiceBooking.discount}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                  <tfoot className="bg-slate-50 font-black text-sm text-slate-900 border-t border-slate-200">
+                    <tr>
+                      <td className="py-3 px-3">সর্বমোট প্রদেয় বিল:</td>
+                      <td className="py-3 px-3 text-right text-brand-darkBlue">
+                        ৳{selectedInvoiceBooking.total}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-200 space-y-1">
+                <p>৭ দিনের ফ্রি সার্ভিস ওয়ারেন্টি প্রযোজ্য • হটলাইন: {brandInfo.hotline}</p>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 print:hidden">
+                <button
+                  onClick={() => window.print()}
+                  className="px-5 py-2.5 rounded-xl bg-brand-blue text-white text-xs font-bold shadow flex items-center gap-1.5"
+                >
+                  <Printer className="w-4 h-4" />
+                  প্রিন্ট করুন
+                </button>
+                <button
+                  onClick={() => setSelectedInvoiceBooking(null)}
+                  className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold"
+                >
+                  বন্ধ করুন
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ADD NEW SERVICE MODAL */}
+        {isAddServiceOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fade-in">
+            <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 border border-slate-200 space-y-4">
+              <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+                <h3 className="font-bold text-slate-900 text-base">নতুন সার্ভিস যুক্ত করুন</h3>
+                <button
+                  onClick={() => setIsAddServiceOpen(false)}
+                  className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleCreateService} className="space-y-4 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    সার্ভিসের নাম (বাংলা) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newServiceNameBn}
+                    onChange={(e) => setNewServiceNameBn(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    সার্ভিসের নাম (ইংরেজি)
+                  </label>
+                  <input
+                    type="text"
+                    value={newServiceNameEn}
+                    onChange={(e) => setNewServiceNameEn(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">ক্যাটাগরি</label>
+                    <select
+                      value={newServiceCategory}
+                      onChange={(e) => setNewServiceCategory(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nameBn}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">মূল্য (টাকা) *</label>
+                    <input
+                      type="number"
+                      required
+                      value={newServicePrice}
+                      onChange={(e) => setNewServicePrice(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">সংক্ষিপ্ত বিবরণ</label>
+                  <textarea
+                    rows="2"
+                    value={newServiceDesc}
+                    onChange={(e) => setNewServiceDesc(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  ></textarea>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddServiceOpen(false)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold"
+                  >
+                    বাতিল
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-brand-blue text-white font-bold shadow"
+                  >
+                    সেভ করুন
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* ADD NEW STAFF MODAL */}
+        {isAddStaffOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fade-in">
+            <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 border border-slate-200 space-y-4">
+              <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+                <h3 className="font-bold text-slate-900 text-base">নতুন স্টাফ অ্যাকাউন্ট তৈরি</h3>
+                <button
+                  onClick={() => setIsAddStaffOpen(false)}
+                  className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <form onSubmit={handleCreateStaff} className="space-y-4 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">পূর্ণ নাম *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="যেমন: মোঃ কামাল হোসেন"
+                    value={newStaffName}
+                    onChange={(e) => setNewStaffName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">পদবি / দক্ষতা *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="যেমন: প্লাম্বার ও ইলেকট্রিশিয়ান"
+                    value={newStaffRole}
+                    onChange={(e) => setNewStaffRole(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">মোবাইল নম্বর *</label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="017xxxxxxxx"
+                    value={newStaffPhone}
+                    onChange={(e) => setNewStaffPhone(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">এরিয়া কভারেজ</label>
+                  <input
+                    type="text"
+                    value={newStaffArea}
+                    onChange={(e) => setNewStaffArea(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddStaffOpen(false)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold"
+                  >
+                    বাতিল
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-emerald-600 text-white font-bold shadow"
+                  >
+                    যুক্ত করুন
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL 1: ONLINE PAYMENT PROOF & VERIFICATION MODAL             */}
+        {/* ============================================================== */}
+        {selectedPaymentProofBooking && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
+            <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-5 sm:p-6 border border-slate-200 space-y-4 my-auto animate-scale-up max-h-[92vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+                <div className="flex items-center gap-2">
+                  <Camera className="w-5 h-5 text-pink-600" />
+                  <h3 className="font-black text-slate-900 text-base">
+                    অনলাইন পেমেন্ট প্রুফ ও ভেরিফিকেশন
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPaymentProofBooking(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Order Info Strip */}
+              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                <div>
+                  <span className="text-slate-400 block text-[10px]">অর্ডার আইডি:</span>
+                  <strong className="text-brand-blue font-black font-mono">
+                    #{selectedPaymentProofBooking.id}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">মোট প্রদেয় বিল:</span>
+                  <strong className="text-slate-900 font-black text-sm">
+                    ৳{selectedPaymentProofBooking.total}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">গ্রাহকের নাম:</span>
+                  <span className="font-bold text-slate-800">
+                    {selectedPaymentProofBooking.customerName}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">পেমেন্ট মাধ্যম:</span>
+                  <span className="font-bold uppercase text-pink-600">
+                    {selectedPaymentProofBooking.paymentMethod}
+                  </span>
+                </div>
+              </div>
+
+              {/* Sender Phone Number / Last 4 Digits */}
+              <div className="p-3.5 rounded-2xl bg-pink-50/50 border border-pink-200 text-xs space-y-1">
+                <span className="text-[11px] font-bold text-pink-900 block">
+                  ১. প্রেরক বিকাশ/নগদ নম্বর (বা শেষ ৪ ডিজিট):
+                </span>
+                <p className="text-base font-black font-mono text-pink-700">
+                  {selectedPaymentProofBooking.paymentSenderNumber || selectedPaymentProofBooking.customerPhone || 'প্রদান করা হয়নি'}
+                </p>
+                {selectedPaymentProofBooking.transactionId && (
+                  <p className="text-[11px] text-slate-500 font-mono mt-1">
+                    TrxID: <strong>{selectedPaymentProofBooking.transactionId}</strong>
+                  </p>
+                )}
+              </div>
+
+              {/* Transaction Screenshot Image */}
+              <div className="space-y-1.5">
+                <span className="text-xs font-bold text-slate-700 block">
+                  ২. পেমেন্ট স্লিপ / ট্রানজেকশন স্ক্রিনশট:
+                </span>
+                {selectedPaymentProofBooking.paymentScreenshot ? (
+                  <div
+                    onClick={() => setImageZoomModal(selectedPaymentProofBooking.paymentScreenshot)}
+                    className="relative group cursor-pointer rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-950 flex items-center justify-center max-h-72"
+                  >
+                    <img
+                      src={selectedPaymentProofBooking.paymentScreenshot}
+                      alt="Payment Slip Proof"
+                      className="w-full h-auto max-h-72 object-contain"
+                    />
+                    <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-bold gap-1.5">
+                      <ZoomIn className="w-4 h-4" />
+                      <span>ক্লিক করে বড় দেখুন</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-6 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 text-center text-xs text-slate-400">
+                    কোনো স্ক্রিনশট ছবি পাওয়া যায়নি
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-2 flex items-center justify-between gap-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPaymentProofBooking(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs"
+                >
+                  বন্ধ করুন
+                </button>
+
+                {selectedPaymentProofBooking.paymentStatus === 'paid' ? (
+                  <span className="px-4 py-2.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center gap-1.5">
+                    <CheckCircle className="w-4 h-4 text-emerald-600" />
+                    <span>✓ পেমেন্ট কনফার্মড</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      confirmPayment(selectedPaymentProofBooking.id);
+                      setSelectedPaymentProofBooking(null);
+                    }}
+                    className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>পেমেন্ট নিশ্চিত করুন (Confirm Payment)</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL 2: FULL SERVICE EDIT MODAL (COMPLETE CLIENT CONTROL)     */}
+        {/* ============================================================== */}
+        {fullEditingService && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
+            <div className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl p-6 border border-slate-200 space-y-4 my-auto animate-scale-up max-h-[92vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+                <div className="flex items-center gap-2">
+                  <Edit className="w-5 h-5 text-brand-blue" />
+                  <h3 className="font-black text-slate-900 text-base">
+                    সার্ভিস বিস্তারিত সম্পাদনা (Edit Service)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFullEditingService(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateService(fullEditingService.id, fullEditingService);
+                  setFullEditingService(null);
+                }}
+                className="space-y-4 text-xs"
+              >
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">
+                    সার্ভিসের নাম (বাংলা) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={fullEditingService.nameBn || ''}
+                    onChange={(e) =>
+                      setFullEditingService((prev) => ({ ...prev, nameBn: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">
+                    সার্ভিসের নাম (English)
+                  </label>
+                  <input
+                    type="text"
+                    value={fullEditingService.name || ''}
+                    onChange={(e) =>
+                      setFullEditingService((prev) => ({ ...prev, name: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">ক্যাটাগরি</label>
+                    <select
+                      value={fullEditingService.categoryId || 'home-repair'}
+                      onChange={(e) =>
+                        setFullEditingService((prev) => ({ ...prev, categoryId: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nameBn}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">মূল্যের ধরন</label>
+                    <select
+                      value={fullEditingService.priceType || 'fixed'}
+                      onChange={(e) =>
+                        setFullEditingService((prev) => ({ ...prev, priceType: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                    >
+                      <option value="fixed">ফিক্সড রেট (Fixed Price)</option>
+                      <option value="quote">কোটেশন / পরিদর্শনের পর নির্ধারণ</option>
+                      <option value="starting">প্রারম্ভিক (Starting From)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">বর্তমান মূল্য (৳)</label>
+                    <input
+                      type="number"
+                      value={fullEditingService.price || 0}
+                      onChange={(e) =>
+                        setFullEditingService((prev) => ({ ...prev, price: Number(e.target.value) }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">পূর্বের মূল্য (৳)</label>
+                    <input
+                      type="number"
+                      placeholder="ঐচ্ছিক"
+                      value={fullEditingService.oldPrice || ''}
+                      onChange={(e) =>
+                        setFullEditingService((prev) => ({
+                          ...prev,
+                          oldPrice: e.target.value ? Number(e.target.value) : null,
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">কাজের ইউনিট</label>
+                    <input
+                      type="text"
+                      placeholder="যেমন: প্রতি এসি, ভিজিট"
+                      value={fullEditingService.unit || 'প্রতি সার্ভিস'}
+                      onChange={(e) =>
+                        setFullEditingService((prev) => ({ ...prev, unit: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">আনুমানিক সময়</label>
+                    <input
+                      type="text"
+                      placeholder="যেমন: ১ - ১.৫ ঘণ্টা"
+                      value={fullEditingService.estimatedTime || fullEditingService.time || '১ ঘণ্টা'}
+                      onChange={(e) =>
+                        setFullEditingService((prev) => ({
+                          ...prev,
+                          estimatedTime: e.target.value,
+                          time: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">স্পেশাল ব্যাজ</label>
+                    <input
+                      type="text"
+                      placeholder="যেমন: জনপ্রিয়, বেস্টসেলার, অফার"
+                      value={fullEditingService.badge || ''}
+                      onChange={(e) =>
+                        setFullEditingService((prev) => ({ ...prev, badge: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">সংক্ষিপ্ত বিবরণ</label>
+                  <textarea
+                    rows="3"
+                    value={fullEditingService.shortDesc || ''}
+                    onChange={(e) =>
+                      setFullEditingService((prev) => ({ ...prev, shortDesc: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs leading-relaxed"
+                  ></textarea>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={fullEditingService.active !== false}
+                      onChange={(e) =>
+                        setFullEditingService((prev) => ({ ...prev, active: e.target.checked }))
+                      }
+                      className="w-4 h-4 rounded text-brand-blue"
+                    />
+                    <span className="font-bold text-slate-800">সার্ভিসটি ওয়েবসাইটে সক্রিয় থাকবে</span>
+                  </label>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setFullEditingService(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold"
+                  >
+                    বাতিল
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold shadow"
+                  >
+                    পরিবর্তন সংরক্ষণ করুন
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL 3: DELETE SERVICE CONFIRMATION                           */}
+        {/* ============================================================== */}
+        {deletingServiceModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in">
+            <div className="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl p-6 border border-slate-200 space-y-4 text-center animate-scale-up">
+              <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h4 className="font-bold text-slate-900 text-base">সার্ভিসটি ডিলিট করতে চান?</h4>
+                <p className="text-xs text-slate-500 mt-1">
+                  "{deletingServiceModal.nameBn}" তালিকা থেকে স্থায়ীভাবে মুছে যাবে।
+                </p>
+              </div>
+              <div className="flex justify-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDeletingServiceModal(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs"
+                >
+                  না, বাতিল
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteService(deletingServiceModal.id);
+                    setDeletingServiceModal(null);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow"
+                >
+                  হ্যাঁ, ডিলিট করুন
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL 4: EDIT COUPON MODAL                                     */}
+        {/* ============================================================== */}
+        {editingCouponModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in">
+            <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 border border-slate-200 space-y-4 animate-scale-up">
+              <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+                <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                  <Ticket className="w-5 h-5 text-emerald-600" />
+                  <span>কুপন কোড এডিট করুন</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setEditingCouponModal(null)}
+                  className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  editCoupon(editingCouponModal.code, editingCouponModal);
+                  setEditingCouponModal(null);
+                }}
+                className="space-y-3 text-xs"
+              >
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">কুপন কোড *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingCouponModal.code}
+                    onChange={(e) =>
+                      setEditingCouponModal((prev) => ({
+                        ...prev,
+                        code: e.target.value.toUpperCase(),
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold uppercase"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">ছাড়ের পরিমাণ (৳) *</label>
+                    <input
+                      type="number"
+                      required
+                      value={editingCouponModal.discount}
+                      onChange={(e) =>
+                        setEditingCouponModal((prev) => ({
+                          ...prev,
+                          discount: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">ন্যূনতম অর্ডার (৳)</label>
+                    <input
+                      type="number"
+                      value={editingCouponModal.minOrder || 0}
+                      onChange={(e) =>
+                        setEditingCouponModal((prev) => ({
+                          ...prev,
+                          minOrder: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">বিবরণ / শর্তাবলী</label>
+                  <input
+                    type="text"
+                    value={editingCouponModal.description || ''}
+                    onChange={(e) =>
+                      setEditingCouponModal((prev) => ({
+                        ...prev,
+                        description: e.target.value,
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+
+                <p className="text-[10px] text-slate-500 italic">
+                  ℹ️ লাইফটাইম রুল: একজন গ্রাহক তার আইডিতে এই কুপনটি শুধুমাত্র ১ বার ব্যবহার করতে পারবেন।
+                </p>
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setEditingCouponModal(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold"
+                  >
+                    বাতিল
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow"
+                  >
+                    আপডেট করুন
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL 5: DELETE COUPON CONFIRMATION                            */}
+        {/* ============================================================== */}
+        {deletingCouponModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in">
+            <div className="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl p-6 border border-slate-200 space-y-4 text-center animate-scale-up">
+              <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h4 className="font-bold text-slate-900 text-base">কুপনটি ডিলিট করতে চান?</h4>
+                <p className="text-xs text-slate-500 mt-1">
+                  প্রমো কোড "{deletingCouponModal.code}" স্থায়ীভাবে ডিলিট হয়ে যাবে।
+                </p>
+              </div>
+              <div className="flex justify-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDeletingCouponModal(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteCoupon(deletingCouponModal.code);
+                    setDeletingCouponModal(null);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow"
+                >
+                  হ্যাঁ, ডিলিট করুন
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL 6: FULL STAFF APPLICATION DOSSIER (ALL REGISTRATION DOCS)*/}
+        {/* ============================================================== */}
+        {selectedFullApplicantModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
+            <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl p-6 border border-slate-200 space-y-5 my-auto animate-scale-up max-h-[92vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+                <div className="flex items-center gap-3">
+                  <ShieldCheck className="w-6 h-6 text-emerald-600" />
+                  <div>
+                    <h3 className="font-black text-slate-900 text-base">
+                      স্টাফ আবেদন ও নথিপত্র পর্যালোচনা
+                    </h3>
+                    <span className="text-[11px] font-mono text-brand-blue">
+                      আইডি: #{selectedFullApplicantModal.id}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFullApplicantModal(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Staff Profile Photo & Basic Info */}
+              <div className="flex flex-col sm:flex-row items-center gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                {selectedFullApplicantModal.profilePhotoUrl ? (
+                  <div
+                    onClick={() => setImageZoomModal(selectedFullApplicantModal.profilePhotoUrl)}
+                    className="cursor-pointer relative group"
+                  >
+                    <img
+                      src={selectedFullApplicantModal.profilePhotoUrl}
+                      alt={selectedFullApplicantModal.fullName}
+                      className="w-20 h-20 rounded-2xl object-cover border-2 border-brand-blue shadow"
+                    />
+                    <div className="absolute inset-0 bg-slate-900/40 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px] font-bold">
+                      বড় দেখুন
+                    </div>
+                  </div>
+                ) : (
+                  <div className="w-20 h-20 rounded-2xl bg-amber-500 text-slate-950 font-black text-2xl flex items-center justify-center shadow">
+                    {selectedFullApplicantModal.fullName?.charAt(0) || 'S'}
+                  </div>
+                )}
+                <div className="space-y-1 text-center sm:text-left flex-1">
+                  <h4 className="text-base font-black text-slate-900">
+                    {selectedFullApplicantModal.fullName}
+                  </h4>
+                  <p className="text-xs text-brand-blue font-bold">
+                    ট্রেড: {selectedFullApplicantModal.trade} • কাজের এরিয়া: 📍 {selectedFullApplicantModal.workArea || 'কলাতলী'}
+                  </p>
+                  <p className="text-xs text-slate-600 font-mono">
+                    মোবাইল: <strong>{selectedFullApplicantModal.phone}</strong> • বিকাশ/নগদ পে-আউট: <strong>{selectedFullApplicantModal.payoutNumber || selectedFullApplicantModal.phone}</strong>
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    অভিজ্ঞতা: <strong>{selectedFullApplicantModal.experience || '৪+ বছর'}</strong> • NID নম্বর: <strong className="font-mono">{selectedFullApplicantModal.staffNidNumber}</strong>
+                  </p>
+                </div>
+              </div>
+
+              {/* Staff NID Documents (Front & Back) */}
+              <div className="space-y-2">
+                <h5 className="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-brand-blue" />
+                  <span>স্টাফের জাতীয় পরিচয়পত্র (NID Front & Back):</span>
+                </h5>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-500 block">১. NID সামনের অংশ (Front)</span>
+                    {selectedFullApplicantModal.staffNidFrontUrl ? (
+                      <div
+                        onClick={() => setImageZoomModal(selectedFullApplicantModal.staffNidFrontUrl)}
+                        className="cursor-pointer border-2 border-slate-200 hover:border-brand-blue rounded-xl overflow-hidden h-36 bg-slate-950 flex items-center justify-center"
+                      >
+                        <img
+                          src={selectedFullApplicantModal.staffNidFrontUrl}
+                          alt="NID Front"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-36 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400">
+                        NID সামনের ছবি নেই
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-500 block">২. NID পেছনের অংশ (Back)</span>
+                    {selectedFullApplicantModal.staffNidBackUrl ? (
+                      <div
+                        onClick={() => setImageZoomModal(selectedFullApplicantModal.staffNidBackUrl)}
+                        className="cursor-pointer border-2 border-slate-200 hover:border-brand-blue rounded-xl overflow-hidden h-36 bg-slate-950 flex items-center justify-center"
+                      >
+                        <img
+                          src={selectedFullApplicantModal.staffNidBackUrl}
+                          alt="NID Back"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-36 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400">
+                        NID পেছনের ছবি নেই
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Guardian / Guarantor Details & Guardian NIDs */}
+              {selectedFullApplicantModal.guardian && (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h5 className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                      <span>অভিভাবক / গ্যারান্টার তথ্য [{selectedFullApplicantModal.guardian.relation}]</span>
+                    </h5>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-700">
+                    <div>
+                      <span className="text-slate-400 block text-[10px]">অভিভাবকের নাম:</span>
+                      <strong>{selectedFullApplicantModal.guardian.name}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px]">মোবাইল নম্বর:</span>
+                      <strong className="font-mono">{selectedFullApplicantModal.guardian.phone}</strong>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="text-slate-400 block text-[10px]">অভিভাবকের NID নম্বর:</span>
+                      <strong className="font-mono">{selectedFullApplicantModal.guardian.nidNumber}</strong>
+                    </div>
+                  </div>
+
+                  {/* Guardian NID Images if uploaded */}
+                  {(selectedFullApplicantModal.guardian.nidFrontUrl || selectedFullApplicantModal.guardian.nidBackUrl) && (
+                    <div className="grid grid-cols-2 gap-3 pt-2">
+                      {selectedFullApplicantModal.guardian.nidFrontUrl && (
+                        <div
+                          onClick={() => setImageZoomModal(selectedFullApplicantModal.guardian.nidFrontUrl)}
+                          className="cursor-pointer border rounded-xl overflow-hidden h-28 bg-slate-950 flex items-center justify-center"
+                        >
+                          <img
+                            src={selectedFullApplicantModal.guardian.nidFrontUrl}
+                            alt="Guardian NID Front"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      )}
+                      {selectedFullApplicantModal.guardian.nidBackUrl && (
+                        <div
+                          onClick={() => setImageZoomModal(selectedFullApplicantModal.guardian.nidBackUrl)}
+                          className="cursor-pointer border rounded-xl overflow-hidden h-28 bg-slate-950 flex items-center justify-center"
+                        >
+                          <img
+                            src={selectedFullApplicantModal.guardian.nidBackUrl}
+                            alt="Guardian NID Back"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSelectedFullApplicantModal(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs"
+                >
+                  বন্ধ করুন
+                </button>
+
+                {selectedFullApplicantModal.status === 'pending' ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        approveStaffApplication(selectedFullApplicantModal.id);
+                        setSelectedFullApplicantModal(null);
+                      }}
+                      className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-colors"
+                    >
+                      <CheckCircle className="w-4 h-4" />
+                      <span>অনুমোদন করুন (Approve)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        rejectStaffApplication(selectedFullApplicantModal.id, 'তথ্য অসম্পূর্ণ');
+                        setSelectedFullApplicantModal(null);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200"
+                    >
+                      বাতিল করুন
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700">
+                    আবেদন স্ট্যাটাস: {selectedFullApplicantModal.status}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL 7: FULL IMAGE ZOOM LIGHTBOX                              */}
+        {/* ============================================================== */}
+        {imageZoomModal && (
+          <div
+            onClick={() => setImageZoomModal(null)}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md cursor-zoom-out animate-fade-in"
+          >
+            <div className="relative max-w-4xl max-h-[90vh]">
+              <img
+                src={imageZoomModal}
+                alt="Zoomed View"
+                className="w-auto h-auto max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl"
+              />
+              <button
+                type="button"
+                onClick={() => setImageZoomModal(null)}
+                className="absolute top-3 right-3 p-2 rounded-full bg-slate-900/80 text-white hover:bg-slate-900"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

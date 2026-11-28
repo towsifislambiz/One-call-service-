@@ -1,0 +1,995 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useService } from '../context/ServiceContext';
+import confetti from 'canvas-confetti';
+import {
+  X,
+  Calendar,
+  Clock,
+  MapPin,
+  User,
+  Phone,
+  FileText,
+  CreditCard,
+  Banknote,
+  CheckCircle2,
+  Sparkles,
+  PhoneCall,
+  Upload,
+  Navigation,
+  Car,
+  ChevronDown,
+  Search,
+  RotateCcw,
+  ArrowRight,
+  ChevronRight,
+  AlertCircle,
+} from 'lucide-react';
+
+export default function BookingModal() {
+  const {
+    lang,
+    t,
+    getServiceName,
+    getServiceDesc,
+    getUnitLabel,
+    getAreaName,
+    getTimeSlotLabel,
+    isBookingModalOpen,
+    closeBookingModal,
+    activeBookingService,
+    services,
+    dhakaAreas,
+    timeSlots,
+    selectedArea,
+    setSelectedArea,
+    addNewBooking,
+    validateCoupon,
+    customerUser,
+    brandInfo,
+  } = useService();
+  const isEn = lang === 'en';
+
+  const navigate = useNavigate();
+
+  // Selected service state
+  const [modalStep, setModalStep] = useState('select'); // 'select' | 'form'
+  const [serviceSearch, setServiceSearch] = useState('');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('all');
+  const [selectedServiceId, setSelectedServiceId] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [pickupAddress, setPickupAddress] = useState('');
+  const [rentalType, setRentalType] = useState('ড্রাইভার সহ - দৈনিক প্যাকেজ');
+  const [attachmentName, setAttachmentName] = useState('');
+
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const today = new Date().toISOString().split('T')[0];
+    return today;
+  });
+
+  const initialSlotLabel =
+    timeSlots && timeSlots.length > 0
+      ? typeof timeSlots[0] === 'string'
+        ? timeSlots[0]
+        : timeSlots[0].label
+      : 'সকাল ৯:০০ - ১১:০০ টা';
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState(initialSlotLabel);
+
+  const [paymentMethod, setPaymentMethod] = useState('cod');
+  const [transactionId, setTransactionId] = useState('');
+  const [paymentSenderNumber, setPaymentSenderNumber] = useState('');
+  const [paymentScreenshot, setPaymentScreenshot] = useState(null);
+  const [paymentScreenshotPreview, setPaymentScreenshotPreview] = useState('');
+  const [paymentError, setPaymentError] = useState('');
+  const [notes, setNotes] = useState('');
+  const [couponCode, setCouponCode] = useState('');
+  const [discountAmount, setDiscountAmount] = useState(0);
+  const [couponMessage, setCouponMessage] = useState('');
+  const [couponApplied, setCouponApplied] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [bookingSuccessData, setBookingSuccessData] = useState(null);
+
+  useEffect(() => {
+    if (isBookingModalOpen) {
+      if (activeBookingService) {
+        setSelectedServiceId(activeBookingService.id);
+        setModalStep('form');
+      } else {
+        setModalStep('select');
+      }
+    }
+  }, [activeBookingService, isBookingModalOpen]);
+
+  // Pre-fill saved user details if logged in
+  useEffect(() => {
+    if (isBookingModalOpen) {
+      if (customerUser) {
+        if (!customerName && customerUser.name) setCustomerName(customerUser.name);
+        if (!customerPhone && customerUser.phone) setCustomerPhone(customerUser.phone);
+        if (!customerAddress && customerUser.address) setCustomerAddress(customerUser.address);
+      }
+      try {
+        const savedUserStr = localStorage.getItem('ocs_v2_customer_user');
+        if (savedUserStr) {
+          const savedUser = JSON.parse(savedUserStr);
+          if (!customerName && savedUser.name) setCustomerName(savedUser.name);
+          if (!customerPhone && savedUser.phone) setCustomerPhone(savedUser.phone);
+          if (!customerAddress && savedUser.address) setCustomerAddress(savedUser.address);
+        }
+      } catch (e) {}
+    }
+  }, [customerUser, isBookingModalOpen]);
+
+  // Reset coupon when modal reopens for a new service
+  useEffect(() => {
+    if (isBookingModalOpen) {
+      setCouponCode('');
+      setDiscountAmount(0);
+      setCouponApplied(false);
+      setCouponMessage('');
+      setBookingSuccessData(null);
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isBookingModalOpen]);
+
+  if (!isBookingModalOpen) return null;
+
+  const currentService =
+    services.find((s) => s.id === selectedServiceId) || activeBookingService || services[0];
+
+  const isPickupDropCategory = [
+    'parcel-courier',
+    'anything-delivery',
+    'moving-services',
+  ].includes(currentService?.categoryId);
+
+  const isVehicleRental = currentService?.categoryId === 'vehicle-rental';
+  const isEmergencyOrGrocery = [
+    'emergency-delivery',
+    'grocery-shopping',
+    'food-delivery',
+  ].includes(currentService?.categoryId);
+
+  const currentAreaObj = dhakaAreas.find((a) => a.id === selectedArea) || dhakaAreas[0];
+  const areaCharge = currentAreaObj
+    ? currentAreaObj.fee || currentAreaObj.deliveryCharge || 60
+    : 60;
+  const areaDisplayName = currentAreaObj ? currentAreaObj.name || currentAreaObj.nameBn : 'কক্সবাজার';
+
+  const basePrice = currentService && currentService.price ? currentService.price : 0;
+  const isQuotePrice = currentService && currentService.priceType === 'quote';
+  const subTotal = isQuotePrice ? areaCharge : basePrice + areaCharge;
+  const totalPrice = Math.max(0, subTotal - discountAmount);
+
+  const categoryChips = [
+    { id: 'all', label: '🌟 সব সেবা' },
+    { id: 'home-repair', label: '❄️ এসি ও মেরামত' },
+    { id: 'vehicle-repair', label: '🔧 বাইক ও অটো' },
+    { id: 'emergency-delivery', label: '💊 জরুরি ওষুধ' },
+    { id: 'grocery-shopping', label: '🧺 কাঁচাবাজার' },
+    { id: 'parcel-courier', label: '📦 পার্সেল ও কুরিয়ার' },
+    { id: 'vehicle-rental', label: '🚗 রেন্ট-এ-কার' },
+    { id: 'personal-assistance', label: '🧹 ক্লিনিং ও হেল্পার' },
+    { id: 'moving-services', label: '🚚 বাসা বদল' },
+  ];
+
+  const filteredServicesForPicker = services.filter((srv) => {
+    const matchCat =
+      selectedCategoryFilter === 'all' || srv.categoryId === selectedCategoryFilter;
+    const q = serviceSearch.trim().toLowerCase();
+    const matchSearch =
+      !q ||
+      (srv.name && srv.name.toLowerCase().includes(q)) ||
+      (srv.nameBn && srv.nameBn.includes(q)) ||
+      (srv.shortDesc && srv.shortDesc.includes(q));
+    return matchCat && matchSearch;
+  });
+
+  const handleScreenshotChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPaymentScreenshot(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setPaymentScreenshotPreview(reader.result);
+      setPaymentError('');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleApplyCoupon = (e) => {
+    e.preventDefault();
+    if (!couponCode.trim()) return;
+    const phoneOrId = customerPhone.trim() || customerUser?.phone || customerUser?.email;
+    const res = validateCoupon(couponCode, subTotal, phoneOrId);
+    if (res.valid) {
+      setDiscountAmount(res.coupon.discount);
+      setCouponApplied(true);
+      setCouponMessage(`✓ অভিনন্দন! ৳${res.coupon.discount} টাকা ডিসকাউন্ট যুক্ত হয়েছে।`);
+    } else {
+      setCouponMessage(res.message);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setPaymentError('');
+
+    if (!customerName.trim() || !customerPhone.trim() || !customerAddress.trim()) {
+      alert('দয়া করে আপনার নাম, মোবাইল নম্বর এবং সম্পূর্ণ ঠিকানা পূরণ করুন।');
+      return;
+    }
+
+    // Online Payment Proof validation (bKash / Nagad / Rocket)
+    if (paymentMethod !== 'cod') {
+      if (!paymentSenderNumber.trim()) {
+        setPaymentError(
+          isEn
+            ? 'Please enter the sender phone number or last 4 digits.'
+            : 'দয়া করে যে বিকাশ/নগদ নম্বর থেকে টাকা পাঠিয়েছেন তার সম্পূর্ণ নম্বর বা শেষ ৪ ডিজিট লিখুন।'
+        );
+        return;
+      }
+      if (!paymentScreenshotPreview) {
+        setPaymentError(
+          isEn
+            ? 'Please upload a screenshot of your transaction.'
+            : 'দয়া করে পেমেন্টের স্ক্রিনশট বা ট্রানজেকশন স্লিপের ছবি আপলোড করুন।'
+        );
+        return;
+      }
+    }
+
+    setIsSubmitting(true);
+
+    let combinedNotes = notes.trim();
+    if (isPickupDropCategory && pickupAddress.trim()) {
+      combinedNotes = `[পিকআপ: ${pickupAddress.trim()}] ` + combinedNotes;
+    }
+    if (isVehicleRental) {
+      combinedNotes = `[ভাড়ার ধরন: ${rentalType}] ` + combinedNotes;
+    }
+    if (attachmentName) {
+      combinedNotes += ` [ফাইল সংযুক্ত: ${attachmentName}]`;
+    }
+
+    const bookingPayload = {
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      customerAddress: customerAddress.trim(),
+      pickupAddress: pickupAddress.trim() || null,
+      area: selectedArea,
+      serviceId: currentService.id,
+      serviceName: currentService.nameBn || currentService.name,
+      category: currentService.categoryId,
+      price: basePrice,
+      serviceCharge: areaCharge,
+      discount: discountAmount,
+      couponCode: couponApplied ? couponCode.trim().toUpperCase() : null,
+      total: totalPrice,
+      date: selectedDate,
+      timeSlot: selectedTimeSlot,
+      paymentMethod,
+      paymentSenderNumber: paymentSenderNumber.trim() || null,
+      paymentScreenshot: paymentScreenshotPreview || null,
+      transactionId: transactionId.trim() || null,
+      paymentStatus: paymentMethod === 'cod' ? 'unpaid' : 'pending_verification',
+      notes: combinedNotes.trim(),
+    };
+
+    setTimeout(() => {
+      const created = addNewBooking(bookingPayload);
+      setIsSubmitting(false);
+      setBookingSuccessData(created);
+
+      try {
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#0284C7', '#10B981', '#38BDF8', '#F59E0B'],
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }, 500);
+  };
+
+  const handleCloseAndReset = () => {
+    setBookingSuccessData(null);
+    closeBookingModal();
+  };
+
+  const handleViewTracking = () => {
+    const id = bookingSuccessData.id;
+    handleCloseAndReset();
+    navigate(`/track/${id}`);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/75 backdrop-blur-sm animate-fade-in overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto max-h-[94vh] flex flex-col">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-brand-blue via-brand-darkBlue to-sky-800 p-4 sm:p-5 text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center backdrop-blur-sm">
+              <Sparkles className="w-5 h-5 text-emerald-300" />
+            </div>
+            <div>
+              <h3 className="font-black text-base sm:text-lg leading-snug">
+                {bookingSuccessData
+                  ? (isEn ? 'Booking Confirmed!' : 'বুকিং সফল হয়েছে!')
+                  : modalStep === 'select'
+                  ? (isEn ? 'Choose a Service to Book' : 'কাঙ্ক্ষিত সেবাটি নির্বাচন করুন')
+                  : (isEn ? 'Service Booking Form' : 'সার্ভিস বুকিং ফর্ম')}
+              </h3>
+              <p className="text-[11px] sm:text-xs text-sky-100">
+                {bookingSuccessData
+                  ? (isEn ? 'Our support team will contact you shortly' : 'আমাদের প্রতিনিধি দ্রুত যোগাযোগ করবেন')
+                  : modalStep === 'select'
+                  ? (isEn ? 'Choose from 39+ trusted on-demand services in Cox\'s Bazar' : 'কক্সবাজারে আপনার প্রয়োজনীয় সার্ভিসটি বেছে নিয়ে বুক করুন')
+                  : (isEn ? 'Confirm your booking details below' : 'সহজ ২ ধাপে আপনার কাঙ্ক্ষিত সার্ভিসটি কনফার্ম করুন')}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={handleCloseAndReset}
+            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {bookingSuccessData ? (
+          /* Success Screen */
+          <div className="p-6 sm:p-8 text-center space-y-5 overflow-y-auto">
+            <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
+              <CheckCircle2 className="w-12 h-12" />
+            </div>
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                {isEn ? 'Booking Confirmed' : 'বুকিং কনফার্মড'}
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-800 mt-2">
+                {isEn ? `Thank you, ${bookingSuccessData.customerName}!` : `ধন্যবাদ, ${bookingSuccessData.customerName}!`}
+              </h2>
+              <p className="text-sm text-slate-600 mt-1">
+                {t('bookingModal.bookingIdLabel')}{' '}
+                <strong className="text-brand-blue font-black">{bookingSuccessData.id}</strong>
+              </p>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-left text-xs sm:text-sm space-y-2 max-w-md mx-auto">
+              <div className="flex justify-between border-b border-slate-200 pb-2">
+                <span className="text-slate-500">{isEn ? 'Service:' : 'সার্ভিস:'}</span>
+                <span className="font-bold text-slate-800 text-right">
+                  {bookingSuccessData.serviceName}
+                </span>
+              </div>
+              <div className="flex justify-between border-b border-slate-200 pb-2">
+                <span className="text-slate-500">{isEn ? 'Time Slot:' : 'সময়:'}</span>
+                <span className="font-semibold text-slate-700 text-right">
+                  {bookingSuccessData.timeSlot}
+                </span>
+              </div>
+              <div className="flex justify-between border-b border-slate-200 pb-2">
+                <span className="text-slate-500">{isEn ? 'Address:' : 'ঠিকানা:'}</span>
+                <span className="font-semibold text-slate-700 text-right">
+                  {bookingSuccessData.customerAddress}
+                </span>
+              </div>
+              <div className="flex justify-between pt-1 font-bold text-slate-900">
+                <span>{isEn ? 'Total Payable:' : 'সর্বমোট বিল:'}</span>
+                <span className="text-brand-blue text-base font-black">
+                  ৳{bookingSuccessData.total} ({bookingSuccessData.paymentMethod.toUpperCase()})
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <button
+                onClick={handleViewTracking}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-sm shadow-md transition-all"
+              >
+                {t('bookingModal.trackNowBtn')}
+              </button>
+              <button
+                onClick={handleCloseAndReset}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition-all"
+              >
+                {t('bookingModal.closeBtn')}
+              </button>
+            </div>
+          </div>
+        ) : modalStep === 'select' ? (
+          /* STEP 1: SERVICE SELECTION GRID VIEW */
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto max-h-[calc(92vh-75px)] animate-fade-in">
+            {/* Search Bar */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+              <input
+                type="text"
+                placeholder={isEn ? "Search service (e.g. AC, Electric, Plumber, Fridge, Car)..." : "সার্ভিস খুঁজুন (যেমন: এসি, কারেন্ট, প্লাম্বার, ফ্রিজ, গাড়ি, ওষুধ)..."}
+                value={serviceSearch}
+                onChange={(e) => setServiceSearch(e.target.value)}
+                className="w-full pl-10 pr-9 py-2.5 rounded-xl border-2 border-slate-200 focus:border-brand-blue text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/20 shadow-sm"
+              />
+              {serviceSearch && (
+                <button
+                  type="button"
+                  onClick={() => setServiceSearch('')}
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {/* Category Filter Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
+              {categoryChips.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setSelectedCategoryFilter(cat.id)}
+                  className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all text-[11px] ${
+                    selectedCategoryFilter === cat.id
+                      ? 'bg-brand-blue text-white shadow-sm scale-105'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-b border-slate-100 pb-2">
+              <span className="font-bold text-slate-700">কক্সবাজার জেলা সার্ভিস তালিকা ({filteredServicesForPicker.length}টি)</span>
+              <span className="text-[11px] text-brand-blue font-bold">পছন্দের সার্ভিসে ক্লিক করুন ▾</span>
+            </div>
+
+            {/* Visual Service Cards Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {filteredServicesForPicker.map((srv) => (
+                <div
+                  key={srv.id}
+                  onClick={() => {
+                    setSelectedServiceId(srv.id);
+                    setModalStep('form');
+                  }}
+                  className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between group active:scale-[0.98] ${
+                    selectedServiceId === srv.id
+                      ? 'border-brand-blue bg-sky-50/80 shadow-md ring-2 ring-brand-blue/20'
+                      : 'border-slate-200 bg-white hover:border-brand-blue/60 hover:bg-sky-50/30 hover:shadow-md'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
+                        {srv.categoryId}
+                      </span>
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+                        {srv.time || '৩০-৪৫ মিনিট'}
+                      </span>
+                    </div>
+                    <h4 className="font-black text-slate-900 text-sm group-hover:text-brand-blue transition-colors leading-snug mt-1">
+                      {getServiceName(srv)}
+                    </h4>
+                    <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+                      {getServiceDesc(srv)}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-slate-100">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">{isEn ? 'Price:' : 'মূল্য:'}</span>
+                      <span className="text-sm font-black text-slate-900">
+                        {srv.priceType === 'quote' ? (isEn ? 'Quotation' : 'কোটেশন') : `৳${srv.price}`}
+                      </span>
+                    </div>
+                    <span className="text-xs font-bold text-brand-blue group-hover:text-brand-darkBlue flex items-center gap-1 group-hover:translate-x-1 transition-all">
+                      {isEn ? 'Select Service' : 'বেছে নিন'} <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          /* STEP 2: BOOKING FORM VIEW */
+          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto max-h-[calc(92vh-75px)] animate-fade-in">
+            {/* Top Selected Service Highlight with Change Service Button */}
+            <div className="bg-gradient-to-r from-sky-50 via-teal-50/20 to-emerald-50/30 p-4 rounded-2xl border-2 border-sky-300 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
+              <div className="space-y-1">
+                <span className="text-[10px] font-black text-brand-blue uppercase tracking-wider flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{isEn ? 'Selected Service:' : '✓ নির্বাচিত সেবা:'}</span>
+                </span>
+                <h4 className="font-black text-slate-900 text-sm sm:text-base">
+                  {currentService ? getServiceName(currentService) : (isEn ? 'Service Selected' : 'সার্ভিস নির্ধারিত')}
+                </h4>
+                <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+                  {currentService ? getServiceDesc(currentService) : ''}
+                </p>
+                <span className="text-sm font-black text-brand-darkBlue block pt-0.5">
+                  {isQuotePrice ? t('brand.quote') : `মূল্য: ৳${basePrice}`} {currentService?.unit ? `(${getUnitLabel(currentService.unit)})` : ''}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalStep('select')}
+                className="px-4 py-2.5 rounded-xl bg-white hover:bg-brand-blue hover:text-white border-2 border-brand-blue text-brand-blue font-black text-xs transition-all shadow-sm flex items-center justify-center gap-1.5 shrink-0 active:scale-95"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{isEn ? 'Change Service ▾' : 'অন্য সেবা বেছে নিন ▾'}</span>
+              </button>
+            </div>
+
+            {/* Context-Aware Rental Options */}
+            {isVehicleRental && (
+              <div className="bg-amber-50/70 p-4 rounded-2xl border border-amber-200 space-y-2">
+                <label className="block text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                  <Car className="w-4 h-4 text-amber-600" />
+                  {isEn ? 'Select Rental Package & Type' : 'গাড়ি ভাড়ার প্যাকেজ ও ধরন নির্বাচন করুন'}
+                </label>
+                <select
+                  value={rentalType}
+                  onChange={(e) => setRentalType(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-amber-200 text-xs font-bold bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400/50"
+                >
+                  <option value={isEn ? 'With Driver - Daily Package (10 hours)' : 'ড্রাইভার সহ - দৈনিক প্যাকেজ (১০ ঘণ্টা)'}>
+                    {isEn ? 'With Driver - Daily Package (10 hours)' : 'ড্রাইভার সহ - দৈনিক প্যাকেজ (১০ ঘণ্টা)'}
+                  </option>
+                  <option value={isEn ? 'Hourly Rental' : 'ঘণ্টাভিত্তিক ভাড়া (Hourly Rental)'}>
+                    {isEn ? 'Hourly Rental' : 'ঘণ্টাভিত্তিক ভাড়া (Hourly Rental)'}
+                  </option>
+                  <option value={isEn ? 'One-Way Trip' : 'ওয়ান-ওয়ে ট্রিপ (One-Way Trip)'}>
+                    {isEn ? 'One-Way Trip' : 'ওয়ান-ওয়ে ট্রিপ (One-Way Trip)'}
+                  </option>
+                  <option value={isEn ? 'Round-Trip' : 'রাউন্ড-ট্রিপ (Round-Trip)'}>
+                    {isEn ? 'Round-Trip' : 'রাউন্ড-ট্রিপ (Round-Trip)'}
+                  </option>
+                  <option value={isEn ? 'Airport Pickup / Drop-off' : 'এয়ারপোর্ট পিকআপ / ড্রপ-অফ'}>
+                    {isEn ? 'Airport Pickup / Drop-off' : 'এয়ারপোর্ট পিকআপ / ড্রপ-অফ'}
+                  </option>
+                </select>
+              </div>
+            )}
+
+            {/* Customer Details */}
+            <div className="space-y-3.5">
+              <h5 className="font-bold text-sm text-slate-800 flex items-center gap-1.5 border-b pb-2 border-slate-100">
+                <User className="w-4 h-4 text-brand-blue" />
+                {isEn ? 'Your Contact & Location Details' : 'আপনার ও ঠিকানার তথ্য'}
+              </h5>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t('bookingModal.nameLabel')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder={t('bookingModal.namePlaceholder')}
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t('bookingModal.phoneLabel')}
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder={t('bookingModal.phonePlaceholder')}
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t('bookingModal.areaLabel')}
+                  </label>
+                  <select
+                    value={selectedArea}
+                    onChange={(e) => setSelectedArea(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
+                  >
+                    {dhakaAreas.map((area) => (
+                      <option key={area.id} value={area.id}>
+                        {getAreaName(area)} ({t('nav.fee')} ৳{area.fee || area.deliveryCharge || 60})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t('bookingModal.dateLabel')}
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
+                  />
+                </div>
+              </div>
+
+              {/* Context-Aware Pickup Location for Courier / Moving / Anything */}
+              {isPickupDropCategory && (
+                <div>
+                  <label className="block text-xs font-bold text-indigo-800 mb-1 flex items-center gap-1">
+                    <Navigation className="w-3.5 h-3.5 text-indigo-600" />
+                    {isEn ? 'Pickup Address (Where to collect from)' : 'পিকআপ ঠিকানা (যেখান থেকে জিনিস/মালামাল তোলা হবে)'}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={isEn ? 'e.g. Gulshan 1, Market Gate or Mirpur 10...' : 'যেমন: গুলশান ১, মার্কেট গেট বা মিরপুর ১০...'}
+                    value={pickupAddress}
+                    onChange={(e) => setPickupAddress(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/30 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400/40"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {isPickupDropCategory
+                    ? (isEn ? 'Delivery / Destination Address *' : 'ডেলিভারি / গন্তব্যের পূর্ণ ঠিকানা *')
+                    : t('bookingModal.addressLabel')}
+                </label>
+                <textarea
+                  rows="2"
+                  required
+                  placeholder={t('bookingModal.addressPlaceholder')}
+                  value={customerAddress}
+                  onChange={(e) => setCustomerAddress(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
+                ></textarea>
+              </div>
+            </div>
+
+            {/* Context-Aware Prescription / Shopping List Upload */}
+            {isEmergencyOrGrocery && (
+              <div className="bg-emerald-50/50 p-3.5 rounded-2xl border border-emerald-200 flex items-center justify-between gap-3">
+                <div className="text-xs">
+                  <strong className="text-emerald-900 block">
+                    {isEn ? 'Prescription or Grocery List Image (Optional)' : 'প্রেসক্রিপশন বা বাজারের লিস্ট ছবি (ঐচ্ছিক)'}
+                  </strong>
+                  <span className="text-[11px] text-emerald-700">
+                    {attachmentName
+                      ? `${isEn ? 'Attached: ' : 'সংযুক্ত: '}${attachmentName}`
+                      : (isEn ? 'Attach prescription or list photo if applicable' : 'ওষুধের প্রেসক্রিপশন বা বাজারের লিস্ট থাকলে ছবি দিন')}
+                  </span>
+                </div>
+                <label className="relative px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-700 font-bold text-xs cursor-pointer hover:bg-emerald-50 shrink-0 flex items-center gap-1.5 shadow-sm">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Upload Photo' : 'ছবি দিন'}</span>
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) setAttachmentName(e.target.files[0].name);
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+
+            {/* Time Slot Selection */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-brand-blue" />
+                {t('bookingModal.timeSlotLabel')}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {timeSlots.map((slot, index) => {
+                  const label = getTimeSlotLabel(slot);
+                  const isSelected = selectedTimeSlot === label;
+                  const isExpress =
+                    label &&
+                    (label.includes('জরুরি') ||
+                      label.includes('Emergency') ||
+                      label.includes('Express'));
+                  return (
+                    <button
+                      key={index}
+                      type="button"
+                      onClick={() => setSelectedTimeSlot(label)}
+                      className={`text-left p-2.5 sm:p-3 rounded-xl border text-xs font-medium transition-all ${
+                        isSelected
+                          ? 'border-brand-blue bg-brand-ice/80 text-brand-darkBlue ring-2 ring-brand-blue/30 font-bold'
+                          : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span>{label}</span>
+                        {isExpress && (
+                          <span className="text-[9px] bg-rose-500 text-white font-bold px-1.5 py-0.5 rounded-full shrink-0">
+                            Express
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Special Instructions */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {t('bookingModal.notesLabel')}
+              </label>
+              <input
+                type="text"
+                placeholder={t('bookingModal.notesPlaceholder')}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
+              />
+            </div>
+
+            {/* Payment Method */}
+            <div className="space-y-2.5">
+              <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Banknote className="w-4 h-4 text-emerald-600" />
+                {t('bookingModal.paymentMethodLabel')}
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('cod')}
+                  className={`p-2.5 rounded-xl border text-center transition-all ${
+                    paymentMethod === 'cod'
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20 font-bold'
+                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <Banknote className="w-4 h-4 mx-auto mb-1 text-emerald-600" />
+                  <span className="text-[11px] block">{isEn ? 'Cash on Delivery' : 'কাজ শেষে ক্যাশ'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('bkash')}
+                  className={`p-2.5 rounded-xl border text-center transition-all ${
+                    paymentMethod === 'bkash'
+                      ? 'border-pink-500 bg-pink-50 text-pink-900 ring-2 ring-pink-500/20 font-bold'
+                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <CreditCard className="w-4 h-4 mx-auto mb-1 text-pink-600" />
+                  <span className="text-[11px] block">bKash</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('nagad')}
+                  className={`p-2.5 rounded-xl border text-center transition-all ${
+                    paymentMethod === 'nagad'
+                      ? 'border-amber-500 bg-amber-50 text-amber-900 ring-2 ring-amber-500/20 font-bold'
+                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <CreditCard className="w-4 h-4 mx-auto mb-1 text-amber-600" />
+                  <span className="text-[11px] block">Nagad</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('rocket')}
+                  className={`p-2.5 rounded-xl border text-center transition-all ${
+                    paymentMethod === 'rocket'
+                      ? 'border-purple-500 bg-purple-50 text-purple-900 ring-2 ring-purple-500/20 font-bold'
+                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <CreditCard className="w-4 h-4 mx-auto mb-1 text-purple-600" />
+                  <span className="text-[11px] block">Rocket</span>
+                </button>
+              </div>
+
+              {paymentMethod !== 'cod' && (
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs space-y-3 animate-fade-in">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-semibold">
+                        {paymentMethod.toUpperCase()} পার্সোনাল / মার্চেন্ট নম্বর:
+                      </span>
+                      <strong className="text-slate-900 font-mono text-sm">
+                        {brandInfo.bkash || brandInfo.hotline || '01869544724'}
+                      </strong>
+                      <span className="text-[10px] text-emerald-600 font-bold block">
+                        (Send Money অথবা Make Payment করুন)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(brandInfo.bkash || '01869544724');
+                        alert('নম্বরটি কপি করা হয়েছে: ' + (brandInfo.bkash || '01869544724'));
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold shrink-0 transition-colors"
+                    >
+                      কপি করুন
+                    </button>
+                  </div>
+
+                  {/* 1. Sender Phone Number / Last 4 Digits (Required) */}
+                  <div className="space-y-1">
+                    <label className="block text-slate-800 font-bold text-xs">
+                      ১. প্রেরক নম্বর (যে নম্বর থেকে টাকা পাঠিয়েছেন - সম্পূর্ণ নম্বর বা শেষ ৪ ডিজিট) <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="যেমন: 01812345678 অথবা শেষ ৪ ডিজিট (যেমন: 5678)"
+                      value={paymentSenderNumber}
+                      onChange={(e) => {
+                        setPaymentSenderNumber(e.target.value);
+                        setPaymentError('');
+                      }}
+                      className="w-full px-3 py-2 bg-white rounded-xl border border-slate-200 text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                    />
+                  </div>
+
+                  {/* 2. Transaction Screenshot Upload (Required) */}
+                  <div className="space-y-1">
+                    <label className="block text-slate-800 font-bold text-xs">
+                      ২. পেমেন্ট ট্রানজেকশনের স্ক্রিনশট / মানি স্লিপ আপলোড করুন <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border-2 border-dashed border-slate-300 hover:border-brand-blue bg-white cursor-pointer transition-colors text-slate-600 font-semibold text-xs">
+                        <Upload className="w-4 h-4 text-brand-blue" />
+                        <span>{paymentScreenshot ? 'অন্য ছবি বাছাই করুন' : 'স্ক্রিনশট ছবি নির্বাচন করুন'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleScreenshotChange}
+                          className="hidden"
+                        />
+                      </label>
+                      {paymentScreenshotPreview && (
+                        <div className="relative w-14 h-14 rounded-xl overflow-hidden border-2 border-emerald-500 shrink-0 shadow-sm">
+                          <img
+                            src={paymentScreenshotPreview}
+                            alt="Payment Proof"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                    </div>
+                    {paymentScreenshot && (
+                      <p className="text-[10px] text-emerald-600 font-bold">
+                        ✓ স্ক্রিনশট সফলভাবে সংযুক্ত হয়েছে ({paymentScreenshot.name})
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 3. Transaction ID (Optional) */}
+                  <div className="space-y-1">
+                    <label className="block text-slate-700 font-semibold text-[11px]">
+                      ৩. ট্রানজেকশন আইডি (TrxID - যদি থাকে, ঐচ্ছিক):
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={t('bookingModal.trxIdPlaceholder')}
+                      value={transactionId}
+                      onChange={(e) => setTransactionId(e.target.value)}
+                      className="w-full px-3 py-2 bg-white rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                    />
+                  </div>
+
+                  {/* Error Notification */}
+                  {paymentError && (
+                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+                      <span>{paymentError}</span>
+                    </div>
+                  )}
+
+                  <p className="text-[10px] text-slate-500 leading-relaxed italic">
+                    ℹ️ অর্ডার সাবমিট করার পর আমাদের অ্যাডমিন পেমেন্ট স্লিপ ও প্রেরক নম্বর ভেরিফাই করে আপনার পেমেন্ট নিশ্চিত (Confirm) করবেন।
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Promo Code Input */}
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+              <div className="flex items-center justify-between gap-2">
+                <input
+                  type="text"
+                  placeholder={t('bookingModal.couponPlaceholder')}
+                  value={couponCode}
+                  disabled={couponApplied}
+                  onChange={(e) => setCouponCode(e.target.value)}
+                  className="flex-1 px-3 py-2 bg-white rounded-xl border border-slate-200 text-xs font-bold uppercase focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  disabled={couponApplied || !couponCode.trim()}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs disabled:opacity-50 transition-colors shrink-0"
+                >
+                  {couponApplied ? (isEn ? 'Applied ✓' : 'প্রযুক্ত ✓') : t('bookingModal.applyCoupon')}
+                </button>
+              </div>
+              {couponMessage && (
+                <p
+                  className={`text-[11px] font-semibold mt-1.5 ${
+                    couponApplied ? 'text-emerald-600' : 'text-rose-600'
+                  }`}
+                >
+                  {couponMessage}
+                </p>
+              )}
+            </div>
+
+            {/* Bill Summary */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+              <div className="flex justify-between text-slate-600">
+                <span>{t('bookingModal.basePrice')}</span>
+                <span>{isQuotePrice ? (isEn ? 'According to Quote' : 'কোটেশন অনুযায়ী') : `৳${basePrice}`}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>{t('bookingModal.deliveryFee')} ({getAreaName(currentAreaObj)}):</span>
+                <span>৳{areaCharge}</span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-emerald-600 font-bold">
+                  <span>{t('bookingModal.couponDiscount')}</span>
+                  <span>-৳${discountAmount}</span>
+                </div>
+              )}
+              <div className="flex justify-between font-bold text-sm text-slate-900 border-t pt-2 border-slate-200">
+                <span>{t('bookingModal.totalPayable')}</span>
+                <span className="text-brand-blue text-base font-black">
+                  {isQuotePrice
+                    ? (isEn ? `৳${totalPrice} (Visit Fee)` : `৳${totalPrice} (ভিজিট ফি)`)
+                    : `৳${totalPrice}`}
+                </span>
+              </div>
+            </div>
+
+            {/* Submit & Call Actions */}
+            <div className="flex flex-col sm:flex-row items-center gap-3 pt-1 pb-2">
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full sm:flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-brand-blue to-brand-darkBlue hover:from-brand-darkBlue hover:to-brand-navy text-white font-bold text-sm shadow-lg hover:shadow-xl active:scale-[0.99] transition-all disabled:opacity-60"
+              >
+                {isSubmitting ? t('bookingModal.submitting') : (isEn ? 'Confirm Booking' : 'বুকিং নিশ্চিত করুন (Confirm Booking)')}
+              </button>
+
+              <a
+                href={`tel:${brandInfo.hotline}`}
+                className="w-full sm:w-auto py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow shrink-0"
+              >
+                <PhoneCall className="w-4 h-4" />
+                {isEn ? 'Call Hotline' : 'সরাসরি কল দিন'}
+              </a>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

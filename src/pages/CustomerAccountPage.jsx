@@ -1,0 +1,2084 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { useService } from '../context/ServiceContext';
+import {
+  User,
+  Phone,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  MapPin,
+  Clock,
+  CheckCircle2,
+  Star,
+  CreditCard,
+  ClipboardList,
+  LogOut,
+  ShieldCheck,
+  Sparkles,
+  ArrowRight,
+  ArrowLeft,
+  RefreshCw,
+  MessageSquarePlus,
+  AlertCircle,
+  Tag,
+  Briefcase,
+  FileText,
+  UserCheck,
+  Users,
+  Copy,
+  Check,
+  Gift,
+  Settings,
+  Search,
+  PackageSearch,
+  PhoneCall,
+  ChevronRight,
+  Save,
+  Calendar,
+  ExternalLink,
+  Printer,
+  SlidersHorizontal,
+} from 'lucide-react';
+import StaffRegistrationModal from '../components/StaffRegistrationModal';
+
+export default function CustomerAccountPage() {
+  const {
+    customerUser,
+    loginCustomer,
+    updateCustomerProfile,
+    loginStaffMember,
+    logoutCustomer,
+    loginWithGoogle,
+    registerWithEmail,
+    loginWithEmail,
+    sendResetPassword,
+    getAuthErrorMessage,
+    bookings,
+    staff,
+    customRequests,
+    services,
+    dhakaAreas,
+    openBookingModal,
+    openSearchModal,
+    openCustomModal,
+    addReview,
+    submitCustomerReview,
+    addToast,
+    lang,
+    t,
+    getAreaName,
+    getTimeSlotLabel,
+    getStatusLabel,
+  } = useService();
+
+  // Portal View Switcher: 'customer' | 'staff'
+  const [userType, setUserType] = useState('customer');
+
+  // Auth Card Mode for Customer: 'login' | 'signup'
+  const [authMode, setAuthMode] = useState('login');
+
+  // Customer Profile Edit States
+  const [profileName, setProfileName] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
+  const [profileArea, setProfileArea] = useState('kolatoli');
+  const [profileAddress, setProfileAddress] = useState('');
+  const [isCopiedPromo, setIsCopiedPromo] = useState(false);
+  const [bookingFilterStatus, setBookingFilterStatus] = useState('all'); // 'all' | 'active' | 'completed'
+
+  useEffect(() => {
+    if (customerUser) {
+      setProfileName(customerUser.name || '');
+      setProfilePhone(customerUser.phone || '');
+      setProfileArea(customerUser.area || 'kolatoli');
+      setProfileAddress(customerUser.address || '');
+    }
+  }, [customerUser]);
+
+  // Sign In Form States
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+
+  // Staff Sign In Form States
+  const [staffPhone, setStaffPhone] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
+  const [showStaffPassword, setShowStaffPassword] = useState(false);
+
+  // Sign Up Form States (from the 7-field table approved by user)
+  const [signUpName, setSignUpName] = useState('');
+  const [signUpPhone, setSignUpPhone] = useState('');
+  const [signUpPassword, setSignUpPassword] = useState('');
+  const [showSignUpPassword, setShowSignUpPassword] = useState(false);
+  const [signUpEmail, setSignUpEmail] = useState('');
+  const [signUpArea, setSignUpArea] = useState('kolatoli');
+  const [signUpAddress, setSignUpAddress] = useState('');
+  const [signUpPromo, setSignUpPromo] = useState('ONECALL50');
+
+  // Loading & Error States
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [authSuccess, setAuthSuccess] = useState('');
+
+  // Forgot password modal
+  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotSent, setForgotSent] = useState(false);
+
+  // Staff registration modal trigger
+  const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
+
+  // Dashboard Tab state
+  const [activeTab, setActiveTab] = useState('bookings'); // bookings | payments | custom
+
+  // Inline review modal state
+  const [reviewingBooking, setReviewingBooking] = useState(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+
+  // 1-Click Google Sign-In
+  const handleGoogleSignIn = async () => {
+    setAuthError('');
+    setIsSubmitting(true);
+    try {
+      const { profile } = await loginWithGoogle();
+      if (updateCustomerProfile) {
+        updateCustomerProfile(profile);
+      }
+      addToast(
+        lang === 'bn'
+          ? `স্বাগতম, ${profile.name}! গুগল সাইন-ইন সফল হয়েছে।`
+          : `Welcome, ${profile.name}! Google sign-in successful.`,
+        'success'
+      );
+    } catch (err) {
+      console.error('Google Sign In error:', err);
+      const msg = getAuthErrorMessage(err.code, lang);
+      setAuthError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Direct Email & Password Sign In
+  const handleEmailSignIn = async (e) => {
+    e.preventDefault();
+    if (!loginEmail.trim() || !loginPassword.trim()) {
+      setAuthError(lang === 'bn' ? 'দয়া করে ইমেইল ও পাসওয়ার্ড প্রদান করুন।' : 'Please enter email and password.');
+      return;
+    }
+
+    setAuthError('');
+    setIsSubmitting(true);
+    try {
+      const { profile } = await loginWithEmail(loginEmail, loginPassword);
+      if (updateCustomerProfile) {
+        updateCustomerProfile(profile);
+      }
+      addToast(
+        lang === 'bn'
+          ? `স্বাগতম, ${profile.name}! লগইন সফল হয়েছে।`
+          : `Welcome, ${profile.name}! Logged in successfully.`,
+        'success'
+      );
+    } catch (err) {
+      console.error('Email Sign In error:', err);
+      const msg = getAuthErrorMessage(err.code, lang);
+      setAuthError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Direct Email & Password Sign Up
+  const handleEmailSignUp = async (e) => {
+    e.preventDefault();
+    if (!signUpName.trim() || !signUpPhone.trim() || !signUpEmail.trim() || !signUpPassword.trim()) {
+      setAuthError(
+        lang === 'bn'
+          ? 'দয়া করে সকল বাধ্যতামূলক তথ্য (নাম, ফোন, ইমেইল, পাসওয়ার্ড) পূরণ করুন।'
+          : 'Please fill in all required fields (Name, Phone, Email, Password).'
+      );
+      return;
+    }
+
+    if (signUpPassword.length < 6) {
+      setAuthError(
+        lang === 'bn'
+          ? 'পাসওয়ার্ড অবশ্যই কমপক্ষে ৬ অক্ষরের হতে হবে।'
+          : 'Password must be at least 6 characters long.'
+      );
+      return;
+    }
+
+    setAuthError('');
+    setIsSubmitting(true);
+    try {
+      const { profile } = await registerWithEmail({
+        email: signUpEmail,
+        password: signUpPassword,
+        fullName: signUpName,
+        phone: signUpPhone,
+        area: signUpArea,
+        address: signUpAddress,
+        promoCode: signUpPromo,
+      });
+
+      if (updateCustomerProfile) {
+        updateCustomerProfile(profile);
+      }
+
+      addToast(
+        lang === 'bn'
+          ? `অভিনন্দন ${profile.name}! আপনার ওয়ান কল সার্ভিস অ্যাকাউন্ট তৈরি হয়েছে।`
+          : `Congratulations ${profile.name}! Your account has been created.`,
+        'success'
+      );
+    } catch (err) {
+      console.error('Sign Up error:', err);
+      const msg = getAuthErrorMessage(err.code, lang);
+      setAuthError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Demo Login (Instant test for reviewer)
+  const handleDemoLogin = () => {
+    loginCustomer(
+      '01869544724',
+      lang === 'bn' ? 'তানভীর মাহমুদ' : 'Tanvir Mahmud',
+      'হোটেল-মোটেল জোন রোড, কলাতলী, কক্সবাজার'
+    );
+  };
+
+  // Staff Login Handler
+  const handleStaffLogin = (e) => {
+    e.preventDefault();
+    if (!staffPhone.trim()) {
+      setAuthError(lang === 'bn' ? 'দয়া করে আপনার রেজিস্ট্রিকৃত মোবাইল নম্বর লিখুন।' : 'Please enter your staff phone number.');
+      return;
+    }
+    setAuthError('');
+    setIsSubmitting(true);
+    try {
+      if (loginStaffMember) {
+        const res = loginStaffMember(staffPhone, staffPassword);
+        if (!res.success) {
+          setAuthError(res.error || 'লগইন ব্যর্থ হয়েছে।');
+        }
+      }
+    } catch (err) {
+      setAuthError(err.message || 'স্টাফ লগইন সম্পন্ন হয়নি।');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Demo Staff Login (Instant test)
+  const handleDemoStaffLogin = () => {
+    if (loginStaffMember) {
+      loginStaffMember('01812345678', 'demo123');
+    }
+  };
+
+  // Forgot Password handler
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    if (!forgotEmail.trim()) return;
+    try {
+      await sendResetPassword(forgotEmail);
+      setForgotSent(true);
+      addToast(
+        lang === 'bn'
+          ? 'পাসওয়ার্ড রিসেট লিংক আপনার ইমেইলে পাঠানো হয়েছে।'
+          : 'Password reset link sent to your email.',
+        'info'
+      );
+    } catch (err) {
+      setAuthError(getAuthErrorMessage(err.code, lang));
+    }
+  };
+
+  // Filter user's bookings strictly: NO FAKE / FALLBACK ORDERS
+  const myBookings = useMemo(() => {
+    if (!customerUser) return [];
+    const phone = customerUser.phone ? customerUser.phone.trim() : '';
+    const email = customerUser.email ? customerUser.email.trim().toLowerCase() : '';
+    
+    // Only the explicit demo tester accounts get the demo orders
+    const isDemoTester = phone === '01869544724' || email === 'demo@onecallservice.com';
+
+    return bookings.filter((b) => {
+      const bPhone = b.customerPhone ? b.customerPhone.trim() : '';
+      const bEmail = b.customerEmail ? b.customerEmail.trim().toLowerCase() : '';
+      if (phone && bPhone && phone === bPhone) return true;
+      if (email && bEmail && email === bEmail) return true;
+      if (isDemoTester && (bPhone === '01712345678' || ['OCS-8841', 'OCS-8840'].includes(b.id))) return true;
+      return false;
+    });
+  }, [customerUser, bookings]);
+
+  // Filter user's custom requests strictly
+  const myCustomRequests = useMemo(() => {
+    if (!customerUser) return [];
+    const phone = customerUser.phone ? customerUser.phone.trim() : '';
+    const email = customerUser.email ? customerUser.email.trim().toLowerCase() : '';
+    const isDemoTester = phone === '01869544724';
+
+    return customRequests.filter((r) => {
+      const rPhone = r.customerPhone ? r.customerPhone.trim() : '';
+      if (phone && rPhone && phone === rPhone) return true;
+      if (isDemoTester && r.id === 'REQ-101') return true;
+      return false;
+    });
+  }, [customerUser, customRequests]);
+
+  // Active bookings (pending, assigned, in_progress)
+  const activeBookings = useMemo(() => {
+    return myBookings.filter((b) => b.status === 'pending' || b.status === 'assigned' || b.status === 'in_progress');
+  }, [myBookings]);
+
+  // Completed bookings
+  const completedBookings = useMemo(() => {
+    return myBookings.filter((b) => b.status === 'completed');
+  }, [myBookings]);
+
+  // Filtered bookings based on user selection in Bookings Tab
+  const filteredBookings = useMemo(() => {
+    if (bookingFilterStatus === 'active') return activeBookings;
+    if (bookingFilterStatus === 'completed') return completedBookings;
+    return myBookings;
+  }, [myBookings, activeBookings, completedBookings, bookingFilterStatus]);
+
+  // Total spent calculation (strictly from user's paid or completed bookings)
+  const totalSpent = useMemo(() => {
+    return myBookings
+      .filter((b) => b.paymentStatus === 'paid' || b.status === 'completed')
+      .reduce((sum, b) => sum + (b.total || 0), 0);
+  }, [myBookings]);
+
+  // Handle saving customer profile
+  const handleSaveProfile = (e) => {
+    e.preventDefault();
+    if (!profileName.trim()) {
+      addToast(lang === 'bn' ? 'দয়া করে আপনার নাম লিখুন।' : 'Please enter your name.', 'error');
+      return;
+    }
+    if (updateCustomerProfile) {
+      updateCustomerProfile({
+        name: profileName.trim(),
+        phone: profilePhone.trim(),
+        area: profileArea,
+        address: profileAddress.trim(),
+      });
+    }
+  };
+
+  // Handle promo code copy
+  const handleCopyPromo = (code) => {
+    try {
+      navigator.clipboard?.writeText(code);
+      setIsCopiedPromo(true);
+      addToast(lang === 'bn' ? `প্রোমোকোড "${code}" কপি হয়েছে!` : `Promo code copied!`, 'success');
+      setTimeout(() => setIsCopiedPromo(false), 2000);
+    } catch (e) {}
+  };
+
+  const handleReviewSubmit = (e) => {
+    e.preventDefault();
+    if (!reviewingBooking || !reviewComment.trim()) return;
+    submitCustomerReview({
+      bookingId: reviewingBooking.id,
+      customerName: customerUser?.name || profileName || 'সম্মানিত গ্রাহক',
+      customerPhone: customerUser?.phone || profilePhone || reviewingBooking.customerPhone,
+      area: reviewingBooking.area || 'kolatoli',
+      serviceName: reviewingBooking.serviceName,
+      rating: reviewRating,
+      comment: reviewComment.trim(),
+    });
+    setReviewingBooking(null);
+    setReviewComment('');
+    setReviewRating(5);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-sky-50/20 to-slate-100 py-8 sm:py-12 px-4 sm:px-6 pb-28">
+      <div className={`${customerUser ? 'max-w-4xl' : 'max-w-6xl'} mx-auto`}>
+        {!customerUser ? (
+          /* ============================================================== */
+          /* DUAL-COLUMN HIGH-CONVERTING AUTHENTICATION SHOWCASE            */
+          /* ============================================================== */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch animate-fade-in">
+            {/* ----------------------------------------------------------- */}
+            {/* LEFT COLUMN: BRAND VALUE PROPOSITION & COMMUNITY TRUST       */}
+            {/* ----------------------------------------------------------- */}
+            <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 via-brand-darkBlue to-slate-950 rounded-3xl p-6 sm:p-8 text-white shadow-2xl border border-slate-800 flex flex-col justify-between relative overflow-hidden">
+              {/* Decorative radial ambient lights */}
+              <div className="absolute -top-24 -left-24 w-72 h-72 bg-brand-blue/20 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
+
+              <div className="space-y-6 relative z-10">
+                {/* Regional Live Badge */}
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-bold text-sky-200">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span>{lang === 'bn' ? 'কক্সবাজার জেলা ও পর্যটন জোন কভারেজ' : 'Cox\'s Bazar District & Tourist Coverage'}</span>
+                </div>
+
+                {/* Hero Headline */}
+                <div>
+                  <h1 className="text-2xl sm:text-3xl font-black leading-snug">
+                    {lang === 'bn' ? (
+                      <>
+                        কক্সবাজারের <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-teal-300 to-emerald-400">#১ অন-ডিমান্ড</span> হোম ও রিপেয়ার সার্ভিস
+                      </>
+                    ) : (
+                      <>
+                        Cox's Bazar's <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-teal-300 to-emerald-400">#1 On-Demand</span> Home & Repair Service
+                      </>
+                    )}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-300 mt-2.5 leading-relaxed font-normal">
+                    {lang === 'bn'
+                      ? 'এসি মেরামত, ইলেকট্রিশিয়ান, প্লাম্বার, হোম ক্লিনিং থেকে জরুরি পার্সেল ডেলিভারি—কক্সবাজারের যেকোনো হোটেল, রিসোর্ট বা বাসায় বিশ্বস্ত প্রফেশনাল সেবা।'
+                      : 'From AC repair & wiring to plumbing and express delivery—trusted certified professionals at your doorstep in Cox\'s Bazar.'}
+                  </p>
+                </div>
+
+                {/* 4 Trust Value Pillars */}
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+                    <div className="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-white">
+                        {lang === 'bn' ? '১০০% এনআইডি ও ব্যাকগ্রাউন্ড ভেরিফাইড' : '100% NID & Background Verified'}
+                      </h4>
+                      <p className="text-[11px] text-slate-300/80 mt-0.5">
+                        {lang === 'bn'
+                          ? 'আমাদের প্রত্যেক কর্মী ও টেকনিশিয়ানের পরিচয়পত্র ও দক্ষতা কোম্পানি কর্তৃক যাচাইকৃত।'
+                          : 'Every staff member & technician identity is strictly vetted.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                      <Clock className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-white">
+                        {lang === 'bn' ? 'গড়ে ৩০-৪৫ মিনিটে দ্রুততম উপস্থিতি' : 'Fast 30-45 Min Response Guarantee'}
+                      </h4>
+                      <p className="text-[11px] text-slate-300/80 mt-0.5">
+                        {lang === 'bn'
+                          ? 'কলাতলী, সুগন্ধা, লাবণী ও সদর জোন সহ ১২টি পয়েন্টে সার্বক্ষণিক নিয়োজিত টিম।'
+                          : 'Dedicated squads stationed across all 12 Cox\'s Bazar coverage zones.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+                    <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                      <CreditCard className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-white">
+                        {lang === 'bn' ? 'কাজের পর পেমেন্ট ও মানিব্যাক নিশ্চয়তা' : 'Pay After Work & Satisfaction Guaranteed'}
+                      </h4>
+                      <p className="text-[11px] text-slate-300/80 mt-0.5">
+                        {lang === 'bn'
+                          ? 'কাজের মান সন্তুষ্ট হলে বিকাশ, নগদ বা ক্যাশ অন সার্ভিসে পেমেন্ট প্রদান করুন।'
+                          : 'No advance required. Pay via Cash, bKash, or Nagad only after work is done.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 backdrop-blur-sm">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-500/30 text-emerald-300 flex items-center justify-center shrink-0">
+                      <Tag className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-emerald-300">
+                        {lang === 'bn' ? 'প্রথম অর্ডারে ৫০৳ ছাড় (প্রোমো: ONECALL50)' : 'Get 50 BDT Off (Promo: ONECALL50)'}
+                      </h4>
+                      <p className="text-[11px] text-emerald-200/80 mt-0.5">
+                        {lang === 'bn'
+                          ? 'নতুন গ্রাহক একাউন্ট খুলে প্রথম যেকোনো বুকিংয়ে সরাসরি ৫০ টাকা ছাড় উপভোগ করুন।'
+                          : 'Create your account today and enjoy instant 50 BDT cashback on your first service.'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Social Proof Quote */}
+                <div className="p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm space-y-2">
+                  <div className="flex items-center gap-1 text-amber-400 text-xs">
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    ))}
+                    <span className="text-[11px] font-bold text-slate-300 ml-1">৪.৯/৫ (২,৪০০+ রিভিউ)</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 italic">
+                    {lang === 'bn'
+                      ? '"কলাতলীর হোটেলে মধ্যরাতে এসির পানি পড়ার সমস্যা হয়েছিল। ওয়ান কল সার্ভিস মাত্র ২০ মিনিটে এসে ঠিক করে দিয়েছে!"'
+                      : '"AC broke down late night in our Kolatoli hotel. One Call Service fixed it in 20 minutes!"'}
+                  </p>
+                  <span className="text-[10px] text-sky-300 font-bold block">
+                    — তানভীর আহমেদ, হোটেল-মোটেল জোন
+                  </span>
+                </div>
+              </div>
+
+              {/* Bottom Support Contact */}
+              <div className="pt-5 border-t border-white/10 mt-6 flex items-center justify-between text-xs text-slate-400">
+                <span>২৪/৭ হেল্পলাইন: <strong className="text-white">০১৮৬৯-৫৪৪৭২৪</strong></span>
+                <span className="text-emerald-400 font-bold flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  সার্বক্ষণিক সক্রিয়
+                </span>
+              </div>
+            </div>
+
+            {/* ----------------------------------------------------------- */}
+            {/* RIGHT COLUMN: MODERN AUTH CONTAINER (CUSTOMER & STAFF HUB)  */}
+            {/* ----------------------------------------------------------- */}
+            <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200/80 space-y-6 relative overflow-hidden flex flex-col justify-between">
+              {/* Top decorative gradient line */}
+              <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-brand-blue via-emerald-500 to-amber-500" />
+
+              <div className="space-y-6">
+                {/* Error Banner */}
+                {authError && (
+                  <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 animate-slide-up">
+                    <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                    <div className="flex-1 font-medium">{authError}</div>
+                  </div>
+                )}
+
+                {/* ========================================================= */}
+                {/* VIEW 1: CUSTOMER PORTAL (GOOGLE + EMAIL LOGIN & SIGN UP)  */}
+                {/* ========================================================= */}
+                {userType === 'customer' && (
+                  <div className="space-y-5 animate-fade-in">
+                    {/* Primary Customer Sub-Tabs: Sign In vs Sign Up */}
+                    <div className="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMode('login');
+                          setAuthError('');
+                        }}
+                        className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 ${
+                          authMode === 'login'
+                            ? 'bg-white text-brand-blue shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <User className="w-3.5 h-3.5" />
+                        <span>{lang === 'bn' ? 'লগইন করুন (Sign In)' : 'Sign In'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMode('signup');
+                          setAuthError('');
+                        }}
+                        className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 ${
+                          authMode === 'signup'
+                            ? 'bg-white text-brand-blue shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                        <span>{lang === 'bn' ? 'নতুন অ্যাকাউন্ট (Sign Up)' : 'Create Account'}</span>
+                      </button>
+                    </div>
+
+                    {/* Header info */}
+                    <div className="text-center space-y-1">
+                      <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+                        {authMode === 'login'
+                          ? (lang === 'bn' ? 'গ্রাহক অ্যাকাউন্টে লগইন' : 'Customer Sign In')
+                          : (lang === 'bn' ? 'নতুন গ্রাহক অ্যাকাউন্ট তৈরি' : 'Create Customer Account')}
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        {authMode === 'login'
+                          ? (lang === 'bn' ? 'আপনার সার্ভিস হিস্ট্রি ও দ্রুত বুকিং দেখতে প্রবেশ করুন।' : 'Access your service history and quick on-demand bookings.')
+                          : (lang === 'bn' ? 'কক্সবাজারে দ্রুততম হোম সার্ভিস পেতে মাত্র ১ মিনিটে অ্যাকাউন্ট খুলুন।' : 'Join in 1 minute to order on-demand services in Cox\'s Bazar.')}
+                      </p>
+                    </div>
+
+                    {/* 1-CLICK GOOGLE SIGN-IN BUTTON */}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={handleGoogleSignIn}
+                        disabled={isSubmitting}
+                        className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-slate-300 text-slate-800 font-bold text-sm shadow-sm hover:shadow transition-all flex items-center justify-center gap-3 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        {/* Official Google 'G' SVG Logo */}
+                        <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                          <path
+                            fill="#4285F4"
+                            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                          />
+                          <path
+                            fill="#EA4335"
+                            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                          />
+                        </svg>
+                        <span>
+                          {isSubmitting
+                            ? (lang === 'bn' ? 'সংযোগ হচ্ছে...' : 'Connecting...')
+                            : (lang === 'bn' ? 'Google একাউন্ট দিয়ে ১-ক্লিকে প্রবেশ করুন' : 'Continue with Google')}
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Divider */}
+                    <div className="relative py-1">
+                      <div className="absolute inset-0 flex items-center">
+                        <div className="w-full border-t border-slate-200"></div>
+                      </div>
+                      <div className="relative flex justify-center text-xs">
+                        <span className="bg-white px-3 text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                          {lang === 'bn' ? 'অথবা ইমেইল ও পাসওয়ার্ড দিয়ে' : 'Or with Email & Password'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* ---------------------------------------------------- */}
+                    {/* CUSTOMER TAB A: SIGN IN FORM                         */}
+                    {/* ---------------------------------------------------- */}
+                    {authMode === 'login' && (
+                      <form onSubmit={handleEmailSignIn} className="space-y-4 animate-fade-in">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            {lang === 'bn' ? 'ইমেইল অ্যাড্রেস' : 'Email Address'} <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                            <input
+                              type="email"
+                              required
+                              placeholder={lang === 'bn' ? 'yourname@gmail.com' : 'yourname@example.com'}
+                              value={loginEmail}
+                              onChange={(e) => setLoginEmail(e.target.value)}
+                              className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-xs font-bold text-slate-700">
+                              {lang === 'bn' ? 'পাসওয়ার্ড' : 'Password'} <span className="text-rose-500">*</span>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsForgotModalOpen(true);
+                                setForgotSent(false);
+                              }}
+                              className="text-[11px] font-bold text-brand-blue hover:underline"
+                            >
+                              {lang === 'bn' ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}
+                            </button>
+                          </div>
+                          <div className="relative">
+                            <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                            <input
+                              type={showLoginPassword ? 'text' : 'password'}
+                              required
+                              placeholder="••••••••"
+                              value={loginPassword}
+                              onChange={(e) => setLoginPassword(e.target.value)}
+                              className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowLoginPassword(!showLoginPassword)}
+                              className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-600"
+                            >
+                              {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs text-slate-600">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={rememberMe}
+                              onChange={(e) => setRememberMe(e.target.checked)}
+                              className="w-4 h-4 rounded text-brand-blue focus:ring-brand-blue/30 border-slate-300"
+                            />
+                            <span>{lang === 'bn' ? 'আমাকে মনে রাখুন' : 'Remember me'}</span>
+                          </label>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={isSubmitting}
+                          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-brand-blue to-brand-darkBlue hover:from-brand-darkBlue hover:to-slate-900 text-white font-black text-sm shadow-lg shadow-sky-500/20 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50"
+                        >
+                          <span>
+                            {isSubmitting
+                              ? (lang === 'bn' ? 'যাচাই করা হচ্ছে...' : 'Verifying...')
+                              : (lang === 'bn' ? 'লগইন করুন' : 'Sign In')}
+                          </span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+
+                        {/* Demo Customer Login Button */}
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={handleDemoLogin}
+                            className="w-full py-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+                          >
+                            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                            <span>
+                              {lang === 'bn' ? '⚡ ১-ক্লিক ডেমো লগইন (তানভীর মাহমুদ - টেস্ট একাউন্ট)' : '1-Click Demo Login (Instant Test)'}
+                            </span>
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {/* ---------------------------------------------------- */}
+                    {/* CUSTOMER TAB B: CREATE ACCOUNT (7-FIELD FORM)        */}
+                    {/* ---------------------------------------------------- */}
+                    {authMode === 'signup' && (
+                      <form onSubmit={handleEmailSignUp} className="space-y-3.5 animate-fade-in text-xs">
+                        <div className="p-2.5 rounded-xl bg-sky-50/70 border border-sky-100 text-sky-800 text-[11px] font-medium flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span>
+                            {lang === 'bn'
+                              ? 'নিচের ৭টি তথ্য দিয়ে রেজিস্ট্রেশন সম্পন্ন করুন এবং ৫০৳ প্রোমো ডিসকাউন্ট নিন।'
+                              : 'Fill in the 7 fields below to complete sign-up and claim 50 BDT voucher.'}
+                          </span>
+                        </div>
+
+                        {/* 1. Full Name & 2. Phone Number (Responsive 2-cols) */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {/* 1. Full Name */}
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">
+                              ১. {lang === 'bn' ? 'আপনার পূর্ণ নাম' : 'Full Name'} <span className="text-rose-500">*</span>
+                            </label>
+                            <div className="relative">
+                              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                              <input
+                                type="text"
+                                required
+                                placeholder={lang === 'bn' ? 'যেমন: তানভীর আহমেদ' : 'e.g. Tanvir Ahmed'}
+                                value={signUpName}
+                                onChange={(e) => setSignUpName(e.target.value)}
+                                className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                              />
+                            </div>
+                          </div>
+
+                          {/* 2. Mobile Phone */}
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">
+                              ২. {lang === 'bn' ? 'মোবাইল নম্বর' : 'Phone'} <span className="text-rose-500">*</span>
+                            </label>
+                            <div className="relative">
+                              <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                              <input
+                                type="tel"
+                                required
+                                placeholder="018xxxxxxxx"
+                                value={signUpPhone}
+                                onChange={(e) => setSignUpPhone(e.target.value)}
+                                className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* 3. Password & 4. Email Address (Responsive 2-cols) */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {/* 3. Password */}
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">
+                              ৩. {lang === 'bn' ? 'পাসওয়ার্ড (৬+ ডিজিট)' : 'Password (6+ chars)'} <span className="text-rose-500">*</span>
+                            </label>
+                            <div className="relative">
+                              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                              <input
+                                type={showSignUpPassword ? 'text' : 'password'}
+                                required
+                                placeholder="••••••••"
+                                value={signUpPassword}
+                                onChange={(e) => setSignUpPassword(e.target.value)}
+                                className="w-full pl-10 pr-8 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowSignUpPassword(!showSignUpPassword)}
+                                className="absolute right-2.5 top-3 text-slate-400 hover:text-slate-600"
+                              >
+                                {showSignUpPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* 4. Email Address */}
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">
+                              ৪. {lang === 'bn' ? 'ইমেইল অ্যাড্রেস' : 'Email Address'} <span className="text-rose-500">*</span>
+                            </label>
+                            <div className="relative">
+                              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                              <input
+                                type="email"
+                                required
+                                placeholder={lang === 'bn' ? 'yourname@gmail.com' : 'yourname@example.com'}
+                                value={signUpEmail}
+                                onChange={(e) => setSignUpEmail(e.target.value)}
+                                className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* 5. Cox's Bazar Area (Required) */}
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">
+                            ৫. {lang === 'bn' ? 'আপনার এরিয়া (কক্সবাজার জোন)' : 'Your Area (Cox\'s Bazar Zone)'} <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                            <select
+                              value={signUpArea}
+                              onChange={(e) => setSignUpArea(e.target.value)}
+                              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                            >
+                              {dhakaAreas.map((area) => (
+                                <option key={area.id} value={area.id}>
+                                  {area.name} (ফি: ৳{area.fee})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* 6. Full Address (Optional) & 7. Referral Promo Code (Optional) */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {/* 6. Full Address */}
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">
+                              ৬. {lang === 'bn' ? 'সম্পূর্ণ ঠিকানা' : 'Address'} <span className="text-slate-400 font-normal">(ঐচ্ছিক)</span>
+                            </label>
+                            <input
+                              type="text"
+                              placeholder={lang === 'bn' ? 'বাসা/হোটেল নম্বর বা রোড' : 'House/Hotel no, road'}
+                              value={signUpAddress}
+                              onChange={(e) => setSignUpAddress(e.target.value)}
+                              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                            />
+                          </div>
+
+                          {/* 7. Referral / Promo Code */}
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">
+                              ৭. {lang === 'bn' ? 'প্রোমো কোড (৫০৳ ছাড়)' : 'Promo Code'} <span className="text-slate-400 font-normal">(ঐচ্ছিক)</span>
+                            </label>
+                            <div className="relative">
+                              <Tag className="w-4 h-4 text-emerald-500 absolute left-3 top-3" />
+                              <input
+                                type="text"
+                                placeholder="ONECALL50"
+                                value={signUpPromo}
+                                onChange={(e) => setSignUpPromo(e.target.value.toUpperCase())}
+                                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/40 text-xs font-mono font-bold text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-400/30"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="pt-2">
+                          <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-brand-blue hover:from-emerald-700 hover:to-brand-darkBlue text-white font-black text-sm shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50"
+                          >
+                            <Sparkles className="w-4 h-4" />
+                            <span>
+                              {isSubmitting
+                                ? (lang === 'bn' ? 'অ্যাকাউন্ট তৈরি হচ্ছে...' : 'Creating Account...')
+                                : (lang === 'bn' ? 'অ্যাকাউন্ট তৈরি করুন' : 'Create Account')}
+                            </span>
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {/* Bottom Technician / Partner Access Link */}
+                    <div className="pt-3 text-center border-t border-slate-100">
+                      <p className="text-xs text-slate-500">
+                        {lang === 'bn' ? 'সার্ভিস টেকনিশিয়ান বা পার্টনার হিসেবে যুক্ত হতে চান?' : 'Want to join as a Technician or Partner?'}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-3 mt-1.5 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setIsStaffModalOpen(true)}
+                          className="font-bold text-amber-600 hover:text-amber-700 hover:underline flex items-center gap-1 active:scale-95"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                          <span>{lang === 'bn' ? 'স্টাফ রেজিস্ট্রেশন করুন (৩ ধাপ)' : 'Staff Application (3 Steps)'}</span>
+                        </button>
+                        <span className="text-slate-300">•</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUserType('staff');
+                            setAuthError('');
+                          }}
+                          className="font-bold text-slate-700 hover:text-brand-blue hover:underline flex items-center gap-1 active:scale-95"
+                        >
+                          <Briefcase className="w-3.5 h-3.5 text-slate-500" />
+                          <span>{lang === 'bn' ? 'স্টাফ পোর্টাল লগইন' : 'Staff Portal Login'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ========================================================= */}
+                {/* VIEW 2: STAFF & TECHNICIAN PORTAL LOGIN & REGISTRATION    */}
+                {/* ========================================================= */}
+                {userType === 'staff' && (
+                  <div className="space-y-5 animate-fade-in">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserType('customer');
+                        setAuthError('');
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue hover:text-brand-darkBlue hover:underline transition-colors active:scale-95"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>{lang === 'bn' ? '← সাধারণ গ্রাহক লগইনে ফিরুন' : '← Back to Customer Login'}</span>
+                    </button>
+
+                    <div className="text-center space-y-1">
+                      <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-600 flex items-center justify-center mx-auto">
+                        <Briefcase className="w-6 h-6" />
+                      </div>
+                      <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+                        {lang === 'bn' ? 'সার্ভিস স্টাফ / পার্টনার লগইন' : 'Staff & Technician Portal'}
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        {lang === 'bn'
+                          ? 'কক্সবাজারে আপনার নির্ধারিত অর্ডার, দৈনিক আয় ও কাজের স্ট্যাটাস আপডেট করুন।'
+                          : 'Manage your assigned orders, daily earnings and update work status.'}
+                      </p>
+                    </div>
+
+                    {/* Staff Sign-in Form */}
+                    <form onSubmit={handleStaffLogin} className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          {lang === 'bn' ? 'স্টাফ মোবাইল নম্বর (লগইন আইডি)' : 'Staff Phone Number'} <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                          <input
+                            type="tel"
+                            required
+                            placeholder="018xxxxxxxx"
+                            value={staffPhone}
+                            onChange={(e) => setStaffPhone(e.target.value)}
+                            className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          {lang === 'bn' ? 'স্টাফ পাসওয়ার্ড' : 'Password'} <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                          <input
+                            type={showStaffPassword ? 'text' : 'password'}
+                            required
+                            placeholder="••••••••"
+                            value={staffPassword}
+                            onChange={(e) => setStaffPassword(e.target.value)}
+                            className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowStaffPassword(!showStaffPassword)}
+                            className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-600"
+                          >
+                            {showStaffPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-slate-900 text-white font-black text-sm shadow-lg shadow-amber-600/20 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        <span>{lang === 'bn' ? 'স্টাফ একাউন্টে লগইন করুন' : 'Log In to Staff Portal'}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+
+                      {/* Instant Demo Staff Button */}
+                      <button
+                        type="button"
+                        onClick={handleDemoStaffLogin}
+                        className="w-full py-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                        <span>
+                          {lang === 'bn' ? '⚡ ১-ক্লিক স্টাফ ডেমো (রফিকুল ইসলাম - টেকনিশিয়ান)' : '1-Click Staff Demo (Technician Test)'}
+                        </span>
+                      </button>
+                    </form>
+
+                    {/* Staff Registration Callout */}
+                    <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-amber-500/15 border border-amber-300 text-center space-y-2.5">
+                      <div className="flex items-center justify-center gap-2 text-amber-900 font-black text-xs">
+                        <Users className="w-4 h-4 text-amber-600" />
+                        <span>{lang === 'bn' ? 'নতুন টেকনিশিয়ান / রাইডার হতে চান?' : 'Want to join as a Technician or Rider?'}</span>
+                      </div>
+                      <p className="text-[11px] text-amber-900/80 leading-relaxed">
+                        {lang === 'bn'
+                          ? 'কক্সবাজারে কাজ পেতে মাত্র ৩টি সহজ ধাপে আপনার ট্রেড ও এনআইডি তথ্য দিয়ে আবেদন করুন এবং প্রতিদিন ক্যাশ আয় নিশ্চিত করুন।'
+                          : 'Apply in 3 quick steps with your trade and NID details to earn daily cash in Cox\'s Bazar.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsStaffModalOpen(true)}
+                        className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs shadow-md shadow-amber-600/20 transition-all inline-flex items-center gap-1.5"
+                      >
+                        <span>{lang === 'bn' ? 'স্টাফ রেজিস্ট্রেশন করুন (৩-ধাপের আবেদন)' : 'Register as Staff (3-Step Application)'}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Security Assurance */}
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] text-slate-400">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                <span>{lang === 'bn' ? '২৫৬-বিট SSL এনক্রিপ্ট ও ফায়ারবেস সুরক্ষিত | ১০০% ডাটা প্রাইভেসি' : '256-bit SSL Encrypted & Firebase Protected | 100% Data Privacy'}</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* ============================================================== */
+          /* LOGGED-IN CUSTOMER DASHBOARD                                   */
+          /* ============================================================== */
+          <div className="space-y-6 animate-fade-in">
+            {/* Staff Role Alert Banner if Staff is logged in */}
+            {customerUser.role === 'staff' && (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row items-center justify-between gap-3 text-amber-900">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-bold shrink-0">
+                    <Briefcase className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm text-slate-900">
+                      {lang === 'bn' ? 'আপনি স্টাফ অ্যাকাউন্ট হিসেবে লগইন আছেন' : 'Logged in as Staff Member'}
+                    </h4>
+                    <p className="text-xs text-slate-600">
+                      {lang === 'bn'
+                        ? 'আপনার নির্ধারিত অর্ডার গ্রহণ ও কাজের স্ট্যাটাস আপডেট করতে ফিল্ড স্টাফ পোর্টাল ব্যবহার করুন।'
+                        : 'Access your assigned field jobs and daily earnings in the Staff Portal.'}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/staff"
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs shadow transition-colors shrink-0 flex items-center gap-1.5"
+                >
+                  <span>{lang === 'bn' ? 'স্টাফ পোর্টালে যান' : 'Go to Staff Portal'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* 1. PROFILE HEADER CARD                                         */}
+            {/* ============================================================== */}
+            <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden border border-slate-800">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+                {/* User Info */}
+                <div className="flex items-center gap-4">
+                  {customerUser.photoURL ? (
+                    <img
+                      src={customerUser.photoURL}
+                      alt={customerUser.name}
+                      className="w-16 h-16 rounded-2xl object-cover border-2 border-white/20 shadow-inner"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-blue to-emerald-500 text-white flex items-center justify-center font-black text-2xl shadow-inner shrink-0">
+                      {(customerUser.name || 'G').charAt(0).toUpperCase()}
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                        {lang === 'bn' ? 'ভেরিফাইড গ্রাহক' : 'Verified Customer'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('profile')}
+                        className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30 hover:bg-sky-500/30 transition-colors inline-flex items-center gap-1"
+                        title={lang === 'bn' ? 'এলাকা পরিবর্তন করতে ক্লিক করুন' : 'Click to change area'}
+                      >
+                        <MapPin className="w-3 h-3" />
+                        <span>{getAreaName(customerUser.area || 'kolatoli')}</span>
+                      </button>
+                    </div>
+
+                    <h1 className="text-xl sm:text-2xl font-black text-white">{customerUser.name}</h1>
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-sky-200/90 font-medium">
+                      {customerUser.email && (
+                        <span className="flex items-center gap-1">
+                          <Mail className="w-3.5 h-3.5 text-sky-400" />
+                          {customerUser.email}
+                        </span>
+                      )}
+                      {customerUser.phone ? (
+                        <span className="flex items-center gap-1">
+                          <Phone className="w-3.5 h-3.5 text-sky-400" />
+                          {customerUser.phone}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('profile')}
+                          className="text-amber-300 hover:underline flex items-center gap-1"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                          <span>+ ফোন নম্বর যোগ করুন</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stat Counters & Logout */}
+                <div className="flex items-center justify-between sm:justify-end gap-3 pt-4 md:pt-0 border-t md:border-t-0 border-white/10">
+                  <div className="bg-white/10 px-4 py-2 rounded-2xl border border-white/10 text-center flex-1 sm:flex-initial">
+                    <span className="text-[10px] text-sky-200 block font-medium">
+                      {lang === 'bn' ? 'মোট অর্ডার' : 'Total Orders'}
+                    </span>
+                    <strong className="text-lg font-black text-white">{myBookings.length}</strong>
+                  </div>
+
+                  <div className="bg-white/10 px-4 py-2 rounded-2xl border border-white/10 text-center flex-1 sm:flex-initial">
+                    <span className="text-[10px] text-sky-200 block font-medium">
+                      {lang === 'bn' ? 'সক্রিয় কাজ' : 'Active Jobs'}
+                    </span>
+                    <strong className="text-lg font-black text-amber-300">{activeBookings.length}</strong>
+                  </div>
+
+                  <div className="bg-white/10 px-4 py-2 rounded-2xl border border-white/10 text-center flex-1 sm:flex-initial">
+                    <span className="text-[10px] text-sky-200 block font-medium">
+                      {lang === 'bn' ? 'মোট খরচ' : 'Total Spent'}
+                    </span>
+                    <strong className="text-lg font-black text-emerald-300">৳{totalSpent}</strong>
+                  </div>
+
+                  <button
+                    onClick={logoutCustomer}
+                    className="p-3 rounded-2xl bg-white/10 hover:bg-rose-500/40 text-white transition-colors"
+                    title={lang === 'bn' ? 'লগআউট করুন' : 'Log out'}
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* ============================================================== */}
+            {/* 2. QUICK UTILITY SHORTCUTS BAR                                 */}
+            {/* ============================================================== */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <button
+                type="button"
+                onClick={() => openBookingModal(null)}
+                className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-brand-blue/50 hover:shadow-md transition-all text-left flex items-center gap-3 group active:scale-[0.98]"
+              >
+                <div className="w-10 h-10 rounded-xl bg-brand-blue/10 text-brand-blue flex items-center justify-center shrink-0 group-hover:bg-brand-blue group-hover:text-white transition-colors">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-xs text-slate-800">
+                    {lang === 'bn' ? 'নতুন সার্ভিস বুকিং' : 'Book a Service'}
+                  </h4>
+                  <span className="text-[10px] text-slate-400">
+                    {lang === 'bn' ? '১ ক্লিকে অর্ডার করুন' : 'Instant Request'}
+                  </span>
+                </div>
+              </button>
+
+              <Link
+                to={myBookings.length > 0 ? `/track/${myBookings[0].id}` : '/tracking'}
+                className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500/50 hover:shadow-md transition-all text-left flex items-center gap-3 group active:scale-[0.98]"
+              >
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                  <MapPin className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-xs text-slate-800">
+                    {lang === 'bn' ? 'সার্ভিস ট্র্যাকিং' : 'Track Service'}
+                  </h4>
+                  <span className="text-[10px] text-slate-400">
+                    {lang === 'bn' ? 'লাইভ লোকেশন' : 'Live status'}
+                  </span>
+                </div>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => handleCopyPromo('ONECALL50')}
+                className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-500/50 hover:shadow-md transition-all text-left flex items-center gap-3 group active:scale-[0.98]"
+              >
+                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 group-hover:bg-amber-500 group-hover:text-white transition-colors">
+                  <Gift className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-xs text-slate-800">
+                    {lang === 'bn' ? '৫০৳ ছাড় ভাউচার' : '50 BDT Off Promo'}
+                  </h4>
+                  <span className="text-[10px] text-emerald-600 font-bold font-mono">
+                    {isCopiedPromo ? 'কপি হয়েছে ✓' : 'ONECALL50'}
+                  </span>
+                </div>
+              </button>
+
+              <a
+                href="tel:01869544724"
+                className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-rose-500/50 hover:shadow-md transition-all text-left flex items-center gap-3 group active:scale-[0.98]"
+              >
+                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 group-hover:bg-rose-500 group-hover:text-white transition-colors">
+                  <PhoneCall className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-xs text-slate-800">
+                    {lang === 'bn' ? '২৪/৭ সাপোর্ট কল' : '24/7 Helpline'}
+                  </h4>
+                  <span className="text-[10px] text-slate-400">
+                    ০১৮৬৯-৫৪৪৭২৪
+                  </span>
+                </div>
+              </a>
+            </div>
+
+            {/* ============================================================== */}
+            {/* 3. CLEAN DASHBOARD TABS (BOOKINGS, PAYMENTS, PROFILE, OFFERS)   */}
+            {/* ============================================================== */}
+            <div className="flex border-b border-slate-200 gap-1 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 flex-nowrap scroll-smooth">
+              <button
+                onClick={() => setActiveTab('bookings')}
+                className={`pb-3 px-2.5 sm:px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  activeTab === 'bookings'
+                    ? 'border-brand-blue text-brand-blue font-black'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <ClipboardList className="w-4 h-4 shrink-0" />
+                <span>{lang === 'bn' ? `আমার অর্ডার (${myBookings.length})` : `Orders (${myBookings.length})`}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('payments')}
+                className={`pb-3 px-2.5 sm:px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  activeTab === 'payments'
+                    ? 'border-brand-blue text-brand-blue font-black'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <CreditCard className="w-4 h-4 shrink-0" />
+                <span>{lang === 'bn' ? 'পেমেন্ট ও ইনভয়েস' : 'Invoices'}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('profile')}
+                className={`pb-3 px-2.5 sm:px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  activeTab === 'profile'
+                    ? 'border-brand-blue text-brand-blue font-black'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Settings className="w-4 h-4 shrink-0" />
+                <span>{lang === 'bn' ? 'প্রোফাইল ও এলাকা' : 'Profile'}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('offers')}
+                className={`pb-3 px-2.5 sm:px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  activeTab === 'offers'
+                    ? 'border-brand-blue text-brand-blue font-black'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Gift className="w-4 h-4 shrink-0" />
+                <span>{lang === 'bn' ? 'অফার ও কুপন' : 'Offers'}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('custom')}
+                className={`pb-3 px-2.5 sm:px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  activeTab === 'custom'
+                    ? 'border-brand-blue text-brand-blue font-black'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>{lang === 'bn' ? `কাস্টম কাজ (${myCustomRequests.length})` : `Custom (${myCustomRequests.length})`}</span>
+              </button>
+            </div>
+
+            {/* ============================================================== */}
+            {/* TAB 1: BOOKINGS & ORDERS                                       */}
+            {/* ============================================================== */}
+            {activeTab === 'bookings' && (
+              <div className="space-y-4 animate-fade-in">
+                {/* Sub-filter if has bookings */}
+                {myBookings.length > 0 && (
+                  <div className="flex items-center justify-between gap-2 pb-1">
+                    <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setBookingFilterStatus('all')}
+                        className={`px-3 py-1 rounded-lg transition-colors ${
+                          bookingFilterStatus === 'all'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {lang === 'bn' ? `সব (${myBookings.length})` : `All (${myBookings.length})`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBookingFilterStatus('active')}
+                        className={`px-3 py-1 rounded-lg transition-colors ${
+                          bookingFilterStatus === 'active'
+                            ? 'bg-white text-brand-blue shadow-sm'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {lang === 'bn' ? `চলমান (${activeBookings.length})` : `Active (${activeBookings.length})`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBookingFilterStatus('completed')}
+                        className={`px-3 py-1 rounded-lg transition-colors ${
+                          bookingFilterStatus === 'completed'
+                            ? 'bg-white text-emerald-700 shadow-sm'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {lang === 'bn' ? `সম্পন্ন (${completedBookings.length})` : `Done (${completedBookings.length})`}
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openBookingModal(null)}
+                      className="px-3.5 py-1.5 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs shadow-sm transition-colors flex items-center gap-1.5"
+                    >
+                      <span>+ নতুন সার্ভিস</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* EMPTY STATE: WHEN NO BOOKINGS EXIST FOR THIS USER */}
+                {myBookings.length === 0 ? (
+                  <div className="bg-white rounded-3xl p-8 sm:p-10 border border-slate-200/90 shadow-sm text-center space-y-6 animate-fade-in">
+                    <div className="w-16 h-16 rounded-3xl bg-sky-50 text-brand-blue flex items-center justify-center mx-auto shadow-inner">
+                      <PackageSearch className="w-8 h-8" />
+                    </div>
+
+                    <div className="max-w-md mx-auto space-y-1.5">
+                      <h3 className="text-xl font-black text-slate-900">
+                        {lang === 'bn' ? 'আপনার কোনো সার্ভিস অর্ডার এখনো নেই' : 'No Service Orders Yet'}
+                      </h3>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        {lang === 'bn'
+                          ? 'কক্সবাজারের যেকোনো প্রান্তে এসি মেরামত, ক্লিনিং, প্লাম্বিং, ইলেকট্রিশিয়ান বা জরুরি পার্সেল ডেলিভারির জন্য এখনই সার্ভিস বুক করুন।'
+                          : 'Book certified on-demand services across Cox\'s Bazar district in just 1 click.'}
+                      </p>
+                    </div>
+
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => openBookingModal(null)}
+                        className="px-6 py-3 rounded-2xl bg-gradient-to-r from-brand-blue to-brand-darkBlue hover:from-brand-darkBlue hover:to-slate-900 text-white font-bold text-xs shadow-lg shadow-sky-500/20 inline-flex items-center gap-2 active:scale-95 transition-all"
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        <span>{lang === 'bn' ? 'প্রথম সার্ভিস বুক করুন (৫০৳ ছাড়)' : 'Book First Service (50 BDT Off)'}</span>
+                      </button>
+                    </div>
+
+                    {/* Quick Pick Popular Services in Cox's Bazar */}
+                    <div className="pt-4 border-t border-slate-100">
+                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-3">
+                        {lang === 'bn' ? 'কক্সবাজারের জনপ্রিয় সার্ভিসসমূহ:' : 'Popular Services in Cox\'s Bazar:'}
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-left">
+                        {services.slice(0, 4).map((srv) => (
+                          <div
+                            key={srv.id}
+                            onClick={() => openBookingModal(srv)}
+                            className="p-3 rounded-2xl bg-slate-50 hover:bg-sky-50/70 border border-slate-200/80 hover:border-brand-blue/40 cursor-pointer transition-all flex flex-col justify-between"
+                          >
+                            <div>
+                              <h4 className="font-bold text-xs text-slate-800 leading-snug">{srv.name}</h4>
+                              <span className="text-[10px] text-slate-400 block mt-0.5">{srv.time}</span>
+                            </div>
+                            <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-200/50">
+                              <span className="font-black text-xs text-slate-900">৳{srv.price}</span>
+                              <span className="text-[10px] font-bold text-brand-blue flex items-center">
+                                বুক করুন →
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* LIST OF USER'S ACTUAL BOOKINGS */
+                  <div className="space-y-4">
+                    {filteredBookings.map((b) => {
+                      const matchedSrv = services.find((s) => s.id === b.serviceId);
+                      return (
+                        <div
+                          key={b.id}
+                          className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4 hover:shadow-md transition-shadow"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-black text-brand-blue font-mono">#{b.id}</span>
+                                <span
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                    b.status === 'completed'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : b.status === 'in_progress'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-sky-100 text-sky-800'
+                                  }`}
+                                >
+                                  {getStatusLabel(b.status)}
+                                </span>
+                              </div>
+                              <h3 className="font-bold text-slate-900 text-base mt-1">
+                                {b.serviceName}
+                              </h3>
+                            </div>
+
+                            <div className="text-left sm:text-right">
+                              <span className="text-lg font-black text-slate-900">৳{b.total}</span>
+                              <span className="text-[11px] text-slate-400 block">
+                                {b.date} • {b.paymentMethod?.toUpperCase()}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="text-xs text-slate-600 space-y-1">
+                            <p className="flex items-center gap-1.5">
+                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              {b.customerAddress} ({getAreaName(b.area)})
+                            </p>
+                            <p className="flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              {getTimeSlotLabel(b.timeSlot)}
+                            </p>
+                          </div>
+
+                          {/* ASSIGNED FIELD STAFF PROFILE CARD (REQUIREMENT #1 - A-B-C POLICY) */}
+                          {(b.assignedStaffDetails || b.assignedStaffId) && (() => {
+                            const staffMember =
+                              b.assignedStaffDetails || (staff && staff.find((s) => s.id === b.assignedStaffId));
+                            if (!staffMember) return null;
+                            return (
+                              <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-blue-50/50 to-indigo-50/40 border border-sky-200 space-y-3">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-1.5 text-xs font-bold text-sky-950">
+                                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                                    <span>কাজের জন্য নির্ধারিত টেকনিশিয়ান / স্টাফ</span>
+                                  </div>
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
+                                    ✓ NID ভেরিফাইড কর্মী
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-3">
+                                  <div className="flex items-center gap-3">
+                                    {staffMember.photo ? (
+                                      <img
+                                        src={staffMember.photo}
+                                        alt={staffMember.name}
+                                        className="w-12 h-12 rounded-2xl object-cover border-2 border-brand-blue shadow-sm shrink-0"
+                                      />
+                                    ) : (
+                                      <div className="w-12 h-12 rounded-2xl bg-brand-blue text-white font-black text-lg flex items-center justify-center shrink-0 shadow-sm">
+                                        {staffMember.name?.charAt(0) || 'S'}
+                                      </div>
+                                    )}
+                                    <div>
+                                      <h4 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                                        <span>{staffMember.name}</span>
+                                      </h4>
+                                      <p className="text-xs text-brand-blue font-semibold">
+                                        {staffMember.trade || staffMember.roleBn || staffMember.role || 'সার্ভিস স্পেশালিস্ট'}
+                                      </p>
+                                      <p className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                                        <span>💼 অভিজ্ঞতা: <strong>{staffMember.experience || '৪+ বছর প্রফেশনাল'}</strong></span>
+                                        <span>•</span>
+                                        <span className="text-amber-600 font-bold">★ {staffMember.rating || 4.9}</span>
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <a
+                                    href={`tel:${staffMember.phone}`}
+                                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 shrink-0 transition-transform active:scale-95"
+                                    title="টেকনিশিয়ানকে সরাসরি কল করুন"
+                                  >
+                                    <PhoneCall className="w-3.5 h-3.5" />
+                                    <span>কল দিন</span>
+                                  </a>
+                                </div>
+                              </div>
+                            );
+                          })()}
+
+                          {/* Online Payment Verification Status Badge */}
+                          {b.paymentMethod !== 'cod' && (
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className="text-slate-400">পেমেন্ট অবস্থা:</span>
+                              {b.paymentStatus === 'paid' ? (
+                                <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200 flex items-center gap-1">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                  ✓ পেমেন্ট কনফার্মড ({b.paymentMethod?.toUpperCase()})
+                                </span>
+                              ) : (
+                                <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200 flex items-center gap-1">
+                                  <Clock className="w-3.5 h-3.5 text-amber-500" />
+                                  ⏳ পেমেন্ট ভেরিফিকেশন চলছে (অ্যাডমিন চেক করছেন)
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-2">
+                              <Link
+                                to={`/track/${b.id}`}
+                                className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs shadow-sm transition-colors"
+                              >
+                                {lang === 'bn' ? 'লাইভ ট্র্যাকিং' : 'Live Tracking'}
+                              </Link>
+                              {matchedSrv && (
+                                <button
+                                  type="button"
+                                  onClick={() => openBookingModal(matchedSrv)}
+                                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                                >
+                                  <RefreshCw className="w-3.5 h-3.5" />
+                                  <span>{lang === 'bn' ? 'পুনরায় বুক করুন' : 'Book Again'}</span>
+                                </button>
+                              )}
+                            </div>
+
+                            {b.status === 'completed' && !b.reviewed && (
+                              <button
+                                type="button"
+                                onClick={() => setReviewingBooking(b)}
+                                className="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                              >
+                                <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                                <span>{lang === 'bn' ? 'রিভিউ ও রেটিং দিন' : 'Rate & Review'}</span>
+                              </button>
+                            )}
+                            {b.reviewed && (
+                              <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
+                                <CheckCircle2 className="w-4 h-4" />
+                                <span>{lang === 'bn' ? 'রিভিউ সম্পন্ন হয়েছে' : 'Reviewed'}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Inline Review Form */}
+                          {reviewingBooking?.id === b.id && (
+                            <form
+                              onSubmit={handleReviewSubmit}
+                              className="mt-4 p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-3 animate-slide-up"
+                            >
+                              <div className="flex items-center justify-between">
+                                <strong className="text-xs text-slate-800">
+                                  {lang === 'bn' ? 'আপনার অভিজ্ঞতা শেয়ার করুন:' : 'Share your experience:'}
+                                </strong>
+                                <div className="flex items-center gap-1">
+                                  {[1, 2, 3, 4, 5].map((star) => (
+                                    <button
+                                      key={star}
+                                      type="button"
+                                      onClick={() => setReviewRating(star)}
+                                      className="p-0.5"
+                                    >
+                                      <Star
+                                        className={`w-5 h-5 ${
+                                          star <= reviewRating
+                                            ? 'text-amber-500 fill-amber-400'
+                                            : 'text-slate-300'
+                                        }`}
+                                      />
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                              <textarea
+                                rows="2"
+                                required
+                                placeholder={lang === 'bn' ? 'সার্ভিসটি কেমন ছিল তা সংক্ষেপে লিখুন...' : 'Write briefly how the service was...'}
+                                value={reviewComment}
+                                onChange={(e) => setReviewComment(e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl border border-amber-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-amber-400/50"
+                              ></textarea>
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setReviewingBooking(null)}
+                                  className="px-3 py-1.5 rounded-lg bg-white text-slate-600 text-xs font-semibold border border-slate-200"
+                                >
+                                  {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+                                </button>
+                                <button
+                                  type="submit"
+                                  className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow"
+                                >
+                                  {lang === 'bn' ? 'রিভিউ জমা দিন' : 'Submit Review'}
+                                </button>
+                              </div>
+                            </form>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 2: INVOICES & PAYMENTS                                     */}
+            {/* ============================================================== */}
+            {activeTab === 'payments' && (
+              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-sm space-y-6 animate-fade-in">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                  <div>
+                    <h3 className="font-black text-slate-900 text-base">
+                      {lang === 'bn' ? 'পেমেন্ট ও ইনভয়েস হিস্ট্রি' : 'Payments & Invoices'}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {lang === 'bn' ? 'আপনার সকল সম্পন্ন সার্ভিসের বিল ও পরিশোধের বিবরণী।' : 'Overview of all your paid orders and service receipts.'}
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-right">
+                    <span className="text-[10px] text-slate-400 block font-semibold">
+                      {lang === 'bn' ? 'মোট পরিশোধিত' : 'Total Paid'}
+                    </span>
+                    <strong className="text-base font-black text-emerald-600">৳{totalSpent}</strong>
+                  </div>
+                </div>
+
+                {myBookings.length === 0 ? (
+                  <div className="text-center py-8 space-y-2">
+                    <CreditCard className="w-10 h-10 text-slate-300 mx-auto" />
+                    <h4 className="text-sm font-bold text-slate-700">
+                      {lang === 'bn' ? 'এখনো কোনো পেমেন্ট রেকর্ড নেই' : 'No Payment Records Yet'}
+                    </h4>
+                    <p className="text-xs text-slate-400">
+                      {lang === 'bn' ? 'প্রথম সার্ভিস সম্পন্ন হওয়ার পর এখানে ইনভয়েস দেখতে পাবেন।' : 'Invoices will appear here once your first service is completed.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-slate-400 uppercase font-bold text-[11px]">
+                          <th className="py-3 px-3">{lang === 'bn' ? 'বুকিং আইডি' : 'Booking ID'}</th>
+                          <th className="py-3 px-3">{lang === 'bn' ? 'সেবা' : 'Service'}</th>
+                          <th className="py-3 px-3">{lang === 'bn' ? 'তারিখ' : 'Date'}</th>
+                          <th className="py-3 px-3">{lang === 'bn' ? 'মাধ্যম' : 'Method'}</th>
+                          <th className="py-3 px-3">{lang === 'bn' ? 'স্ট্যাটাস' : 'Status'}</th>
+                          <th className="py-3 px-3 text-right">{lang === 'bn' ? 'পরিমাণ' : 'Amount'}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {myBookings.map((b) => (
+                          <tr key={b.id}>
+                            <td className="py-3 px-3 font-bold text-brand-blue font-mono">#{b.id}</td>
+                            <td className="py-3 px-3 font-semibold text-slate-800">{b.serviceName}</td>
+                            <td className="py-3 px-3 text-slate-500">{b.date}</td>
+                            <td className="py-3 px-3 uppercase font-bold text-slate-700">
+                              {b.paymentMethod}
+                            </td>
+                            <td className="py-3 px-3">
+                              <span
+                                className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                                  b.paymentStatus === 'paid'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                {b.paymentStatus === 'paid'
+                                  ? (lang === 'bn' ? 'পরিশোধিত' : 'Paid')
+                                  : (lang === 'bn' ? 'বাকি (COD)' : 'Unpaid (COD)')}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-right font-black text-slate-900">
+                              ৳{b.total}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 3: PROFILE SETTINGS & COX'S BAZAR SAVED AREA               */}
+            {/* ============================================================== */}
+            {activeTab === 'profile' && (
+              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6 animate-fade-in">
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">
+                    {lang === 'bn' ? 'প্রোফাইল ও এলাকা সেটিংস' : 'Profile & Area Settings'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {lang === 'bn'
+                      ? 'আপনার নাম, মোবাইল নম্বর এবং কক্সবাজারের ডিফল্ট ডেলিভারি এরিয়া আপডেট করুন।'
+                      : 'Update your name, contact phone, and saved Cox\'s Bazar zone.'}
+                  </p>
+                </div>
+
+                <form onSubmit={handleSaveProfile} className="space-y-4 max-w-lg text-xs">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      {lang === 'bn' ? 'আপনার পূর্ণ নাম' : 'Full Name'}
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <input
+                        type="text"
+                        required
+                        value={profileName}
+                        onChange={(e) => setProfileName(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-blue/30 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      {lang === 'bn' ? 'ইমেইল অ্যাড্রেস (লগইন অ্যাকাউন্ট)' : 'Email Address'}
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <input
+                        type="email"
+                        disabled
+                        value={customerUser.email || ''}
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50 text-slate-500 cursor-not-allowed"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      {lang === 'bn' ? 'মোবাইল নম্বর' : 'Phone Number'}
+                    </label>
+                    <div className="relative">
+                      <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <input
+                        type="tel"
+                        placeholder="018xxxxxxxx"
+                        value={profilePhone}
+                        onChange={(e) => setProfilePhone(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-blue/30 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      {lang === 'bn' ? 'আপনার এরিয়া (কক্সবাজার জোন)' : 'Your Delivery Area (Cox\'s Bazar)'}
+                    </label>
+                    <div className="relative">
+                      <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <select
+                        value={profileArea}
+                        onChange={(e) => setProfileArea(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white focus:ring-2 focus:ring-brand-blue/30 focus:outline-none"
+                      >
+                        {dhakaAreas.map((area) => (
+                          <option key={area.id} value={area.id}>
+                            {area.name} (ফি: ৳{area.fee})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      {lang === 'bn' ? 'সম্পূর্ণ ঠিকানা (বাসা/হোটেল ও রোড)' : 'Full Address (House/Hotel)'}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="হোটেল/বাসা নম্বর, রোড বা ল্যান্ডমার্ক"
+                      value={profileAddress}
+                      onChange={(e) => setProfileAddress(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-blue/30 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      className="px-6 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs shadow-md shadow-sky-500/20 transition-all flex items-center gap-2 active:scale-95"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{lang === 'bn' ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes'}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 4: OFFERS & CASHBACK VOUCHERS                              */}
+            {/* ============================================================== */}
+            {activeTab === 'offers' && (
+              <div className="space-y-4 animate-fade-in">
+                <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-brand-blue rounded-3xl p-6 sm:p-8 text-white shadow-lg space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20 text-white border border-white/30">
+                        {lang === 'bn' ? 'গ্রাহক স্বাগতম গিফট' : 'Welcome Offer'}
+                      </span>
+                      <h3 className="text-xl sm:text-2xl font-black">
+                        {lang === 'bn' ? 'যেকোনো সার্ভিসে সরাসরি ৫০৳ ছাড়!' : 'Get 50 BDT Off on Any Service!'}
+                      </h3>
+                      <p className="text-xs text-white/90">
+                        {lang === 'bn'
+                          ? 'কক্সবাজারের যেকোনো হোম সার্ভিস বা রিপেয়ার অর্ডারে প্রোমোকোডটি ব্যবহার করুন।'
+                          : 'Use promo code at checkout on your service booking.'}
+                      </p>
+                    </div>
+
+                    <div className="bg-white/10 p-3 rounded-2xl border border-white/20 text-center shrink-0">
+                      <span className="text-[10px] text-white/80 block mb-1">কুপন কোড:</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyPromo('ONECALL50')}
+                        className="px-4 py-2 rounded-xl bg-white text-emerald-800 font-mono font-black text-sm shadow hover:bg-slate-100 transition-colors flex items-center gap-2"
+                      >
+                        <span>ONECALL50</span>
+                        <Copy className="w-3.5 h-3.5 text-emerald-600" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-3xl bg-white border border-slate-200 text-xs space-y-2">
+                  <h4 className="font-bold text-slate-800">
+                    {lang === 'bn' ? 'কুপন ব্যবহারের নিয়মাবলী:' : 'Terms & Conditions:'}
+                  </h4>
+                  <ul className="text-slate-500 space-y-1 text-[11px] list-disc list-inside">
+                    <li>কক্সবাজারের ১২টি জোনের যেকোনো সার্ভিসে প্রযোজ্য।</li>
+                    <li>বুকিং কনফার্ম করার সময় কুপন কোডটি প্রয়োগ করুন।</li>
+                    <li>ন্যূনতম সার্ভিস মূল্যের কোনো বাধ্যবাধকতা নেই।</li>
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB 5: CUSTOM SERVICE REQUESTS                                 */}
+            {/* ============================================================== */}
+            {activeTab === 'custom' && (
+              <div className="space-y-4 animate-fade-in">
+                <div className="flex items-center justify-between pb-1">
+                  <div>
+                    <h3 className="font-black text-slate-900 text-sm">
+                      {lang === 'bn' ? 'আপনার কাস্টম রিকোয়েস্টসমূহ' : 'Custom Service Requests'}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {lang === 'bn' ? 'বিশেষ বা কাস্টমাইজড কাজের কোটেশন ও অগ্রগতি।' : 'Special non-listed service requests.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={openCustomModal}
+                    className="px-3.5 py-1.5 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs shadow-sm transition-colors flex items-center gap-1.5"
+                  >
+                    <span>+ নতুন রিকোয়েস্ট</span>
+                  </button>
+                </div>
+
+                {myCustomRequests.length === 0 ? (
+                  <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center space-y-4">
+                    <Sparkles className="w-10 h-10 text-slate-300 mx-auto" />
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-800">
+                        {lang === 'bn' ? 'কোনো কাস্টম রিকোয়েস্ট নেই' : 'No Custom Requests'}
+                      </h4>
+                      <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
+                        {lang === 'bn'
+                          ? 'তালিকায় না থাকা কোনো বিশেষ কাজের প্রয়োজন হলে কাস্টম রিকোয়েস্ট পাঠাতে পারেন।'
+                          : 'Need a customized service? Send a request to get an instant quote.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openCustomModal}
+                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow transition-colors"
+                    >
+                      {lang === 'bn' ? 'কাস্টম রিকোয়েস্ট পাঠান' : 'Create Custom Request'}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {myCustomRequests.map((req) => (
+                      <div
+                        key={req.id}
+                        className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 font-mono">
+                            #{req.id}
+                          </span>
+                          <span className="text-[11px] font-bold text-amber-600 uppercase">
+                            {req.status === 'pending'
+                              ? (lang === 'bn' ? 'পর্যালোচনাধীন' : 'Under Review')
+                              : req.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-xl">
+                          "{req.description}"
+                        </p>
+                        <div className="text-xs text-slate-500 flex justify-between pt-1">
+                          <span>{lang === 'bn' ? 'বাজেট:' : 'Budget:'} {req.estimatedBudget}</span>
+                          <span>{lang === 'bn' ? 'জরুরিতা:' : 'Urgency:'} {req.urgency}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* FORGOT PASSWORD MODAL */}
+        {isForgotModalOpen && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl animate-scale-up">
+              <div className="text-center space-y-1">
+                <div className="w-12 h-12 rounded-2xl bg-sky-50 text-brand-blue flex items-center justify-center mx-auto">
+                  <Lock className="w-6 h-6" />
+                </div>
+                <h3 className="font-bold text-base text-slate-900">
+                  {lang === 'bn' ? 'পাসওয়ার্ড রিসেট লিংক' : 'Reset Password'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {lang === 'bn'
+                    ? 'আপনার অ্যাকাউন্টের ইমেইল অ্যাড্রেস লিখুন। আমরা পাসওয়ার্ড রিসেট লিংক পাঠাব।'
+                    : 'Enter your email to receive a password reset link.'}
+                </p>
+              </div>
+
+              {forgotSent ? (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+                  <p className="text-xs text-emerald-800 font-medium">
+                    {lang === 'bn'
+                      ? 'পাসওয়ার্ড রিসেট ইমেইল সফলভাবে পাঠানো হয়েছে! ইনবক্স চেক করুন।'
+                      : 'Reset link sent! Please check your email inbox.'}
+                  </p>
+                  <button
+                    onClick={() => setIsForgotModalOpen(false)}
+                    className="w-full py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs"
+                  >
+                    {lang === 'bn' ? 'ঠিক আছে' : 'OK'}
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleForgotSubmit} className="space-y-3">
+                  <input
+                    type="email"
+                    required
+                    placeholder="yourname@gmail.com"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsForgotModalOpen(false)}
+                      className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs"
+                    >
+                      {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 py-2.5 rounded-xl bg-brand-blue text-white font-bold text-xs"
+                    >
+                      {lang === 'bn' ? 'লিংক পাঠান' : 'Send Link'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* STAFF 3-STEP REGISTRATION MODAL */}
+        <StaffRegistrationModal
+          isOpen={isStaffModalOpen}
+          onClose={() => setIsStaffModalOpen(false)}
+        />
+      </div>
+    </div>
+  );
+}

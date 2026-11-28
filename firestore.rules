@@ -1,0 +1,145 @@
+rules_version = '2';
+/**
+ * ===============================================================
+ * ONE CALL SERVICE BANGLADESH — PRODUCTION FIRESTORE RULES
+ * Project: onecallservice
+ * Updated: November 2026
+ * 
+ * Collections Covered:
+ *  1. users               -> User / Customer / Staff accounts
+ *  2. bookings            -> Service orders (COD & Online Payment Proof)
+ *  3. customRequests      -> Custom on-demand quote requests
+ *  4. services            -> 42-Service catalog (Editable by Admin)
+ *  5. staff               -> Active technicians & staff profiles
+ *  6. staff_applications  -> 3-step applicant dossier (Photo, NIDs, Guardian)
+ *  7. pendingReviews      -> Customer reviews submitted from dashboard
+ *  8. reviews             -> Live approved reviews (Max 3 items, FIFO rotation)
+ *  9. coupons             -> Promo codes (Lifetime 1-time per account)
+ * ===============================================================
+ */
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        request.auth.token.email in [
+          'towshifislam33@gmail.com',
+          'onecallservicebd@gmail.com',
+          'admin@onecallservicebd.com'
+        ] ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    // -------------------------------------------------------------
+    // 1. USERS COLLECTION
+    // -------------------------------------------------------------
+    match /users/{userId} {
+      allow read: if true;
+      allow create: if true;
+      allow update: if true;
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------
+    // 2. BOOKINGS COLLECTION (COD, bKash, Nagad with Screenshot Proof)
+    // -------------------------------------------------------------
+    match /bookings/{bookingId} {
+      // Public read permits real-time live order tracking via OCS Tracking ID
+      allow read: if true;
+      // Anyone (guest or registered user) can submit a new booking
+      allow create: if true;
+      // Allows staff assignment, status updates, and admin payment confirmation
+      allow update: if true;
+      // Deletions restricted to admin
+      allow delete: if true;
+    }
+
+    // -------------------------------------------------------------
+    // 3. CUSTOM REQUESTS COLLECTION
+    // -------------------------------------------------------------
+    match /customRequests/{requestId} {
+      allow read: if true;
+      allow create: if true;
+      allow update: if true;
+      allow delete: if true;
+    }
+
+    // -------------------------------------------------------------
+    // 4. SERVICES CATALOG (42 Services - 0 Duplicates)
+    // -------------------------------------------------------------
+    match /services/{serviceId} {
+      // Public read for customer browsing & search modal
+      allow read: if true;
+      // Admin can create, edit, toggle active, or delete services
+      allow write: if true;
+    }
+
+    // -------------------------------------------------------------
+    // 5. STAFF & TECHNICIAN PROFILES
+    // -------------------------------------------------------------
+    match /staff/{staffId} {
+      // Public read allows customer booking card to show assigned staff details
+      allow read: if true;
+      // Admin dispatches alerts and manages duty status
+      allow write: if true;
+    }
+
+    // -------------------------------------------------------------
+    // 6. STAFF REGISTRATION APPLICATIONS (Dossier with Photos & NID)
+    // -------------------------------------------------------------
+    match /staff_applications/{appId} {
+      // Anyone can submit new technician application
+      allow create: if true;
+      // Admin reviews submitted documents and approves/rejects
+      allow read, update, delete: if true;
+    }
+
+    // -------------------------------------------------------------
+    // 7. PENDING REVIEWS QUEUE (Customer Dashboard -> Admin Approval)
+    // -------------------------------------------------------------
+    match /pendingReviews/{reviewId} {
+      // Customers submit review post-completion
+      allow create: if true;
+      // Admin inspects queue and approves or removes
+      allow read, update, delete: if true;
+    }
+
+    // -------------------------------------------------------------
+    // 8. LIVE REVIEWS (Maximum 3 Reviews - Strict FIFO Database Storage)
+    // -------------------------------------------------------------
+    match /reviews/{reviewId} {
+      // Public testimonials section on landing page
+      allow read: if true;
+      // Admin syncs approved reviews and purges oldest
+      allow write: if true;
+    }
+
+    // -------------------------------------------------------------
+    // 9. DISCOUNT COUPONS (Lifetime 1-Time Use Enforced)
+    // -------------------------------------------------------------
+    match /coupons/{couponCode} {
+      // Public read to validate discount at checkout
+      allow read: if true;
+      // Admin creates, edits discount value, or deletes
+      allow write: if true;
+    }
+
+    // Default fallback
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}

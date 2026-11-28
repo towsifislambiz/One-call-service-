@@ -1,0 +1,409 @@
+import React, { useState } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useService } from '../context/ServiceContext';
+import {
+  Search,
+  CheckCircle2,
+  Clock,
+  User,
+  Phone,
+  MapPin,
+  Calendar,
+  AlertCircle,
+  Truck,
+  ShieldCheck,
+  PhoneCall,
+  Sparkles,
+  ArrowLeft,
+} from 'lucide-react';
+
+const STATUS_STEPS = [
+  {
+    key: 'pending',
+    labelBn: 'বুকিং গৃহীত',
+    labelEn: 'Booking Received',
+    descBn: 'অর্ডার সিস্টেমে গ্রহণ করা হয়েছে',
+    descEn: 'Order confirmed in system',
+  },
+  {
+    key: 'assigned',
+    labelBn: 'স্টাফ নির্ধারিত',
+    labelEn: 'Technician Assigned',
+    descBn: 'এক্সপার্ট টেকনিশিয়ান নির্ধারিত হয়েছে',
+    descEn: 'Expert technician assigned',
+  },
+  {
+    key: 'in_progress',
+    labelBn: 'কাজে নিয়োজিত',
+    labelEn: 'In Progress',
+    descBn: 'টেকনিশিয়ান ঠিকানায় এসে কাজ করছেন',
+    descEn: 'Technician working at premises',
+  },
+  {
+    key: 'completed',
+    labelBn: 'কাজ সম্পন্ন',
+    labelEn: 'Completed',
+    descBn: 'সার্ভিস সফলভাবে সম্পন্ন হয়েছে',
+    descEn: 'Service successfully completed',
+  },
+];
+
+export default function BookingTrackingPage() {
+  const { bookingId } = useParams();
+  const navigate = useNavigate();
+  const { bookings, staff, brandInfo, lang, t, getAreaName, getTimeSlotLabel } = useService();
+
+  const [searchInput, setSearchInput] = useState(bookingId || '');
+
+  // Find booking
+  const targetId = bookingId || searchInput.trim();
+  const currentBooking = bookings.find(
+    (b) => b.id.toLowerCase() === targetId.toLowerCase()
+  );
+
+  const assignedStaff = currentBooking
+    ? (currentBooking.assignedStaffDetails || staff.find((s) => s.id === currentBooking.assignedStaffId))
+    : null;
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    if (searchInput.trim()) {
+      navigate(`/track/${searchInput.trim().toUpperCase()}`);
+    }
+  };
+
+  const getStepIndex = (status) => {
+    if (status === 'completed') return 3;
+    if (status === 'in_progress') return 2;
+    if (status === 'assigned') return 1;
+    return 0; // pending
+  };
+
+  const currentStepIndex = currentBooking ? getStepIndex(currentBooking.status) : 0;
+
+  return (
+    <div className="min-h-screen bg-slate-50/70 py-10 px-4 sm:px-6">
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Top Header & Search Bar */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue hover:text-brand-darkBlue mb-2"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                {lang === 'bn' ? 'হোমে ফিরুন' : 'Back to Home'}
+              </Link>
+              <h1 className="text-2xl font-black text-slate-900">{t('tracking.title', 'লাইভ সার্ভিস ট্র্যাকিং')}</h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {t('tracking.subtitle', 'আপনার বুকিং আইডি দিয়ে রিয়েল-টাইম সার্ভিস স্ট্যাটাস ও টেকনিশিয়ানের তথ্য দেখুন')}
+              </p>
+            </div>
+
+            {/* Helpline quick dial */}
+            <a
+              href={`tel:${brandInfo.hotline}`}
+              className="px-4 py-2 rounded-xl bg-sky-50 text-brand-darkBlue border border-sky-100 text-xs font-bold flex items-center gap-2 self-start sm:self-auto hover:bg-sky-100 transition-colors"
+            >
+              <PhoneCall className="w-3.5 h-3.5 text-brand-blue" />
+              <span>{lang === 'bn' ? 'সহায়তা:' : 'Help:'} {brandInfo.hotline}</span>
+            </a>
+          </div>
+
+          {/* Search Box */}
+          <form onSubmit={handleSearch} className="flex gap-2">
+            <div className="relative flex-1">
+              <input
+                type="text"
+                placeholder={t('tracking.placeholder', 'বুকিং আইডি লিখুন (যেমন: OCS-8841)...')}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="w-full pl-10 pr-4 py-3 bg-slate-50 text-slate-800 text-sm rounded-2xl border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
+              />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            </div>
+            <button
+              type="submit"
+              className="px-6 py-3 rounded-2xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-sm shadow transition-all"
+            >
+              {t('tracking.button', 'ট্র্যাক করুন')}
+            </button>
+          </form>
+
+          {/* Recent Bookings Quick Pills */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <span className="text-xs text-slate-400">
+              {lang === 'bn' ? 'সাম্প্রতিক বুকিংসহ ট্র্যাকিং ট্রাই করুন:' : 'Try tracking recent bookings:'}
+            </span>
+            {bookings.slice(0, 3).map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => {
+                  setSearchInput(b.id);
+                  navigate(`/track/${b.id}`);
+                }}
+                className={`text-xs px-2.5 py-1 rounded-lg border font-semibold transition-colors ${
+                  targetId.toUpperCase() === b.id.toUpperCase()
+                    ? 'bg-brand-blue text-white border-brand-blue'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                #{b.id} ({b.customerName})
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tracking Details (If Found) */}
+        {currentBooking ? (
+          <div className="space-y-6 animate-fade-in">
+            {/* Status Progress Bar Card */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-brand-blue">
+                    {lang === 'bn' ? 'অর্ডার স্ট্যাটাস' : 'Order Status'}
+                  </span>
+                  <h3 className="text-xl font-black text-slate-900 mt-0.5">
+                    {lang === 'bn' ? 'বুকিং' : 'Booking'} #{currentBooking.id}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {lang === 'bn' ? 'বুকিং সময়: ' : 'Booking Time: '}
+                    {new Date(currentBooking.createdAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}
+                  </p>
+                </div>
+
+                <div className="self-start sm:self-auto">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold ${
+                      currentBooking.status === 'completed'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : currentBooking.status === 'in_progress'
+                        ? 'bg-amber-100 text-amber-800'
+                        : currentBooking.status === 'assigned'
+                        ? 'bg-sky-100 text-sky-800'
+                        : 'bg-slate-100 text-slate-800'
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-current animate-pulse"></span>
+                    {lang === 'bn'
+                      ? STATUS_STEPS[currentStepIndex].labelBn
+                      : STATUS_STEPS[currentStepIndex].labelEn}
+                  </span>
+                </div>
+              </div>
+
+              {/* Stepper Timeline */}
+              <div className="relative pt-4 pb-2">
+                <div className="hidden sm:block absolute top-7 left-6 right-6 h-1 bg-slate-100 -z-0">
+                  <div
+                    className="h-full bg-brand-blue transition-all duration-500"
+                    style={{
+                      width: `${(currentStepIndex / (STATUS_STEPS.length - 1)) * 100}%`,
+                    }}
+                  ></div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 relative z-10">
+                  {STATUS_STEPS.map((step, idx) => {
+                    const isDone = idx <= currentStepIndex;
+                    const isCurrent = idx === currentStepIndex;
+
+                    return (
+                      <div
+                        key={step.key}
+                        className={`flex sm:flex-col items-center sm:text-center gap-3 sm:gap-2 p-3 sm:p-2 rounded-2xl sm:rounded-none transition-colors ${
+                          isCurrent
+                            ? 'bg-sky-50/70 sm:bg-transparent border sm:border-0 border-sky-100'
+                            : ''
+                        }`}
+                      >
+                        <div
+                          className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-sm transition-all ${
+                            isDone
+                              ? 'bg-brand-blue text-white ring-4 ring-sky-100'
+                              : 'bg-slate-200 text-slate-500'
+                          }`}
+                        >
+                          {isDone ? <CheckCircle2 className="w-5 h-5" /> : idx + 1}
+                        </div>
+                        <div>
+                          <h4
+                            className={`text-xs font-bold ${
+                              isDone ? 'text-slate-900' : 'text-slate-400'
+                            }`}
+                          >
+                            {lang === 'bn' ? step.labelBn : step.labelEn}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 leading-normal mt-0.5">
+                            {lang === 'bn' ? step.descBn : step.descEn}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Assigned Staff Member Card */}
+            {assignedStaff ? (
+              <div className="bg-gradient-to-r from-brand-ice to-white rounded-3xl p-6 shadow-sm border border-brand-blue/20 flex flex-col sm:flex-row items-center justify-between gap-6">
+                <div className="flex items-center gap-4">
+                  {assignedStaff.photo ? (
+                    <img
+                      src={assignedStaff.photo}
+                      alt={assignedStaff.name}
+                      className="w-16 h-16 rounded-2xl object-cover border-2 border-brand-blue shadow-md shrink-0"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-2xl bg-brand-blue text-white font-black text-xl flex items-center justify-center shadow-md shrink-0">
+                      {assignedStaff.name.charAt(0)}
+                    </div>
+                  )}
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                      {lang === 'bn' ? '✓ NID ভেরিফাইড টেকনিশিয়ান নিয়োজিত' : '✓ NID Verified Expert Assigned'}
+                    </span>
+                    <h4 className="text-lg font-bold text-slate-900 mt-1">
+                      {assignedStaff.name}
+                    </h4>
+                    <p className="text-xs text-brand-blue font-semibold">
+                      {assignedStaff.trade || assignedStaff.roleBn || assignedStaff.role}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mt-1">
+                      <span className="font-semibold">{lang === 'bn' ? 'অভিজ্ঞতা:' : 'Experience:'} {assignedStaff.experience || '৪+ বছর'}</span>
+                      <span>•</span>
+                      <span className="font-semibold">{lang === 'bn' ? 'ফোন:' : 'Phone:'} {assignedStaff.phone}</span>
+                      <span>•</span>
+                      <span className="text-amber-600 font-bold">★ {assignedStaff.rating || 4.9}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <a
+                  href={`tel:${assignedStaff.phone}`}
+                  className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-2 shadow transition-all active:scale-95 shrink-0"
+                >
+                  <Phone className="w-4 h-4" />
+                  <span>{lang === 'bn' ? 'সরাসরি কল দিন' : 'Call Directly'}</span>
+                </a>
+              </div>
+            ) : (
+              <div className="bg-amber-50 rounded-3xl p-5 border border-amber-200 text-amber-900 text-xs flex items-center gap-3">
+                <Clock className="w-5 h-5 text-amber-600 shrink-0" />
+                <div>
+                  <strong>{lang === 'bn' ? 'টেকনিশিয়ান নির্ধারণ প্রক্রিয়াধীন:' : 'Technician assignment in progress:'}</strong>{' '}
+                  {lang === 'bn'
+                    ? 'আপনার ঠিকানার নিকটতম সার্ভিস পার্টনার খুব শীঘ্রই অ্যাসাইন করা হবে।'
+                    : 'The nearest certified service partner is being assigned.'}
+                </div>
+              </div>
+            )}
+
+            {/* Booking Details Breakdown */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200 space-y-4">
+              <h4 className="font-bold text-slate-900 text-sm border-b pb-3 border-slate-100">
+                {lang === 'bn' ? 'বুকিংয়ের বিস্তারিত বিবরণ' : 'Booking Details'}
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div className="space-y-1">
+                  <span className="text-slate-400 block">{lang === 'bn' ? 'সার্ভিসের নাম:' : 'Service Name:'}</span>
+                  <span className="font-bold text-slate-800 text-sm">
+                    {currentBooking.serviceName}
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-slate-400 block">{lang === 'bn' ? 'তারিখ ও সময়:' : 'Date & Time:'}</span>
+                  <span className="font-semibold text-slate-800">
+                    {currentBooking.date} • {getTimeSlotLabel(currentBooking.timeSlot)}
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-slate-400 block">{lang === 'bn' ? 'গ্রাহকের নাম ও ফোন:' : 'Customer Name & Phone:'}</span>
+                  <span className="font-semibold text-slate-800">
+                    {currentBooking.customerName} ({currentBooking.customerPhone})
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-slate-400 block">{lang === 'bn' ? 'ঠিকানা ও এরিয়া:' : 'Address & Area:'}</span>
+                  <span className="font-semibold text-slate-800">
+                    {currentBooking.customerAddress} ({getAreaName(currentBooking.area)})
+                  </span>
+                </div>
+
+                {currentBooking.notes && (
+                  <div className="sm:col-span-2 space-y-1 bg-slate-50 p-3 rounded-xl">
+                    <span className="text-slate-400 block">{lang === 'bn' ? 'বিশেষ নির্দেশনা:' : 'Special Instructions:'}</span>
+                    <span className="text-slate-700">{currentBooking.notes}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Bill Details */}
+              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                  <span className="text-xs text-slate-400">{lang === 'bn' ? 'পেমেন্ট পদ্ধতি:' : 'Payment Method:'}</span>
+                  <span className="text-xs font-bold text-slate-800 uppercase ml-2 bg-slate-100 px-2 py-0.5 rounded">
+                    {currentBooking.paymentMethod}
+                  </span>
+                  <span className="text-xs text-slate-400 ml-3">{lang === 'bn' ? 'স্ট্যাটাস:' : 'Status:'}</span>
+                  <span
+                    className={`text-xs font-bold ml-1 ${
+                      currentBooking.paymentStatus === 'paid'
+                        ? 'text-emerald-600'
+                        : 'text-amber-600'
+                    }`}
+                  >
+                    {currentBooking.paymentStatus === 'paid'
+                      ? (lang === 'bn' ? 'পরিশোধিত' : 'Paid')
+                      : (lang === 'bn' ? 'অপরিশোধিত' : 'Unpaid')}
+                  </span>
+                </div>
+
+                <div className="text-right">
+                  <span className="text-xs text-slate-400 block">{lang === 'bn' ? 'মোট বিল' : 'Total Bill'}</span>
+                  <span className="text-xl font-black text-brand-darkBlue">
+                    ৳{currentBooking.total}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 space-y-3">
+            <AlertCircle className="w-12 h-12 text-slate-300 mx-auto" />
+            <h3 className="text-lg font-bold text-slate-800">
+              {lang === 'bn' ? 'কোনো বুকিং খুঁজে পাওয়া যায়নি' : 'No Booking Found'}
+            </h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              {lang === 'bn'
+                ? 'সঠিক বুকিং আইডি দিন (যেমন: OCS-8841) অথবা আপনার কোনো সার্ভিস বুকিং করা না থাকলে এখনই বুক করুন।'
+                : 'Please enter a valid booking ID (e.g. OCS-8841) or book a service if you have not booked yet.'}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Link
+                to="/"
+                className="inline-block px-5 py-2.5 rounded-xl bg-brand-blue text-white text-xs font-bold shadow hover:bg-brand-darkBlue transition-colors"
+              >
+                {lang === 'bn' ? 'নতুন সার্ভিস বুক করুন' : 'Book a New Service'}
+              </Link>
+              <Link
+                to="/account"
+                className="inline-block px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition-colors"
+              >
+                {lang === 'bn' ? 'আমার অ্যাকাউন্ট ও বুকিং হিস্ট্রি' : 'My Account & Booking History'}
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

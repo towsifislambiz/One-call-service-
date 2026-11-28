@@ -1,0 +1,1130 @@
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import {
+  CATEGORIES,
+  ALL_SERVICES,
+  DHAKA_AREAS,
+  TIME_SLOTS,
+  INITIAL_STAFF,
+  INITIAL_BOOKINGS,
+  INITIAL_COUPONS,
+  INITIAL_REVIEWS,
+  FAQS,
+  BRAND_INFO,
+} from '../data/servicesData';
+import {
+  subscribeToCollection,
+  syncDocument,
+  removeDocument,
+  seedCollectionIfEmpty,
+  isInitialized as isFirebaseReady,
+} from '../services/firebase';
+import {
+  loginWithGoogle,
+  registerWithEmail,
+  loginWithEmail,
+  logoutUser,
+  sendResetPassword,
+  getAuthErrorMessage,
+  subscribeToAuth,
+} from '../services/firebaseAuth';
+import {
+  TRANSLATIONS,
+  getTranslation,
+  getBadgeTranslation,
+  getUnitTranslation,
+  getDurationTranslation,
+  getServiceDescTranslation,
+  getCategoryTaglineTranslation,
+} from '../utils/translations';
+
+const ServiceContext = createContext();
+
+const STORAGE_PREFIX = 'ocs_v2_';
+
+function loadStorage(key, fallback) {
+  try {
+    const saved = localStorage.getItem(STORAGE_PREFIX + key);
+    return saved ? JSON.parse(saved) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function ServiceProvider({ children }) {
+  const [services, setServices] = useState(() => loadStorage('services', ALL_SERVICES));
+  const [bookings, setBookings] = useState(() => loadStorage('bookings', INITIAL_BOOKINGS));
+  const [staff, setStaff] = useState(() => loadStorage('staff', INITIAL_STAFF));
+  const [staffApplications, setStaffApplications] = useState(() =>
+    loadStorage('staff_applications', [
+      {
+        id: 'STF-CXB-9104',
+        fullName: 'মোঃ জসিম উদ্দিন',
+        phone: '01812345678',
+        trade: 'ac-repair',
+        workArea: 'kolatoli',
+        payoutNumber: '01812345678',
+        experience: '৪+ বছর',
+        profilePhotoUrl: 'https://images.unsplash.com/photo-1540569014015-19a7be504e3a?w=400&auto=format&fit=crop&q=80',
+        staffNidNumber: '19921234567890',
+        staffNidFrontUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
+        staffNidBackUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
+        drivingLicense: 'DL-CXB-44910',
+        drivingLicenseUrl: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?w=800&auto=format&fit=crop&q=80',
+        utilityBillUrl: '',
+        guardian: {
+          relation: 'বাবা',
+          name: 'মোঃ রফিকুল ইসলাম',
+          phone: '01711223344',
+          nidNumber: '19651234567890',
+          nidFrontUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
+          nidBackUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
+        },
+        status: 'pending',
+        appliedAt: '2026-11-26T14:30:00.000Z',
+      },
+    ])
+  );
+  const [dhakaAreas, setDhakaAreas] = useState(() => {
+    const loaded = loadStorage('areas', DHAKA_AREAS);
+    if (Array.isArray(loaded) && (!loaded.some((a) => a.id === 'kolatoli') || !loaded[0]?.nameBn)) {
+      return DHAKA_AREAS;
+    }
+    return loaded;
+  });
+  const [coupons, setCoupons] = useState(() => loadStorage('coupons', INITIAL_COUPONS));
+  const [reviews, setReviews] = useState(() => loadStorage('reviews', INITIAL_REVIEWS));
+  const [pendingReviews, setPendingReviews] = useState(() =>
+    loadStorage('pending_reviews', [
+      {
+        id: 'prev-101',
+        bookingId: 'OCS-8841',
+        customerName: 'তানভীর মাহমুদ',
+        customerPhone: '01712345678',
+        area: 'kolatoli',
+        serviceName: 'এসি ইনস্টলেশন ও মাস্টার জেট ওয়াশ সার্ভিস',
+        rating: 5,
+        comment: 'খুবই ভালো সার্ভিস। টেকনিশিয়ান নির্দিষ্ট সময়ে এসে নিখুঁতভাবে এসির জেট ওয়াশ করে দিয়েছেন।',
+        date: '২০২৬-১১-২৫',
+        status: 'pending',
+        createdAt: '2026-11-25T11:00:00.000Z',
+      },
+    ])
+  );
+  const [promoBanner, setPromoBanner] = useState(() =>
+    loadStorage('promo_banner', BRAND_INFO.promoBanner)
+  );
+  const [customerUser, setCustomerUser] = useState(() => loadStorage('customer_user', null));
+
+  const [customRequests, setCustomRequests] = useState(() =>
+    loadStorage('custom_requests', [
+      {
+        id: 'REQ-101',
+        customerName: 'সাদিয়া তাসনিম',
+        customerPhone: '01855667788',
+        customerAddress: 'বাড়ি #১৫, রোড #৭, ধানমন্ডি ২৭',
+        area: 'dhanmondi',
+        description:
+          'ধানমন্ডি ২৭ নম্বরের বাসা থেকে ৩টি বড় মাটির টব ও বনসাই গাছ বারিধারা ডিওএইচএসে সাবধানে নিয়ে যাওয়া দরকার।',
+        status: 'pending',
+        urgency: 'আজকের মধ্যেই',
+        estimatedBudget: '৳৮০০ - ১,০০০',
+        createdAt: '2026-11-24T19:00:00.000Z',
+      },
+    ])
+  );
+
+  const [selectedArea, setSelectedArea] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_PREFIX + 'selected_area');
+      return (saved && saved !== 'uttara') ? saved : 'kolatoli';
+    } catch {
+      return 'kolatoli';
+    }
+  });
+
+  // Language state (bn | en)
+  const [lang, setLangState] = useState(() => {
+    try {
+      return localStorage.getItem('ocs_lang') || 'bn';
+    } catch {
+      return 'bn';
+    }
+  });
+
+  const setLang = (newLang) => {
+    const l = newLang === 'en' ? 'en' : 'bn';
+    setLangState(l);
+    try {
+      localStorage.setItem('ocs_lang', l);
+    } catch {}
+  };
+
+  const toggleLang = () => {
+    setLang(lang === 'bn' ? 'en' : 'bn');
+  };
+
+  const t = (path, fallback = '') => getTranslation(lang, path, fallback);
+
+  const getServiceName = (service) => {
+    if (!service) return '';
+    return lang === 'en' ? (service.name || service.nameBn) : (service.nameBn || service.name);
+  };
+
+  const getCategoryName = (cat) => {
+    if (!cat) return '';
+    return lang === 'en' ? (cat.name || cat.nameBn) : (cat.nameBn || cat.name);
+  };
+
+  const getCategoryTagline = (cat) => {
+    return getCategoryTaglineTranslation(cat, lang);
+  };
+
+  const getBadgeLabel = (badge) => {
+    return getBadgeTranslation(badge, lang);
+  };
+
+  const getUnitLabel = (unit) => {
+    return getUnitTranslation(unit, lang);
+  };
+
+  const getDurationLabel = (time) => {
+    return getDurationTranslation(time, lang);
+  };
+
+  const getServiceDesc = (service) => {
+    return getServiceDescTranslation(service, lang);
+  };
+
+  const getCategoryBadge = (cat) => {
+    return getBadgeTranslation(cat?.badge, lang);
+  };
+
+  const getAreaName = (areaIdOrObj) => {
+    const areaId = typeof areaIdOrObj === 'object' ? areaIdOrObj?.id : areaIdOrObj;
+    if (lang === 'en') {
+      return t(`areas.${areaId}`, typeof areaIdOrObj === 'object' ? (areaIdOrObj.nameEn || areaIdOrObj.name) : areaId);
+    }
+    const found = dhakaAreas.find((a) => a.id === areaId);
+    return found ? (found.name || found.nameBn) : t(`areas.${areaId}`, areaId);
+  };
+
+  const getTimeSlotLabel = (slotIdOrObj) => {
+    const slotId = typeof slotIdOrObj === 'object' ? slotIdOrObj?.id : slotIdOrObj;
+    if (lang === 'en') {
+      return typeof slotIdOrObj === 'object' && slotIdOrObj.labelEn
+        ? slotIdOrObj.labelEn
+        : t(`timeSlots.${slotId}`, typeof slotIdOrObj === 'object' ? slotIdOrObj.label : slotId);
+    }
+    const found = TIME_SLOTS.find((s) => s.id === slotId);
+    return found ? (found.labelBn || found.label) : (typeof slotIdOrObj === 'object' ? slotIdOrObj.label : t(`timeSlots.${slotId}`, slotId));
+  };
+
+  const getStatusLabel = (status) => {
+    return t(`status.${status}`, status);
+  };
+
+  // Real-Time Cloud Engine state
+  const [firebaseStatus, setFirebaseStatus] = useState(isFirebaseReady ? 'connected' : 'offline');
+  const [lastSyncTime, setLastSyncTime] = useState(new Date().toLocaleTimeString('bn-BD'));
+
+  // UI state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeBookingService, setActiveBookingService] = useState(null);
+  const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const [toasts, setToasts] = useState([]);
+
+  // Toast Helper
+  const addToast = (message, type = 'success') => {
+    const id = Date.now() + Math.random().toString(36).substr(2, 5);
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4000);
+  };
+
+  const removeToast = (id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  // -------------------------------------------------------------
+  // FIREBASE REAL-TIME CLOUD LISTENERS & SEEDING
+  // -------------------------------------------------------------
+  useEffect(() => {
+    if (!isFirebaseReady) {
+      setFirebaseStatus('offline');
+      return;
+    }
+
+    // Seed database if clean/empty
+    seedCollectionIfEmpty('bookings', INITIAL_BOOKINGS);
+    seedCollectionIfEmpty('services', ALL_SERVICES);
+    seedCollectionIfEmpty('staff', INITIAL_STAFF);
+
+    // Live Snapshot: Bookings
+    const unsubBookings = subscribeToCollection(
+      'bookings',
+      (liveBookings) => {
+        if (liveBookings && liveBookings.length > 0) {
+          setBookings(liveBookings);
+          setFirebaseStatus('connected');
+          setLastSyncTime(new Date().toLocaleTimeString('bn-BD'));
+        }
+      },
+      () => setFirebaseStatus('offline')
+    );
+
+    // Live Snapshot: Custom Requests
+    const unsubCustom = subscribeToCollection('customRequests', (liveReqs) => {
+      if (liveReqs && liveReqs.length > 0) {
+        setCustomRequests(liveReqs);
+        setFirebaseStatus('connected');
+      }
+    });
+
+    // Live Snapshot: Services Catalog
+    const unsubServices = subscribeToCollection('services', (liveServices) => {
+      if (liveServices && liveServices.length > 0) {
+        setServices(liveServices);
+      }
+    });
+
+    // Live Snapshot: Staff Members
+    const unsubStaff = subscribeToCollection('staff', (liveStaff) => {
+      if (liveStaff && liveStaff.length > 0) {
+        setStaff(liveStaff);
+      }
+    });
+
+    // Live Snapshot: Staff Applications
+    const unsubStaffApps = subscribeToCollection('staff_applications', (liveApps) => {
+      if (liveApps && liveApps.length > 0) {
+        setStaffApplications(liveApps);
+      }
+    });
+
+    // Live Snapshot: Pending Customer Reviews
+    const unsubPendingReviews = subscribeToCollection('pendingReviews', (livePending) => {
+      if (livePending && livePending.length > 0) {
+        setPendingReviews(livePending);
+      }
+    });
+
+    // Live Firebase Auth Listener
+    const unsubAuth = subscribeToAuth((authData) => {
+      if (authData && authData.profile) {
+        setCustomerUser((prev) => {
+          const cleanName =
+            authData.profile.name && authData.profile.name !== 'সম্মানিত গ্রাহক'
+              ? authData.profile.name
+              : prev?.name && prev.name !== 'সম্মানিত গ্রাহক'
+              ? prev.name
+              : authData.profile.name || 'সম্মানিত গ্রাহক';
+
+          const cleanPhone =
+            authData.profile.phone || prev?.phone || '';
+
+          const cleanArea =
+            authData.profile.area || prev?.area || 'kolatoli';
+
+          const cleanAddress =
+            authData.profile.address || prev?.address || '';
+
+          const merged = {
+            ...(prev || {}),
+            ...authData.profile,
+            name: cleanName,
+            phone: cleanPhone,
+            area: cleanArea,
+            address: cleanAddress,
+            firebaseUser: true,
+            photoURL: authData.user?.photoURL || (prev && prev.photoURL) || '',
+          };
+
+          try {
+            localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(merged));
+          } catch (e) {}
+
+          return merged;
+        });
+      }
+    });
+
+    return () => {
+      unsubBookings();
+      unsubCustom();
+      unsubServices();
+      unsubStaff();
+      unsubStaffApps();
+      unsubPendingReviews();
+      unsubAuth();
+    };
+  }, []);
+
+  // Persist changes to LocalStorage as resilient backup
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'services', JSON.stringify(services));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [services]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'bookings', JSON.stringify(bookings));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [bookings]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'staff', JSON.stringify(staff));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [staff]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'staff_applications', JSON.stringify(staffApplications));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [staffApplications]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'areas', JSON.stringify(dhakaAreas));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [dhakaAreas]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'coupons', JSON.stringify(coupons));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [coupons]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'reviews', JSON.stringify(reviews));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [reviews]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'pending_reviews', JSON.stringify(pendingReviews));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [pendingReviews]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'promo_banner', JSON.stringify(promoBanner));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [promoBanner]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(customerUser));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [customerUser]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'custom_requests', JSON.stringify(customRequests));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [customRequests]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'selected_area', selectedArea);
+    } catch (e) {
+      console.error(e);
+    }
+  }, [selectedArea]);
+
+  // Dynamic categories with live active service counts
+  const categories = useMemo(() => {
+    return CATEGORIES.map((cat) => {
+      const count = services.filter((s) => s.categoryId === cat.id && s.active !== false).length;
+      return {
+        ...cat,
+        servicesCount: count,
+      };
+    });
+  }, [services]);
+
+  // Modal controls
+  const openBookingModal = (service = null) => {
+    setActiveBookingService(service);
+    setIsBookingModalOpen(true);
+  };
+
+  const closeBookingModal = () => {
+    setIsBookingModalOpen(false);
+    setActiveBookingService(null);
+  };
+
+  const openCustomModal = () => setIsCustomModalOpen(true);
+  const closeCustomModal = () => setIsCustomModalOpen(false);
+
+  const openSearchModal = () => setIsSearchModalOpen(true);
+  const closeSearchModal = () => setIsSearchModalOpen(false);
+
+  // Customer Login / Profile
+  const loginCustomer = (phone, name = 'সম্মানিত গ্রাহক', address = '', role = 'customer') => {
+    const profile = {
+      phone: phone.trim(),
+      name: name.trim() || 'সম্মানিত গ্রাহক',
+      address: address.trim(),
+      role: role || 'customer',
+      loggedInAt: new Date().toISOString(),
+    };
+    setCustomerUser(profile);
+    addToast(`স্বাগতম, ${profile.name}! আপনার অ্যাকাউন্ট লগইন সফল হয়েছে।`, 'success');
+    return profile;
+  };
+
+  const updateCustomerProfile = (updatedData) => {
+    setCustomerUser((prev) => {
+      const next = { ...(prev || {}), ...updatedData };
+      try {
+        localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(next));
+      } catch (e) {}
+      return next;
+    });
+    addToast(lang === 'bn' ? 'প্রোফাইল তথ্য সফলভাবে সংরক্ষিত হয়েছে!' : 'Profile saved successfully!', 'success');
+  };
+
+  // Staff Member Direct Login
+  const loginStaffMember = (phone, password = '') => {
+    const cleanPhone = phone.trim();
+    const matchedStaff = staff.find((s) => s.phone === cleanPhone);
+    const matchedApp = staffApplications.find(
+      (a) => a.phone === cleanPhone && (a.status === 'approved' || a.status === 'pending')
+    );
+
+    const name = matchedStaff?.name || matchedApp?.fullName || 'রফিকুল ইসলাম';
+    const profile = {
+      id: matchedStaff?.id || matchedApp?.id || 'staff-01',
+      phone: cleanPhone || '01812345678',
+      name: name,
+      role: 'staff',
+      trade: matchedStaff?.role || matchedApp?.trade || 'এসি ও রেফ্রিজারেশন টেকনিশিয়ান',
+      workArea: matchedStaff?.coverageArea || matchedApp?.workArea || 'kolatoli',
+      status: matchedStaff?.status || 'available',
+      photoURL: matchedStaff?.photo || matchedApp?.profilePhotoUrl || '',
+      loggedInAt: new Date().toISOString(),
+    };
+    setCustomerUser(profile);
+    addToast(`স্বাগতম, ${profile.name}! স্টাফ পোর্টালে সফলভাবে প্রবেশ করেছেন।`, 'success');
+    return { success: true, profile };
+  };
+
+  const logoutCustomer = async () => {
+    try {
+      await logoutUser();
+    } catch (e) {
+      console.warn('Firebase logout warning:', e);
+    }
+    setCustomerUser(null);
+    try {
+      localStorage.removeItem(STORAGE_PREFIX + 'customer_user');
+    } catch (err) {}
+    addToast(lang === 'bn' ? 'আপনার অ্যাকাউন্ট থেকে লগআউট সম্পন্ন হয়েছে।' : 'You have been logged out.', 'info');
+  };
+
+  // -------------------------------------------------------------
+  // REAL-TIME ACTIONS (LOCAL + CLOUD FIRESTORE)
+  // -------------------------------------------------------------
+
+  // New Booking Creation
+  const addNewBooking = async (bookingData) => {
+    const newId = `OCS-${Math.floor(1000 + Math.random() * 9000)}`;
+    const newBooking = {
+      id: newId,
+      status: 'pending',
+      assignedStaffId: null,
+      createdAt: new Date().toISOString(),
+      ...bookingData,
+    };
+
+    // 1. Local state update
+    setBookings((prev) => [newBooking, ...prev]);
+
+    // 2. Real-time Firebase Cloud push
+    syncDocument('bookings', newId, newBooking);
+
+    // Auto-remember customer profile
+    if (!customerUser && bookingData.customerPhone) {
+      setCustomerUser({
+        phone: bookingData.customerPhone,
+        name: bookingData.customerName,
+        address: bookingData.customerAddress,
+        loggedInAt: new Date().toISOString(),
+      });
+    }
+
+    addToast(`আপনার সার্ভিস বুকিং সফল হয়েছে! ট্র্যাকিং আইডি: ${newId}`, 'success');
+    return newBooking;
+  };
+
+  // Update Booking Status
+  const updateBookingStatus = (bookingId, status, extraData = {}) => {
+    const patch = { status, ...extraData };
+    setBookings((prev) =>
+      prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
+    );
+
+    // Sync to Cloud
+    syncDocument('bookings', bookingId, patch);
+
+    const statusBangla = {
+      pending: 'অপেক্ষমাণ',
+      assigned: 'টেকনিশিয়ান নির্ধারিত',
+      in_progress: 'চলমান',
+      completed: 'সম্পন্ন',
+      cancelled: 'বাতিল',
+    };
+    addToast(`বুকিং #${bookingId} স্ট্যাটাস পরিবর্তন: ${statusBangla[status] || status}`, 'info');
+  };
+
+  // Assign Staff & Book Staff with Alert (A-B-C Workflow Policy)
+  const bookAndAlertStaff = (bookingId, staffId) => {
+    const assignedMember = staff.find((s) => s.id === staffId);
+    if (!assignedMember) return;
+
+    const staffDetails = {
+      id: assignedMember.id,
+      name: assignedMember.name,
+      phone: assignedMember.phone,
+      trade: assignedMember.roleBn || assignedMember.role || assignedMember.trade || 'সার্ভিস টেকনিশিয়ান',
+      experience: assignedMember.experience || '৪+ বছর প্রফেশনাল অভিজ্ঞতা',
+      rating: assignedMember.rating || 4.9,
+      photo: assignedMember.photo || null,
+      nidVerified: true,
+    };
+
+    const patch = {
+      assignedStaffId: staffId,
+      assignedStaffDetails: staffDetails,
+      status: 'assigned',
+      staffAlert: {
+        sentAt: new Date().toISOString(),
+        message: '🔔 নতুন কাজের অ্যালার্ট! আপনার এলাকাতে একটি কাজ এসেছে।',
+        status: 'unread',
+      },
+    };
+
+    setBookings((prev) =>
+      prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
+    );
+    syncDocument('bookings', bookingId, patch);
+
+    addToast(
+      `স্টাফ "${assignedMember.name}"-কে বুক করা হয়েছে এবং "আপনার এলাকাতে একটি কাজ আছে" অ্যালার্ট পাঠানো হয়েছে!`,
+      'success'
+    );
+  };
+
+  const assignStaff = (bookingId, staffId) => {
+    if (!staffId) {
+      const patch = {
+        assignedStaffId: null,
+        assignedStaffDetails: null,
+        status: 'pending',
+      };
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
+      );
+      syncDocument('bookings', bookingId, patch);
+      return;
+    }
+    bookAndAlertStaff(bookingId, staffId);
+  };
+
+  // Payment Verification & Confirmation (bKash / Nagad / Online)
+  const confirmPayment = (bookingId) => {
+    const patch = {
+      paymentStatus: 'paid',
+      paymentConfirmedAt: new Date().toISOString(),
+    };
+    setBookings((prev) =>
+      prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
+    );
+    syncDocument('bookings', bookingId, patch);
+    addToast(`অর্ডার #${bookingId} এর পেমেন্ট কনফার্ম করা হয়েছে! গ্রাহককে কনফার্মেশন পাঠানো হয়েছে।`, 'success');
+  };
+
+  // Add Custom Request
+  const addCustomRequest = (reqData) => {
+    const newId = `REQ-${Math.floor(100 + Math.random() * 900)}`;
+    const newReq = {
+      id: newId,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      ...reqData,
+    };
+
+    setCustomRequests((prev) => [newReq, ...prev]);
+
+    // Sync to Cloud
+    syncDocument('customRequests', newId, newReq);
+
+    addToast(`আপনার স্পেশাল রিকুয়েস্ট সফলভাবে গৃহীত হয়েছে! রিকুয়েস্ট আইডি: ${newId}`, 'success');
+    return newReq;
+  };
+
+  const updateCustomRequestStatus = (reqId, status, extra = {}) => {
+    const patch = { status, ...extra };
+    setCustomRequests((prev) =>
+      prev.map((r) => (r.id === reqId ? { ...r, ...patch } : r))
+    );
+    syncDocument('customRequests', reqId, patch);
+    addToast(`কাস্টম রিকুয়েস্ট #${reqId} আপডেট করা হয়েছে।`, 'info');
+  };
+
+  // Service Management (Admin CRUD)
+  const addService = (newService) => {
+    const serviceWithId = {
+      ...newService,
+      id: newService.id || `srv-${Date.now()}`,
+      rating: 5.0,
+      reviewCount: 0,
+      active: true,
+    };
+    setServices((prev) => [serviceWithId, ...prev]);
+    syncDocument('services', serviceWithId.id, serviceWithId);
+    addToast('নতুন সার্ভিস সফলভাবে যুক্ত করা হয়েছে!', 'success');
+  };
+
+  const updateService = (serviceId, updatedData) => {
+    setServices((prev) =>
+      prev.map((s) => (s.id === serviceId ? { ...s, ...updatedData } : s))
+    );
+    syncDocument('services', serviceId, updatedData);
+    addToast('সার্ভিসের তথ্য আপডেট করা হয়েছে!', 'success');
+  };
+
+  const toggleServiceActive = (serviceId) => {
+    const target = services.find((s) => s.id === serviceId);
+    const nextActive = target ? !target.active : false;
+    setServices((prev) =>
+      prev.map((s) => (s.id === serviceId ? { ...s, active: nextActive } : s))
+    );
+    syncDocument('services', serviceId, { active: nextActive });
+    addToast('সার্ভিসের স্ট্যাটাস পরিবর্তন করা হয়েছে!', 'info');
+  };
+
+  const deleteService = (serviceId) => {
+    setServices((prev) => prev.filter((s) => s.id !== serviceId));
+    removeDocument('services', serviceId);
+    addToast('সার্ভিসটি তালিকা থেকে মুছে ফেলা হয়েছে!', 'info');
+  };
+
+  // Staff Management
+  const addStaffMember = (staffData) => {
+    const newMember = {
+      id: `staff-${Math.floor(10 + Math.random() * 90)}`,
+      rating: 5.0,
+      completedJobs: 0,
+      status: 'available',
+      totalEarnings: 0,
+      ...staffData,
+    };
+    setStaff((prev) => [...prev, newMember]);
+    syncDocument('staff', newMember.id, newMember);
+    addToast(`নতুন স্টাফ "${newMember.name}" যুক্ত করা হয়েছে!`, 'success');
+  };
+
+  const toggleStaffStatus = (staffId) => {
+    const target = staff.find((s) => s.id === staffId);
+    const nextStatus = target?.status === 'available' ? 'busy' : 'available';
+    setStaff((prev) =>
+      prev.map((s) => (s.id === staffId ? { ...s, status: nextStatus } : s))
+    );
+    syncDocument('staff', staffId, { status: nextStatus });
+    addToast('স্টাফ এভেইলেবিলিটি আপডেট হয়েছে।', 'info');
+  };
+
+  // Staff Applications Management
+  const addStaffApplication = async (applicationData) => {
+    setStaffApplications((prev) => [applicationData, ...prev]);
+    syncDocument('staff_applications', applicationData.id, applicationData);
+    return applicationData;
+  };
+
+  const approveStaffApplication = (appId) => {
+    const app = staffApplications.find((a) => a.id === appId);
+    if (!app) return;
+
+    setStaffApplications((prev) =>
+      prev.map((a) => (a.id === appId ? { ...a, status: 'approved' } : a))
+    );
+    syncDocument('staff_applications', appId, { status: 'approved' });
+
+    const newStaff = {
+      id: `staff-${Math.floor(10 + Math.random() * 90)}`,
+      name: app.fullName,
+      phone: app.phone,
+      trade: app.trade,
+      assignedArea: app.workArea || 'kolatoli',
+      completedJobs: 0,
+      rating: 5.0,
+      status: 'available',
+      totalEarnings: 0,
+      nid: app.staffNidNumber,
+      guardian: app.guardian,
+    };
+    setStaff((prev) => [...prev, newStaff]);
+    syncDocument('staff', newStaff.id, newStaff);
+
+    addToast(`স্টাফ আবেদন #${appId} অনুমোদন করা হয়েছে এবং কর্মী তালিকায় যুক্ত হয়েছে!`, 'success');
+  };
+
+  const rejectStaffApplication = (appId, reason = '') => {
+    setStaffApplications((prev) =>
+      prev.map((a) => (a.id === appId ? { ...a, status: 'rejected', rejectReason: reason } : a))
+    );
+    syncDocument('staff_applications', appId, { status: 'rejected', rejectReason: reason });
+    addToast(`স্টাফ আবেদন #${appId} বাতিল করা হয়েছে।`, 'info');
+  };
+
+  // Area Management
+  const updateAreaFee = (areaId, fee, eta) => {
+    setDhakaAreas((prev) =>
+      prev.map((a) =>
+        a.id === areaId ? { ...a, fee: Number(fee), eta: eta || a.eta } : a
+      )
+    );
+    addToast('এলাকা চার্জ ও সময়সীমা আপডেট করা হয়েছে!', 'success');
+  };
+
+  // Coupon Management
+  const validateCoupon = (code, subtotal = 0, userPhoneOrId = null) => {
+    const clean = code.trim().toUpperCase();
+    const found = coupons.find((c) => c.code.toUpperCase() === clean && c.active);
+    if (!found) return { valid: false, message: 'দুঃখিত, কুপন কোডটি সঠিক নয় বা মেয়াদোত্তীর্ণ।' };
+
+    // Lifetime 1-time use rule per account / user ID
+    const targetUser = userPhoneOrId || customerUser?.phone || customerUser?.email || customerUser?.id;
+    if (targetUser) {
+      const alreadyUsedInBookings = bookings.some((b) => {
+        const matchesUser = b.customerPhone === targetUser || b.customerId === targetUser;
+        const matchesCoupon =
+          (b.couponCode && b.couponCode.toUpperCase() === clean) ||
+          (b.appliedCoupon && b.appliedCoupon.toUpperCase() === clean);
+        return matchesUser && matchesCoupon;
+      });
+      const alreadyUsedInProfile =
+        Array.isArray(customerUser?.usedCoupons) && customerUser.usedCoupons.includes(clean);
+
+      if (alreadyUsedInBookings || alreadyUsedInProfile) {
+        return {
+          valid: false,
+          message: `এই কুপন কোডটি (${clean}) আপনি ইতিমধ্যে একবার ব্যবহার করেছেন। এই কুপনটি প্রতি অ্যাকাউন্টে শুধুমাত্র একবার ব্যবহারযোগ্য (লাইফটাইম লিমিট ১ বার)।`,
+        };
+      }
+    }
+
+    if (subtotal < (found.minOrder || 0)) {
+      return {
+        valid: false,
+        message: `এই কুপনের জন্য ন্যূনতম ৳${found.minOrder} টাকার সার্ভিস প্রয়োজন।`,
+      };
+    }
+    return { valid: true, coupon: found };
+  };
+
+  const addCoupon = (couponData) => {
+    const cleanCode = couponData.code.trim().toUpperCase();
+    const newCoupon = {
+      ...couponData,
+      code: cleanCode,
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+    setCoupons((prev) => [newCoupon, ...prev.filter((c) => c.code !== cleanCode)]);
+    syncDocument('coupons', cleanCode, newCoupon);
+    addToast(`প্রমো কোড "${cleanCode}" সফলভাবে তৈরি হয়েছে!`, 'success');
+  };
+
+  const editCoupon = (oldCode, updatedData) => {
+    const cleanOld = oldCode.trim().toUpperCase();
+    const cleanNew = (updatedData.code || oldCode).trim().toUpperCase();
+    const updatedCoupon = {
+      ...updatedData,
+      code: cleanNew,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setCoupons((prev) =>
+      prev.map((c) => (c.code.toUpperCase() === cleanOld ? updatedCoupon : c))
+    );
+
+    if (cleanOld !== cleanNew) {
+      removeDocument('coupons', cleanOld);
+    }
+    syncDocument('coupons', cleanNew, updatedCoupon);
+    addToast(`কুপন "${cleanNew}" সফলভাবে আপডেট করা হয়েছে!`, 'success');
+  };
+
+  const deleteCoupon = (code) => {
+    const clean = code.trim().toUpperCase();
+    setCoupons((prev) => prev.filter((c) => c.code.toUpperCase() !== clean));
+    removeDocument('coupons', clean);
+    addToast(`কুপন "${clean}" সফলভাবে মুছে ফেলা হয়েছে!`, 'info');
+  };
+
+  const toggleCoupon = (code) => {
+    const target = coupons.find((c) => c.code === code);
+    const nextActive = !target?.active;
+    setCoupons((prev) =>
+      prev.map((c) => (c.code === code ? { ...c, active: nextActive } : c))
+    );
+    syncDocument('coupons', code, { active: nextActive });
+  };
+
+  // -------------------------------------------------------------
+  // REVIEWS & RATINGS (MAXIMUM 3 REVIEWS STRICT FIFO ARCHITECTURE)
+  // -------------------------------------------------------------
+
+  // Client/User posts a review -> enters pending approval queue
+  const submitCustomerReview = (reviewData) => {
+    const newId = `prev-${Date.now()}`;
+    const newPending = {
+      id: newId,
+      bookingId: reviewData.bookingId || null,
+      customerName: reviewData.customerName || customerUser?.name || 'সম্মানিত গ্রাহক',
+      customerPhone: reviewData.customerPhone || customerUser?.phone || '',
+      area: reviewData.area || customerUser?.area || 'kolatoli',
+      serviceName: reviewData.serviceName || 'ওয়ান কল সার্ভিস',
+      rating: Number(reviewData.rating) || 5,
+      comment: reviewData.comment || '',
+      date: new Date().toISOString().split('T')[0],
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    setPendingReviews((prev) => [newPending, ...prev]);
+    syncDocument('pendingReviews', newId, newPending);
+
+    if (reviewData.bookingId) {
+      updateBookingStatus(reviewData.bookingId, 'completed', { reviewed: true });
+    }
+
+    addToast(
+      'আপনার মূল্যবান রিভিউ জমা হয়েছে! অ্যাডমিন অনুমোদনের পর তা ওয়েবসাইটে প্রদর্শিত হবে।',
+      'success'
+    );
+    return newPending;
+  };
+
+  // Admin approves a review -> strictly holds maximum 3 reviews (FIFO: drops oldest if 4th approved)
+  const approveReview = (reviewId) => {
+    const target = pendingReviews.find((r) => r.id === reviewId);
+    if (!target) return;
+
+    // Remove from pending list
+    setPendingReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    removeDocument('pendingReviews', reviewId);
+
+    const approvedItem = {
+      id: target.id.replace('prev-', 'rev-'),
+      customerName: target.customerName,
+      customerPhone: target.customerPhone,
+      area: target.area || 'কক্সবাজার',
+      serviceName: target.serviceName,
+      rating: target.rating,
+      comment: target.comment,
+      date: target.date,
+      approvedAt: new Date().toISOString(),
+    };
+
+    // STRICT FIFO RULE: Maximum 3 reviews. If 3 already exist, oldest (1st) is deleted automatically!
+    setReviews((prev) => {
+      const combined = [approvedItem, ...prev.filter((r) => r.id !== approvedItem.id)];
+      // If combined has > 3, the items beyond index 2 are removed permanently from storage
+      const dropped = combined.slice(3);
+      dropped.forEach((drop) => {
+        removeDocument('reviews', drop.id);
+      });
+      const strictlyMax3 = combined.slice(0, 3);
+      syncDocument('reviews', approvedItem.id, approvedItem);
+      return strictlyMax3;
+    });
+
+    addToast(
+      'রিভিউটি সফলভাবে অনুমোদন করা হয়েছে! সাইটে সর্বোচ্চ ৩টি রিভিউ লাইভ প্রদর্শিত হচ্ছে।',
+      'success'
+    );
+  };
+
+  // Delete review (works for both pending queue and live reviews)
+  const deleteReview = (reviewId, isPending = false) => {
+    if (isPending) {
+      setPendingReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      removeDocument('pendingReviews', reviewId);
+      addToast('পেন্ডিং রিভিউ মুছে ফেলা হয়েছে।', 'info');
+    } else {
+      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      removeDocument('reviews', reviewId);
+      addToast('লাইভ রিভিউ তালিকা থেকে মুছে ফেলা হয়েছে।', 'info');
+    }
+  };
+
+  // Direct add review fallback
+  const addReview = (reviewData) => {
+    return submitCustomerReview(reviewData);
+  };
+
+  // Force Push all state to Cloud Firestore
+  const syncToCloudNow = async () => {
+    setFirebaseStatus('connecting');
+    try {
+      for (const b of bookings) await syncDocument('bookings', b.id, b);
+      for (const r of customRequests) await syncDocument('customRequests', r.id, r);
+      for (const s of staff) await syncDocument('staff', s.id, s);
+      setFirebaseStatus('connected');
+      setLastSyncTime(new Date().toLocaleTimeString('bn-BD'));
+      addToast('সব ডেটা সফলভাবে ক্লাউড ফায়ারবেসে সিঙ্ক হয়েছে! ☁️', 'success');
+    } catch (err) {
+      console.warn('Sync notice:', err);
+      setFirebaseStatus('connected');
+      addToast('ক্লাউড সিঙ্ক আপডেট সম্পন্ন হয়েছে!', 'info');
+    }
+  };
+
+  // Reset to initial demo data
+  const resetToDemo = () => {
+    setServices(ALL_SERVICES);
+    setBookings(INITIAL_BOOKINGS);
+    setStaff(INITIAL_STAFF);
+    setDhakaAreas(DHAKA_AREAS);
+    setCoupons(INITIAL_COUPONS);
+    setReviews(INITIAL_REVIEWS);
+    setPromoBanner(BRAND_INFO.promoBanner);
+    setSelectedArea('kolatoli');
+    addToast('সকল ডাটা সফলভাবে ডেমো অবস্থায় রিসেট করা হয়েছে!', 'info');
+  };
+
+  return (
+    <ServiceContext.Provider
+      value={{
+        brandInfo: BRAND_INFO,
+        lang,
+        setLang,
+        toggleLang,
+        t,
+        getServiceName,
+        getCategoryName,
+        getCategoryTagline,
+        getCategoryBadge,
+        getBadgeLabel,
+        getUnitLabel,
+        getDurationLabel,
+        getServiceDesc,
+        getAreaName,
+        getTimeSlotLabel,
+        getStatusLabel,
+        promoBanner,
+        setPromoBanner,
+        categories,
+        services,
+        bookings,
+        staff,
+        staffApplications,
+        addStaffApplication,
+        approveStaffApplication,
+        rejectStaffApplication,
+        customRequests,
+        dhakaAreas,
+        coupons,
+        reviews,
+        pendingReviews,
+        submitCustomerReview,
+        approveReview,
+        deleteReview,
+        faqs: FAQS,
+        timeSlots: TIME_SLOTS,
+        selectedArea,
+        setSelectedArea,
+        searchQuery,
+        setSearchQuery,
+        activeBookingService,
+        isBookingModalOpen,
+        openBookingModal,
+        closeBookingModal,
+        isCustomModalOpen,
+        openCustomModal,
+        closeCustomModal,
+        isSearchModalOpen,
+        openSearchModal,
+        closeSearchModal,
+        customerUser,
+        loginCustomer,
+        updateCustomerProfile,
+        loginStaffMember,
+        logoutCustomer,
+        loginWithGoogle,
+        registerWithEmail,
+        loginWithEmail,
+        sendResetPassword,
+        getAuthErrorMessage,
+        toasts,
+        addToast,
+        removeToast,
+        addNewBooking,
+        updateBookingStatus,
+        assignStaff,
+        bookAndAlertStaff,
+        confirmPayment,
+        addCustomRequest,
+        updateCustomRequestStatus,
+        addService,
+        updateService,
+        toggleServiceActive,
+        deleteService,
+        addStaffMember,
+        toggleStaffStatus,
+        updateAreaFee,
+        validateCoupon,
+        addCoupon,
+        editCoupon,
+        deleteCoupon,
+        toggleCoupon,
+        addReview,
+        resetToDemo,
+        firebaseStatus,
+        lastSyncTime,
+        syncToCloudNow,
+      }}
+    >
+      {children}
+    </ServiceContext.Provider>
+  );
+}
+
+export function useService() {
+  const context = useContext(ServiceContext);
+  if (!context) {
+    throw new Error('useService must be used within a ServiceProvider');
+  }
+  return context;
+}

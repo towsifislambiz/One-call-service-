@@ -1,0 +1,72 @@
+import React, { Suspense } from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { ServiceProvider, useService } from './context/ServiceContext';
+import Navbar from './components/Navbar';
+import Footer from './components/Footer';
+import BookingModal from './components/BookingModal';
+import CustomRequestModal from './components/CustomRequestModal';
+import InstantSearchModal from './components/InstantSearchModal';
+import ToastContainer from './components/ToastContainer';
+
+// Eager HomePage for instant First Contentful Paint (FCP)
+import HomePage from './pages/HomePage';
+
+// Code-split pages for lightning-fast initial load
+const CategoryPage = React.lazy(() => import('./pages/CategoryPage'));
+const BookingTrackingPage = React.lazy(() => import('./pages/BookingTrackingPage'));
+const CustomerAccountPage = React.lazy(() => import('./pages/CustomerAccountPage'));
+const StaffDashboard = React.lazy(() => import('./pages/staff/StaffDashboard'));
+const AdminDashboard = React.lazy(() => import('./pages/admin/AdminDashboard'));
+
+import MobileBottomNav from './components/MobileBottomNav';
+
+// Sleek Brand Page Loader
+const PageLoader = () => (
+  <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 p-8">
+    <div className="w-10 h-10 border-3 border-brand-blue/20 border-t-brand-blue rounded-full animate-spin"></div>
+    <span className="text-xs font-bold text-slate-500 animate-pulse">ওয়ান কল সার্ভিস লোড হচ্ছে...</span>
+  </div>
+);
+
+function AppContent() {
+  const { isSearchModalOpen, closeSearchModal } = useService();
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 font-sans selection:bg-brand-blue selection:text-white">
+      <Navbar />
+      <main className="flex-1 pb-20 md:pb-0">
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/category/:categoryId" element={<CategoryPage />} />
+            <Route path="/track" element={<BookingTrackingPage />} />
+            <Route path="/track/:bookingId" element={<BookingTrackingPage />} />
+            <Route path="/account" element={<CustomerAccountPage />} />
+            <Route path="/customer" element={<CustomerAccountPage />} />
+            <Route path="/profile" element={<CustomerAccountPage />} />
+            <Route path="/staff" element={<StaffDashboard />} />
+            <Route path="/admin" element={<AdminDashboard />} />
+          </Routes>
+        </Suspense>
+      </main>
+      <Footer />
+
+      {/* Global Interactive Overlays */}
+      <BookingModal />
+      <CustomRequestModal />
+      <InstantSearchModal isOpen={isSearchModalOpen} onClose={closeSearchModal} />
+      <ToastContainer />
+      <MobileBottomNav />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ServiceProvider>
+      <Router>
+        <AppContent />
+      </Router>
+    </ServiceProvider>
+  );
+}
