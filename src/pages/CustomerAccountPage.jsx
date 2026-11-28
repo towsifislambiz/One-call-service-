@@ -929,30 +929,36 @@ export default function CustomerAccountPage() {
                       </form>
                     )}
 
-                    {/* Bottom Technician / Partner Access Link */}
-                    <div className="pt-3 text-center border-t border-slate-100">
-                      <p className="text-xs text-slate-500">
-                        {lang === 'bn' ? 'সার্ভিস টেকনিশিয়ান বা পার্টনার হিসেবে যুক্ত হতে চান?' : 'Want to join as a Technician or Partner?'}
-                      </p>
-                      <div className="flex flex-wrap items-center justify-center gap-3 mt-1.5 text-xs">
+                    {/* Bottom Technician / Partner Access Callout Card */}
+                    <div className="mt-5 p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-amber-500/15 border border-amber-200/90 shadow-sm text-center space-y-3">
+                      <div className="flex items-center justify-center gap-2">
+                        <div className="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-700 flex items-center justify-center shrink-0">
+                          <Briefcase className="w-3.5 h-3.5" />
+                        </div>
+                        <p className="text-xs font-bold text-amber-950">
+                          {lang === 'bn' ? 'সার্ভিস টেকনিশিয়ান বা পার্টনার হিসেবে যুক্ত হতে চান?' : 'Want to join as a Technician or Partner?'}
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
                         <button
                           type="button"
                           onClick={() => setIsStaffModalOpen(true)}
-                          className="font-bold text-amber-600 hover:text-amber-700 hover:underline flex items-center gap-1 active:scale-95"
+                          className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-xs shadow-md shadow-amber-500/20 hover:shadow-lg transition-all flex items-center justify-center gap-1.5 active:scale-95"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                          <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
                           <span>{lang === 'bn' ? 'স্টাফ রেজিস্ট্রেশন করুন (৩ ধাপ)' : 'Staff Application (3 Steps)'}</span>
                         </button>
-                        <span className="text-slate-300">•</span>
+
                         <button
                           type="button"
                           onClick={() => {
                             setUserType('staff');
                             setAuthError('');
                           }}
-                          className="font-bold text-slate-700 hover:text-brand-blue hover:underline flex items-center gap-1 active:scale-95"
+                          className="w-full py-2.5 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md shadow-slate-900/10 hover:shadow-lg transition-all flex items-center justify-center gap-1.5 active:scale-95 border border-slate-700"
                         >
-                          <Briefcase className="w-3.5 h-3.5 text-slate-500" />
+                          <Briefcase className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                           <span>{lang === 'bn' ? 'স্টাফ পোর্টাল লগইন' : 'Staff Portal Login'}</span>
                         </button>
                       </div>
