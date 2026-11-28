@@ -411,11 +411,11 @@ export default function CustomerAccountPage() {
           /* ============================================================== */
           /* DUAL-COLUMN HIGH-CONVERTING AUTHENTICATION SHOWCASE            */
           /* ============================================================== */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch animate-fade-in">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start animate-fade-in">
             {/* ----------------------------------------------------------- */}
             {/* LEFT COLUMN: BRAND VALUE PROPOSITION & COMMUNITY TRUST       */}
             {/* ----------------------------------------------------------- */}
-            <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 via-brand-darkBlue to-slate-950 rounded-3xl p-6 sm:p-8 text-white shadow-2xl border border-slate-800 flex flex-col justify-between relative overflow-hidden">
+            <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 via-brand-darkBlue to-slate-950 rounded-3xl p-6 sm:p-8 text-white shadow-2xl border border-slate-800 space-y-6 relative overflow-hidden">
               {/* Decorative radial ambient lights */}
               <div className="absolute -top-24 -left-24 w-72 h-72 bg-brand-blue/20 rounded-full blur-3xl pointer-events-none" />
               <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
@@ -546,7 +546,7 @@ export default function CustomerAccountPage() {
             {/* ----------------------------------------------------------- */}
             {/* RIGHT COLUMN: MODERN AUTH CONTAINER (CUSTOMER & STAFF HUB)  */}
             {/* ----------------------------------------------------------- */}
-            <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200/80 space-y-6 relative overflow-hidden flex flex-col justify-between">
+            <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200/80 relative overflow-hidden flex flex-col space-y-5">
               {/* Top decorative gradient line */}
               <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-brand-blue via-emerald-500 to-amber-500" />
 
@@ -1081,7 +1081,7 @@ export default function CustomerAccountPage() {
               </div>
 
               {/* Bottom Security Assurance */}
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] text-slate-400">
+              <div className="pt-3 mt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] text-slate-400">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
                 <span>{lang === 'bn' ? '২৫৬-বিট SSL এনক্রিপ্ট ও ফায়ারবেস সুরক্ষিত | ১০০% ডাটা প্রাইভেসি' : '256-bit SSL Encrypted & Firebase Protected | 100% Data Privacy'}</span>
               </div>
