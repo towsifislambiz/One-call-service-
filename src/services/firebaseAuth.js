@@ -56,6 +56,10 @@ export function getAuthErrorMessage(errorCode, lang = 'bn') {
       return isBn
         ? 'ইন্টারনেট সংযোগে সমস্যা দেখা দিয়েছে। সংযোগ চেক করুন।'
         : 'Network connection issue. Please check your internet connection.';
+    case 'auth/unauthorized-domain':
+      return isBn
+        ? 'এই ডোমেনটি ফায়ারবেস অথেন্টিকেশনে অনুমোদিত নয়। দয়া করে Firebase Console -> Authentication -> Settings -> Authorized domains-এ "one-call-service.vercel.app" ডোমেনটি অ্যাড করুন।'
+        : 'This domain is not authorized for Google Sign-In. Please add "one-call-service.vercel.app" to Firebase Console -> Authentication -> Settings -> Authorized domains.';
     case 'auth/too-many-requests':
       return isBn
         ? 'অতিরিক্ত বার ভুল চেষ্টার কারণে সাময়িকভাবে বন্ধ। কিছুক্ষণ পর চেষ্টা করুন।'
