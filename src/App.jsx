@@ -1,5 +1,5 @@
-import React, { Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import React, { Suspense, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { ServiceProvider, useService } from './context/ServiceContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -7,6 +7,21 @@ import BookingModal from './components/BookingModal';
 import CustomRequestModal from './components/CustomRequestModal';
 import InstantSearchModal from './components/InstantSearchModal';
 import ToastContainer from './components/ToastContainer';
+
+// Always scroll to top on every route / page change
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: 'instant',
+    });
+  }, [pathname]);
+
+  return null;
+}
 
 // Eager HomePage for instant First Contentful Paint (FCP)
 import HomePage from './pages/HomePage';
@@ -33,6 +48,7 @@ function AppContent() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans selection:bg-brand-blue selection:text-white">
+      <ScrollToTop />
       <Navbar />
       <main className="flex-1 pb-20 md:pb-0">
         <Suspense fallback={<PageLoader />}>
