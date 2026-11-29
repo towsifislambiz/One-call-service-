@@ -55,6 +55,87 @@ const CATEGORY_TAGS_EN = {
   'travel-tourism': ['Hotel Booking', 'Bus Tickets', 'Domestic Flights'],
 };
 
+// 3D Vibrant Theme Palette for 11 Service Categories
+const CATEGORY_3D_STYLES = {
+  'home-repair': {
+    gradient: 'from-sky-500 via-blue-600 to-indigo-700',
+    shadow: 'shadow-sky-500/35',
+    accent: 'bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-600',
+    badgeBg: 'bg-sky-50 text-sky-800 border-sky-200',
+    borderGlow: 'hover:border-sky-300',
+  },
+  'vehicle-repair': {
+    gradient: 'from-blue-600 via-indigo-600 to-slate-800',
+    shadow: 'shadow-blue-600/35',
+    accent: 'bg-gradient-to-r from-blue-500 via-indigo-600 to-slate-700',
+    badgeBg: 'bg-blue-50 text-blue-800 border-blue-200',
+    borderGlow: 'hover:border-blue-300',
+  },
+  'grocery-shopping': {
+    gradient: 'from-emerald-400 via-emerald-600 to-teal-700',
+    shadow: 'shadow-emerald-500/35',
+    accent: 'bg-gradient-to-r from-emerald-400 via-teal-500 to-emerald-700',
+    badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    borderGlow: 'hover:border-emerald-300',
+  },
+  'food-delivery': {
+    gradient: 'from-amber-400 via-orange-500 to-red-500',
+    shadow: 'shadow-amber-500/35',
+    accent: 'bg-gradient-to-r from-amber-400 via-orange-500 to-rose-600',
+    badgeBg: 'bg-amber-50 text-amber-800 border-amber-200',
+    borderGlow: 'hover:border-amber-300',
+  },
+  'emergency-delivery': {
+    gradient: 'from-rose-500 via-red-600 to-pink-600',
+    shadow: 'shadow-rose-500/35',
+    accent: 'bg-gradient-to-r from-rose-400 via-red-500 to-rose-700',
+    badgeBg: 'bg-rose-50 text-rose-800 border-rose-200',
+    borderGlow: 'hover:border-rose-300',
+  },
+  'parcel-courier': {
+    gradient: 'from-purple-500 via-violet-600 to-indigo-700',
+    shadow: 'shadow-purple-500/35',
+    accent: 'bg-gradient-to-r from-purple-400 via-violet-500 to-indigo-600',
+    badgeBg: 'bg-purple-50 text-purple-800 border-purple-200',
+    borderGlow: 'hover:border-purple-300',
+  },
+  'anything-delivery': {
+    gradient: 'from-cyan-400 via-sky-500 to-blue-600',
+    shadow: 'shadow-cyan-500/35',
+    accent: 'bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600',
+    badgeBg: 'bg-cyan-50 text-cyan-800 border-cyan-200',
+    borderGlow: 'hover:border-cyan-300',
+  },
+  'personal-assistance': {
+    gradient: 'from-teal-400 via-emerald-500 to-cyan-700',
+    shadow: 'shadow-teal-500/35',
+    accent: 'bg-gradient-to-r from-teal-400 via-emerald-500 to-cyan-600',
+    badgeBg: 'bg-teal-50 text-teal-800 border-teal-200',
+    borderGlow: 'hover:border-teal-300',
+  },
+  'moving-services': {
+    gradient: 'from-indigo-500 via-blue-600 to-slate-800',
+    shadow: 'shadow-indigo-500/35',
+    accent: 'bg-gradient-to-r from-indigo-400 via-blue-500 to-slate-700',
+    badgeBg: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+    borderGlow: 'hover:border-indigo-300',
+  },
+  'vehicle-rental': {
+    gradient: 'from-blue-500 via-sky-600 to-indigo-700',
+    shadow: 'shadow-blue-500/35',
+    accent: 'bg-gradient-to-r from-blue-400 via-sky-500 to-indigo-600',
+    badgeBg: 'bg-blue-50 text-blue-800 border-blue-200',
+    borderGlow: 'hover:border-blue-300',
+  },
+  'travel-tourism': {
+    gradient: 'from-sky-500 via-teal-600 to-emerald-600',
+    shadow: 'shadow-sky-500/35',
+    accent: 'bg-gradient-to-r from-sky-400 via-teal-500 to-emerald-600',
+    badgeBg: 'bg-teal-50 text-teal-800 border-teal-200',
+    borderGlow: 'hover:border-teal-300',
+  },
+};
+
 export default function HomePage() {
   const {
     lang,
@@ -108,7 +189,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-slate-50/70 pb-20">
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-sky-50/70 via-white to-slate-50/50 pt-8 sm:pt-12 pb-16 border-b border-slate-200/80">
+      <section className="relative overflow-hidden bg-gradient-to-b from-sky-50/70 via-white to-slate-50/50 pt-8 sm:pt-12 pb-12 sm:pb-16 border-b border-slate-200/80">
         {/* Subtle decorative glowing background shapes */}
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-sky-200/25 rounded-full blur-3xl pointer-events-none -z-0"></div>
         <div className="absolute top-20 right-10 w-96 h-96 bg-emerald-200/20 rounded-full blur-3xl pointer-events-none -z-0"></div>
@@ -138,47 +219,55 @@ export default function HomePage() {
                 </p>
               </div>
 
-              {/* Quick Action Service Pills */}
+              {/* Quick Action Service Pills - Problem 1 Solved */}
               <div className="space-y-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                   {isEn ? 'Direct Instant Booking:' : 'সরাসরি জনপ্রিয় সেবাসমূহ:'}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   <button
-                    onClick={() => openBookingModal(services[0])}
-                    className="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 text-slate-800 hover:text-brand-blue text-xs font-bold border border-slate-200/80 shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+                    onClick={() =>
+                      openBookingModal(
+                        services.find((s) => s.id === 'home-electric-repair') || services[1]
+                      )
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-sky-50 text-sky-900 text-xs font-bold border border-sky-200 shadow-sm hover:bg-sky-100 transition-all flex items-center gap-1.5 active:scale-95"
                   >
-                    <span>⚡ {isEn ? 'AC Jet Wash (৳990)' : 'এসি জেট ওয়াশ (৳৯৯০)'}</span>
+                    <span>⚡ {isEn ? 'Electrician & Wiring' : 'জরুরি ইলেকট্রিশিয়ান ও ওয়্যারিং'}</span>
                   </button>
                   <button
                     onClick={() =>
                       openBookingModal(
-                        services.find((s) => s.id === 'emerg-medicine-express') || services[1]
+                        services.find((s) => s.id === 'emerg-medicine-express') || services[0]
                       )
                     }
-                    className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-800 text-xs font-bold border border-rose-200 shadow-sm hover:bg-rose-100 transition-all flex items-center gap-1.5 active:scale-95"
+                    className="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-800 text-xs font-bold border border-rose-200 shadow-sm hover:bg-rose-100 transition-all flex items-center gap-1.5 active:scale-95"
                   >
                     <span>💊 {isEn ? 'Emergency Meds (30m)' : 'জরুরি ওষুধ (৩০ মিনিট)'}</span>
                   </button>
                   <button
                     onClick={() =>
                       openBookingModal(
-                        services.find((s) => s.id === 'groc-bazaar-shopper') || services[2]
+                        services.find((s) => s.id === 'groc-fresh-bazaar') ||
+                          services.find((s) => s.categoryId === 'grocery-shopping') ||
+                          services[2]
                       )
                     }
-                    className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200 shadow-sm hover:bg-emerald-100 transition-all flex items-center gap-1.5 active:scale-95"
+                    className="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200 shadow-sm hover:bg-emerald-100 transition-all flex items-center gap-1.5 active:scale-95"
                   >
                     <span>🧺 {isEn ? 'Fresh Daily Grocery' : 'টাটকা কাঁচাবাজার'}</span>
                   </button>
                   <button
                     onClick={() =>
                       openBookingModal(
-                        services.find((s) => s.id === 'veh-bike-servicing') || services[3]
+                        services.find((s) => s.id === 'parcel-point-to-point') ||
+                          services.find((s) => s.categoryId === 'parcel-courier') ||
+                          services[4]
                       )
                     }
-                    className="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 text-slate-800 text-xs font-bold border border-slate-200/80 shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+                    className="px-3.5 py-2 rounded-xl bg-purple-50 text-purple-800 text-xs font-bold border border-purple-200 shadow-sm hover:bg-purple-100 transition-all flex items-center gap-1.5 active:scale-95"
                   >
-                    <span>🔧 {isEn ? 'Bike Servicing' : 'বাইক সার্ভিসিং'}</span>
+                    <span>📦 {isEn ? 'Instant Parcel Delivery' : 'জরুরি পার্সেল ডেলিভারি'}</span>
                   </button>
                 </div>
               </div>
@@ -201,145 +290,89 @@ export default function HomePage() {
                   <span>{t('hero.requestAnythingBtn')}</span>
                 </button>
               </div>
-
-              {/* Trust Counters */}
-              <div className="pt-4 grid grid-cols-3 gap-2 sm:gap-3 border-t border-slate-200">
-                <div>
-                  <h4 className="text-lg sm:text-2xl font-black text-slate-900">{isEn ? '12,500+' : '১২,৫০০+'}</h4>
-                  <p className="text-[10px] sm:text-xs text-slate-500 font-medium">
-                    {isEn ? 'Jobs Completed' : 'সফল সেবা সম্পন্ন'}
-                  </p>
-                </div>
-                <div>
-                  <h4 className="text-lg sm:text-2xl font-black text-slate-900 flex items-center gap-1">
-                    {isEn ? '4.9' : '৪.৯'} <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-amber-400 text-amber-400" />
-                  </h4>
-                  <p className="text-[10px] sm:text-xs text-slate-500 font-medium">
-                    {isEn ? 'Customer Satisfaction' : 'গ্রাহক সন্তুষ্টি'}
-                  </p>
-                </div>
-                <div>
-                  <h4 className="text-lg sm:text-2xl font-black text-slate-900">{isEn ? '350+' : '৩৫০+'}</h4>
-                  <p className="text-[10px] sm:text-xs text-slate-500 font-medium">
-                    {isEn ? 'Verified Experts' : 'ভেরিফাইড এক্সপার্ট'}
-                  </p>
-                </div>
-              </div>
             </div>
 
-            {/* Right Column: Live Instant Cost Estimator & Quick Dispatch Widget */}
+            {/* Right Column (Desktop Showcase): Instant Dispatch & Search Hub */}
             <div className="lg:col-span-5">
               <div className="relative">
-                {/* Subtle back glowing border */}
-                <div className="absolute -inset-1.5 bg-gradient-to-r from-brand-blue to-emerald-500 rounded-3xl blur-lg opacity-40"></div>
+                <div className="absolute -inset-1.5 bg-gradient-to-r from-brand-blue via-sky-500 to-emerald-500 rounded-3xl blur-lg opacity-35"></div>
 
                 <div className="relative bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5">
-                  {/* Header of widget */}
+                  {/* Status Indicator */}
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-brand-ice flex items-center justify-center text-brand-blue">
-                        <Calculator className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h3 className="font-black text-slate-900 text-sm">
-                          {isEn ? 'Instant Cost Estimator' : 'তাত্ক্ষণিক খরচের হিসাব'}
-                        </h3>
-                        <p className="text-[11px] text-slate-500">
-                          {isEn ? 'Check price breakdown & book directly' : 'অনলাইনে বিল দেখে সরাসরি বুকিং দিন'}
-                        </p>
-                      </div>
+                      <div className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></div>
+                      <span className="text-xs font-black text-slate-800">
+                        {isEn ? "Cox's Bazar 24/7 Live Squad" : 'কক্সবাজার ২৪/৭ লাইভ স্কোয়াড'}
+                      </span>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                      {isEn ? 'Live Active' : 'লাইভ একটিভ'}
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-sky-50 text-brand-blue border border-sky-200">
+                      {isEn ? '30-45 Min Avg Arrival' : '৩০-৪৫ মিনিটে উপস্থিতি'}
                     </span>
                   </div>
 
-                  {/* Estimator Selectors */}
-                  <div className="space-y-3 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">
-                        {isEn ? 'Select Service:' : 'সার্ভিস নির্বাচন করুন:'}
-                      </label>
-                      <select
-                        value={calcServiceId}
-                        onChange={(e) => setCalcServiceId(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-                      >
-                        {services.slice(0, 10).map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {getServiceName(s)} — {s.priceType === 'quote' ? (isEn ? 'Quotation' : 'কোটেশন') : `৳${s.price}`}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">
-                        {isEn ? "Your Area (Cox's Bazar):" : 'আপনার এরিয়া (কক্সবাজার জোন):'}
-                      </label>
-                      <select
-                        value={selectedArea}
-                        onChange={(e) => setSelectedArea(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-                      >
-                        {dhakaAreas.map((area) => (
-                          <option key={area.id} value={area.id}>
-                            {getAreaName(area)} ({t('nav.fee')} ৳{area.fee || area.deliveryCharge || 60})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Calculated Price Summary Box */}
-                  <div className="bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-4 text-white space-y-2 shadow-inner">
-                    <div className="flex justify-between text-xs text-slate-300">
-                      <span>{isEn ? 'Service Fee:' : 'সার্ভিস ফি:'}</span>
-                      <span className="font-semibold text-white">
-                        {calculatedService?.priceType === 'quote'
-                          ? (isEn ? 'Quotation Applicable' : 'কোটেশন সাপেক্ষ')
-                          : `৳${calcBasePrice}`}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-xs text-slate-300">
-                      <span>
-                        {isEn ? 'Area Charge' : 'এরিয়া চার্জ'} ({getAreaName(activeAreaObj)}):
-                      </span>
-                      <span className="font-semibold text-emerald-400">৳{areaCharge}</span>
-                    </div>
-                    <div className="flex justify-between items-center pt-2 border-t border-slate-700/80 font-black">
-                      <span className="text-xs text-slate-300">
-                        {isEn ? 'Estimated Total:' : 'আনুমানিক মোট খরচ:'}
-                      </span>
-                      <span className="text-xl text-sky-400">
-                        {calculatedService?.priceType === 'quote'
-                          ? (isEn ? `৳${areaCharge} (Visit Fee)` : `৳${areaCharge} (ভিজিট ফি)`)
-                          : `৳${calcTotalPrice}`}
+                  {/* Search Launcher */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      {isEn ? 'What service do you need right now?' : 'আপনার কী সার্ভিস প্রয়োজন?'}
+                    </label>
+                    <div
+                      onClick={openSearchModal}
+                      className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-50 hover:bg-sky-50/60 border border-slate-200 text-slate-400 hover:text-slate-600 cursor-pointer transition-all shadow-inner"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Search className="w-4 h-4 text-brand-blue" />
+                        <span className="text-xs font-medium text-slate-500">
+                          {isEn ? 'Search AC, Plumber, Medicine, Parcel...' : 'খুঁজুন এসি, ইলেকট্রিক, ওষুধ, বাজার, পার্সেল...'}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-black bg-brand-blue text-white px-2.5 py-1 rounded-lg shadow-xs">
+                        {isEn ? 'Search' : 'সার্চ'}
                       </span>
                     </div>
                   </div>
 
-                  {/* Instant Book Button */}
-                  <button
-                    onClick={() => openBookingModal(calculatedService)}
-                    className="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-blue to-brand-darkBlue hover:from-brand-darkBlue hover:to-brand-navy text-white font-black text-xs shadow-md glow-blue transition-all active:scale-[0.99] flex items-center justify-center gap-1.5"
-                  >
-                    <span>{isEn ? 'Book This Service Instantly' : 'এই সার্ভিসটি সরাসরি বুক করুন'}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-
-                  {/* Helpline micro-strip */}
-                  <div className="text-center pt-1">
-                    <span className="text-[11px] text-slate-500">
-                      {isEn ? 'Or order directly by phone: ' : 'অথবা সরাসরি ফোনে অর্ডার দিন: '}
+                  {/* 24/7 Hotline Direct Card */}
+                  <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 rounded-2xl p-4 text-white flex items-center justify-between gap-3 shadow-lg">
+                    <div className="space-y-0.5">
+                      <span className="text-[10px] font-bold text-amber-300 flex items-center gap-1">
+                        <PhoneCall className="w-3 h-3" /> {isEn ? 'Direct Dispatch Hotline' : 'জরুরি ডিসপ্যাচ হটলাইন'}
+                      </span>
                       <a
                         href={`tel:${brandInfo.hotline}`}
-                        className="text-brand-blue font-bold hover:underline"
+                        className="text-lg sm:text-xl font-black text-white hover:text-sky-300 transition-colors block tracking-wide"
                       >
                         {brandInfo.hotline}
                       </a>
-                    </span>
+                    </div>
+                    <a
+                      href={`tel:${brandInfo.hotline}`}
+                      className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs shadow-md glow-emerald transition-all active:scale-95 shrink-0"
+                    >
+                      {isEn ? 'Call Now' : 'কল করুন'}
+                    </a>
+                  </div>
+
+                  {/* 3 Value Pillars */}
+                  <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                      <ShieldCheck className="w-4 h-4 text-brand-blue mx-auto mb-1" />
+                      <span className="text-[10px] font-bold text-slate-700 block leading-tight">
+                        {isEn ? '100% Verified' : 'ভেরিফাইড এক্সপার্ট'}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                      <Award className="w-4 h-4 text-amber-500 mx-auto mb-1" />
+                      <span className="text-[10px] font-bold text-slate-700 block leading-tight">
+                        {isEn ? 'Guaranteed' : 'মানিব্যাক গ্যারান্টি'}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                      <Clock className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
+                      <span className="text-[10px] font-bold text-slate-700 block leading-tight">
+                        {isEn ? 'Pay Post Work' : 'কাজের পর পেমেন্ট'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -441,73 +474,79 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 11 CORE SERVICE CATEGORIES (ELEVATED 3D-CARD DESIGN) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14">
-        <div className="text-center max-w-2xl mx-auto mb-12 space-y-2">
-          <span className="text-xs font-bold text-brand-blue uppercase tracking-widest bg-sky-50 px-3.5 py-1 rounded-full border border-sky-100">
-            {isEn ? 'SERVICE CATALOG • ON-DEMAND' : 'আমাদের সেবাসমূহ • SERVICE CATALOG'}
+      {/* 11 CORE SERVICE CATEGORIES (MOVED UP - 3D VIBRANT REDESIGN) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12 space-y-2.5">
+          <span className="text-xs font-black text-brand-blue uppercase tracking-widest bg-sky-50 px-4 py-1.5 rounded-full border border-sky-200/80 shadow-xs inline-block">
+            {isEn ? 'SERVICE CATALOG • 24/7 ON-DEMAND' : 'আমাদের সেবাসমূহ • SERVICE CATALOG'}
           </span>
-          <h2 className="text-2xl sm:text-4xl font-black text-slate-900">
+          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
             {isEn ? '11 Core Service Categories' : '১১টি প্রধান সার্ভিস ক্যাটাগরি'}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600">
-            {isEn ? 'Click any category to book a service or call our 24/7 hotline' : 'যেকোনো ক্যাটাগরিতে ক্লিক করে নির্দিষ্ট সেবা বুকিং করুন অথবা সরাসরি আমাদের কল দিন'}
+          <p className="text-xs sm:text-sm text-slate-600 font-medium">
+            {isEn
+              ? 'Click any category to book a service or call our 24/7 hotline'
+              : 'যেকোনো ক্যাটাগরিতে ক্লিক করে নির্দিষ্ট সেবা বুকিং করুন অথবা সরাসরি আমাদের কল দিন'}
           </p>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
           {categories.map((cat) => {
             const tags = categoryTags[cat.id] || (isEn ? ['Fast Delivery', 'Verified'] : ['দ্রুত ডেলিভারি', 'নিরাপদ সেবা']);
+            const style = CATEGORY_3D_STYLES[cat.id] || {
+              gradient: 'from-sky-500 via-blue-600 to-indigo-700',
+              shadow: 'shadow-sky-500/35',
+              accent: 'bg-gradient-to-r from-sky-400 to-blue-600',
+              badgeBg: 'bg-sky-50 text-sky-800 border-sky-200',
+              borderGlow: 'hover:border-sky-300',
+            };
 
             return (
               <Link
                 key={cat.id}
                 to={`/category/${cat.id}`}
-                className="group relative bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/90 shadow-sm hover:shadow-2xl hover:border-brand-blue/50 hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                className={`group relative bg-gradient-to-b from-white via-white to-slate-50/70 rounded-3xl p-3.5 sm:p-5 border border-slate-200/90 ${style.borderGlow} shadow-[0_8px_20px_-4px_rgba(15,23,42,0.06),0_4px_6px_-2px_rgba(15,23,42,0.03)] hover:shadow-[0_20px_35px_-8px_rgba(15,23,42,0.16),0_10px_15px_-4px_rgba(15,23,42,0.08)] hover:-translate-y-2 hover:scale-[1.015] active:scale-[0.98] transition-all duration-300 flex flex-col justify-between overflow-hidden`}
               >
-                {/* Accent Top Gradient Line */}
+                {/* Accent Top 3D Gradient Line */}
                 <div
-                  className="absolute top-0 left-0 right-0 h-1.5 opacity-90 group-hover:h-2 transition-all"
-                  style={{ backgroundColor: cat.color || '#0284C7' }}
+                  className={`absolute top-0 left-0 right-0 h-1.5 opacity-90 group-hover:h-2 transition-all ${style.accent}`}
                 ></div>
 
                 <div>
-                  {/* Icon & Badge */}
-                  <div className="flex items-start justify-between mb-3">
+                  {/* 3D Embossed Icon & Badge */}
+                  <div className="flex items-start justify-between gap-1.5 sm:gap-2 mb-3 sm:mb-3.5">
                     <div
-                      className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 shadow-sm"
-                      style={{
-                        backgroundColor: `${cat.color}15`,
-                        color: cat.color,
-                      }}
+                      className={`w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br ${style.gradient} ${style.shadow} shadow-lg ring-2 ring-white/70 ring-inset flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-2 shrink-0`}
                     >
-                      <IconRenderer name={cat.iconName} className="w-5 h-5 sm:w-6 sm:h-6" />
+                      <IconRenderer name={cat.iconName} className="w-6 h-6 sm:w-8 sm:h-8 text-white drop-shadow-md" />
                     </div>
 
                     {cat.badge && (
-                      <span className="text-[9px] sm:text-[10px] font-black px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 group-hover:bg-brand-blue group-hover:text-white transition-colors whitespace-nowrap shrink-0 border border-slate-200/60 shadow-xs">
+                      <span
+                        className={`text-[9px] sm:text-[11px] font-black px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full whitespace-nowrap shrink-0 border shadow-xs transition-transform group-hover:scale-105 ${style.badgeBg}`}
+                      >
                         {getCategoryBadge(cat)}
                       </span>
                     )}
                   </div>
 
-                  {/* Category Name */}
-                  <h3 className="font-black text-slate-900 text-xs sm:text-base group-hover:text-brand-blue transition-colors leading-snug">
+                  {/* Category Name - Larger, bold Bengali text */}
+                  <h3 className="font-black text-slate-900 text-sm sm:text-base lg:text-lg group-hover:text-brand-blue transition-colors leading-snug">
                     {getCategoryName(cat)}
                   </h3>
-                  <p className="text-[10px] sm:text-[11px] text-slate-400 font-semibold mt-0.5 line-clamp-1 uppercase tracking-wider">
+                  <p className="text-[10px] sm:text-xs text-slate-400 font-bold mt-0.5 uppercase tracking-wider line-clamp-1">
                     {isEn ? cat.name : cat.name}
                   </p>
-                  <p className="text-[11px] sm:text-xs text-slate-600 mt-2 line-clamp-2 leading-relaxed">
+                  <p className="text-xs sm:text-[13px] text-slate-600 mt-2 line-clamp-2 leading-relaxed font-medium">
                     {getCategoryTagline(cat)}
                   </p>
 
                   {/* Sub-service Preview Pills */}
-                  <div className="mt-3 hidden sm:flex flex-wrap gap-1">
+                  <div className="mt-3 hidden sm:flex flex-wrap gap-1.5">
                     {tags.map((tag, i) => (
                       <span
                         key={i}
-                        className="text-[9px] font-medium bg-slate-100/90 text-slate-600 px-1.5 py-0.5 rounded-md"
+                        className="text-[10px] font-semibold bg-slate-100/90 text-slate-700 px-2 py-0.5 rounded-lg border border-slate-200/60 shadow-xs"
                       >
                         {tag}
                       </span>
@@ -516,44 +555,293 @@ export default function HomePage() {
                 </div>
 
                 {/* Footer of Card */}
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] sm:text-xs font-bold text-brand-blue">
-                  <span>{cat.servicesCount} {t('categories.servicesCount')}</span>
-                  <div className="w-6 h-6 rounded-full bg-slate-100 group-hover:bg-brand-blue group-hover:text-white flex items-center justify-center transition-all">
-                    <ChevronRight className="w-3.5 h-3.5" />
+                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm font-black text-slate-700 group-hover:text-brand-blue transition-colors">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    {cat.servicesCount} {t('categories.servicesCount')}
+                  </span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-100 text-slate-600 group-hover:bg-gradient-to-r group-hover:from-brand-blue group-hover:to-brand-darkBlue group-hover:text-white shadow-xs group-hover:shadow-md flex items-center justify-center transition-all duration-300">
+                    <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </div>
               </Link>
             );
           })}
 
-          {/* 12th Card: HERO FEATURE — Request Anything */}
+          {/* 12th Card: HERO FEATURE — Request Anything (3D Glow Card) */}
           <div
             onClick={openCustomModal}
-            className="group relative bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 rounded-3xl p-4 sm:p-5 text-white shadow-xl glow-emerald hover:scale-[1.02] hover:-translate-y-1.5 transition-all duration-300 cursor-pointer flex flex-col justify-between"
+            className="group relative bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 rounded-3xl p-3.5 sm:p-5 text-white shadow-xl shadow-emerald-950/20 hover:shadow-2xl hover:shadow-emerald-600/30 hover:scale-[1.02] hover:-translate-y-2 active:scale-[0.98] transition-all duration-300 cursor-pointer flex flex-col justify-between overflow-hidden border border-emerald-400/30"
           >
+            {/* Top 3D accent */}
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-300 via-emerald-300 to-teal-200"></div>
+
             <div>
-              <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-white/20 flex items-center justify-center mb-3 backdrop-blur-sm border border-white/20">
-                <Sparkles
-                  className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300 animate-spin"
-                  style={{ animationDuration: '6s' }}
-                />
+              <div className="flex items-start justify-between gap-1.5 sm:gap-2 mb-3 sm:mb-3.5">
+                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-white/20 backdrop-blur-md ring-2 ring-white/50 ring-inset shadow-lg shadow-emerald-950/40 flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 shrink-0">
+                  <Sparkles
+                    className="w-6 h-6 sm:w-8 sm:h-8 text-amber-300 animate-spin"
+                    style={{ animationDuration: '6s' }}
+                  />
+                </div>
+                <span className="text-[9px] sm:text-[11px] font-black uppercase tracking-wider text-amber-200 bg-emerald-950/60 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full border border-amber-400/40 shadow-xs">
+                  {isEn ? 'Core Feature' : 'কোর সুবিধা'}
+                </span>
               </div>
-              <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-emerald-300 bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-400/30">
-                {isEn ? 'Core Feature' : 'কোর সুবিধা'}
-              </span>
-              <h3 className="font-black text-sm sm:text-lg mt-2 leading-snug">
+
+              <h3 className="font-black text-sm sm:text-base lg:text-lg leading-snug text-white">
                 {isEn ? <>Can't Find? <br />Request Anything</> : <>খুঁজে পাননি? <br />যেকোনো কিছু চেয়ে নিন</>}
               </h3>
-              <p className="text-[11px] sm:text-xs text-emerald-100 mt-2 line-clamp-2 leading-relaxed">
+              <p className="text-[10px] sm:text-xs text-emerald-200/80 font-bold mt-0.5 uppercase tracking-wider">
+                {isEn ? 'Custom On-Demand' : 'কাস্টম অন-ডিমান্ড'}
+              </p>
+              <p className="text-xs sm:text-[13px] text-emerald-100 mt-2 line-clamp-2 leading-relaxed font-medium">
                 {isEn
                   ? 'Tell us your unique need, we will arrange it with an upfront transparent quotation.'
-                  : 'আপনার বিশেষ কোনো কাজের কথা লিখুন, আমরা কোটেশনসহ ব্যবস্থা করে দেব।'}
+                  : 'আপনার বিশেষ কোনো কাজের কথা লিখুন, আমরা কোটেশনসহ দ্রুত ব্যবস্থা করে দেব।'}
               </p>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-[11px] sm:text-xs font-black text-white">
-              <span>{isEn ? 'Custom Request' : 'কাস্টম রিকুয়েস্ট'}</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-xs sm:text-sm font-black text-amber-300">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                {isEn ? 'Custom Request' : 'কাস্টম রিকুয়েস্ট'}
+              </span>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/20 group-hover:bg-amber-400 group-hover:text-slate-900 text-white shadow-xs flex items-center justify-center transition-all duration-300">
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* TRUST STATS & LIVE INSTANT COST ESTIMATOR (MOVED BELOW 11 CATEGORIES - Problem 2 Solved) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        {/* Trust Counters Banner */}
+        <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl mb-8 border border-slate-800 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-80 h-80 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-slate-800 text-center relative z-10">
+            <div className="pt-2 md:pt-0">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-sky-500/20 text-sky-400 mb-3 border border-sky-400/30">
+                <CheckCircle className="w-6 h-6" />
+              </div>
+              <h4 className="text-2xl sm:text-3xl font-black text-white">{isEn ? '12,500+' : '১২,৫০০+'}</h4>
+              <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1">
+                {isEn ? 'Successful Services Completed' : 'সফল সেবা সম্পন্ন'}
+              </p>
+            </div>
+            <div className="pt-4 md:pt-0">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 mb-3 border border-amber-400/30">
+                <Star className="w-6 h-6 fill-amber-400 text-amber-400" />
+              </div>
+              <h4 className="text-2xl sm:text-3xl font-black text-white flex items-center justify-center gap-1.5">
+                {isEn ? '4.9 / 5' : '৪.৯ / ৫'}
+              </h4>
+              <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1">
+                {isEn ? 'Verified Customer Satisfaction' : 'গ্রাহক সন্তুষ্টি (২,৪০০+ রিভিউ)'}
+              </p>
+            </div>
+            <div className="pt-4 md:pt-0">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 mb-3 border border-emerald-400/30">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <h4 className="text-2xl sm:text-3xl font-black text-white">{isEn ? '350+' : '৩৫০+'}</h4>
+              <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1">
+                {isEn ? 'Verified Background-Checked Experts' : 'ভেরিফাইড এক্সপার্ট ও টেকনিশিয়ান'}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* 2-Column: Cost Estimator Widget + Why Choose Us */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Instant Cost Estimator Widget */}
+          <div className="lg:col-span-7">
+            <div className="relative">
+              <div className="absolute -inset-1.5 bg-gradient-to-r from-brand-blue to-emerald-500 rounded-3xl blur-lg opacity-30"></div>
+              <div className="relative bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-100 space-y-5">
+                {/* Header of widget */}
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-brand-ice flex items-center justify-center text-brand-blue shadow-xs">
+                      <Calculator className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="font-black text-slate-900 text-base sm:text-lg">
+                        {isEn ? 'Instant Cost Estimator' : 'তাত্ক্ষণিক খরচের হিসাব'}
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        {isEn ? 'Check price breakdown & book directly online' : 'অনলাইনে বিল দেখে সরাসরি বুকিং দিন'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    {isEn ? 'Live Active' : 'লাইভ একটিভ'}
+                  </span>
+                </div>
+
+                {/* Estimator Selectors */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1.5">
+                      {isEn ? 'Select Service:' : 'সার্ভিস নির্বাচন করুন:'}
+                    </label>
+                    <select
+                      value={calcServiceId}
+                      onChange={(e) => setCalcServiceId(e.target.value)}
+                      className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 text-xs sm:text-sm"
+                    >
+                      {services.slice(0, 15).map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {getServiceName(s)} — {s.priceType === 'quote' ? (isEn ? 'Quotation' : 'কোটেশন') : `৳${s.price}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1.5">
+                      {isEn ? "Your Area (Cox's Bazar):" : 'আপনার এরিয়া (কক্সবাজার জোন):'}
+                    </label>
+                    <select
+                      value={selectedArea}
+                      onChange={(e) => setSelectedArea(e.target.value)}
+                      className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 text-xs sm:text-sm"
+                    >
+                      {dhakaAreas.map((area) => (
+                        <option key={area.id} value={area.id}>
+                          {getAreaName(area)} ({t('nav.fee')} ৳{area.fee || area.deliveryCharge || 60})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Calculated Price Summary Box */}
+                <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl p-5 text-white space-y-2.5 shadow-inner">
+                  <div className="flex justify-between text-xs sm:text-sm text-slate-300">
+                    <span>{isEn ? 'Base Service Fee:' : 'মূল সার্ভিস ফি:'}</span>
+                    <span className="font-bold text-white">
+                      {calculatedService?.priceType === 'quote'
+                        ? (isEn ? 'Quotation Applicable' : 'কোটেশন সাপেক্ষ')
+                        : `৳${calcBasePrice}`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-xs sm:text-sm text-slate-300">
+                    <span>
+                      {isEn ? 'Area Dispatch Charge' : 'এরিয়া সার্ভিস চার্জ'} ({getAreaName(activeAreaObj)}):
+                    </span>
+                    <span className="font-bold text-emerald-400">৳{areaCharge}</span>
+                  </div>
+                  <div className="flex justify-between items-center pt-3 border-t border-slate-700/80 font-black">
+                    <span className="text-xs sm:text-sm text-slate-300">
+                      {isEn ? 'Estimated Total Bill:' : 'আনুমানিক মোট খরচ:'}
+                    </span>
+                    <span className="text-xl sm:text-2xl text-sky-400 font-black">
+                      {calculatedService?.priceType === 'quote'
+                        ? (isEn ? `৳${areaCharge} (Inspection/Visit)` : `৳${areaCharge} (ভিজিট ফি)`)
+                        : `৳${calcTotalPrice}`}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Instant Book Button */}
+                <button
+                  onClick={() => openBookingModal(calculatedService)}
+                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-brand-blue to-brand-darkBlue hover:from-brand-darkBlue hover:to-brand-navy text-white font-black text-sm shadow-lg glow-blue transition-all active:scale-[0.99] flex items-center justify-center gap-2"
+                >
+                  <span>{isEn ? 'Book This Service Instantly' : 'এই সার্ভিসটি সরাসরি বুক করুন'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+
+                {/* Helpline micro-strip */}
+                <div className="text-center pt-1">
+                  <span className="text-xs text-slate-500">
+                    {isEn ? 'Or order directly by phone: ' : 'অথবা সরাসরি ফোনে অর্ডার দিন: '}
+                    <a
+                      href={`tel:${brandInfo.hotline}`}
+                      className="text-brand-blue font-black hover:underline"
+                    >
+                      {brandInfo.hotline}
+                    </a>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Why Choose One Call Service */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="bg-white rounded-3xl p-6 sm:p-7 shadow-lg border border-slate-200/80 space-y-4">
+              <span className="text-xs font-bold text-brand-blue uppercase tracking-wider bg-sky-50 px-3 py-1 rounded-full border border-sky-100 inline-block">
+                {isEn ? 'WHY ONE CALL SERVICE?' : 'কেন ওয়ান কল সার্ভিস?'}
+              </span>
+              <h3 className="text-xl sm:text-2xl font-black text-slate-900 leading-snug">
+                {isEn ? 'Trust & Security Assured at Every Step' : 'কক্সবাজারের প্রতিটি প্রান্তে নিশ্চিত ভরসা ও নিরাপত্তা'}
+              </h3>
+
+              <div className="space-y-3.5 pt-2">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-sky-50 text-brand-blue flex items-center justify-center shrink-0 mt-0.5 border border-sky-100">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h5 className="font-bold text-slate-900 text-xs sm:text-sm">
+                      {isEn ? 'Average 30-45 Mins Fast Arrival' : 'গড়ে ৩০-৪৫ মিনিটে দ্রুততম উপস্থিতি'}
+                    </h5>
+                    <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed mt-0.5">
+                      {isEn ? 'Dedicated squads in Kolatoli, Sugandha, Laboni and Sadar zone.' : 'কলাতলী, সুগন্ধা, লাবণী ও সদর জোনসহ ১২টি পয়েন্টে সার্বক্ষণিক নিয়োজিত টিম।'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5 border border-emerald-100">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h5 className="font-bold text-slate-900 text-xs sm:text-sm">
+                      {isEn ? '100% NID & Background Verified' : '১০০% এনআইডি ও ব্যাকগ্রাউন্ড ভেরিফাইড'}
+                    </h5>
+                    <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed mt-0.5">
+                      {isEn ? 'Our staff credentials and technical skills are company-checked.' : 'আমাদের প্রত্যেক কর্মী ও টেকনিশিয়ানের পরিচয়পত্র ও দক্ষতা কোম্পানি কর্তৃক যাচাইকৃত।'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5 border border-amber-100">
+                    <Award className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h5 className="font-bold text-slate-900 text-xs sm:text-sm">
+                      {isEn ? 'Pay After Work & Satisfaction' : 'কাজের পর পেমেন্ট ও মানিব্যাক নিশ্চয়তা'}
+                    </h5>
+                    <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed mt-0.5">
+                      {isEn ? 'Pay via bKash, Nagad or cash only after quality is verified.' : 'কাজের মানে সন্তুষ্ট হলে বিকাশ, নগদ বা ক্যাশ অন সার্ভিসে পেমেন্ট প্রদান করুন।'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Promo Banner inside */}
+              <div className="bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-sky-500/10 p-4 rounded-2xl border border-emerald-300/40 flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
+                    PROMO: ONECALL50
+                  </span>
+                  <p className="text-xs font-bold text-slate-800 mt-1">
+                    {isEn ? 'Get ৳50 OFF on your 1st booking!' : 'প্রথম যেকোনো অর্ডারে ৫০৳ সরাসরি ছাড়!'}
+                  </p>
+                </div>
+                <button
+                  onClick={openCustomModal}
+                  className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 shadow-sm transition-all"
+                >
+                  {isEn ? 'Apply' : 'ব্যবহার করুন'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
