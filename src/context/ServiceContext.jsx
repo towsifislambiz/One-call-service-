@@ -368,8 +368,15 @@ export function ServiceProvider({ children }) {
 
     // Live Snapshot: Pending Customer Reviews
     const unsubPendingReviews = subscribeToCollection('pendingReviews', (livePending) => {
-      if (livePending && livePending.length > 0) {
-        setPendingReviews(livePending);
+      if (Array.isArray(livePending) && livePending.length > 0) {
+        setPendingReviews((prev) => {
+          const map = new Map();
+          livePending.forEach((item) => map.set(item.id, item));
+          prev.forEach((item) => {
+            if (!map.has(item.id)) map.set(item.id, item);
+          });
+          return Array.from(map.values());
+        });
       }
     });
 

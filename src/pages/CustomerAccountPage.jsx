@@ -71,6 +71,8 @@ export default function CustomerAccountPage() {
     getAreaName,
     getTimeSlotLabel,
     getStatusLabel,
+    reviews = [],
+    pendingReviews = [],
   } = useService();
 
   // Portal View Switcher: 'customer' | 'staff'
@@ -133,10 +135,17 @@ export default function CustomerAccountPage() {
   // Dashboard Tab state
   const [activeTab, setActiveTab] = useState('bookings'); // bookings | payments | custom
 
-  // Inline review modal state
+  // Inline review modal state (from booking cards)
   const [reviewingBooking, setReviewingBooking] = useState(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
+
+  // Dedicated customer review states (direct review from profile)
+  const [isWritingReview, setIsWritingReview] = useState(false);
+  const [customReviewService, setCustomReviewService] = useState('যানবাহন ভাড়া ও বুকিং (সিএনজি/কার/বাইক/জিপ/অটো)');
+  const [customReviewArea, setCustomReviewArea] = useState('kolatoli');
+  const [customReviewRating, setCustomReviewRating] = useState(5);
+  const [customReviewComment, setCustomReviewComment] = useState('');
 
   // 1-Click Google Sign-In
   const handleGoogleSignIn = async () => {
@@ -403,6 +412,49 @@ export default function CustomerAccountPage() {
     setReviewComment('');
     setReviewRating(5);
   };
+
+  // Dedicated direct review submission from customer profile
+  const handleDirectReviewSubmit = (e) => {
+    e.preventDefault();
+    if (!customReviewComment.trim()) {
+      addToast(lang === 'bn' ? 'দয়া করে আপনার রিভিউ বা মতামত লিখুন।' : 'Please enter your review.', 'error');
+      return;
+    }
+
+    submitCustomerReview({
+      customerName: customerUser?.name || profileName || 'সম্মানিত গ্রাহক',
+      customerPhone: customerUser?.phone || profilePhone || '',
+      area: customReviewArea || customerUser?.area || 'kolatoli',
+      serviceName: customReviewService,
+      rating: customReviewRating,
+      comment: customReviewComment.trim(),
+    });
+
+    setIsWritingReview(false);
+    setCustomReviewComment('');
+    setCustomReviewRating(5);
+  };
+
+  // Customer's reviews (both pending admin approval and approved live)
+  const myPendingReviews = useMemo(() => {
+    return (pendingReviews || []).filter(
+      (r) =>
+        (customerUser?.phone && r.customerPhone === customerUser.phone) ||
+        (customerUser?.name && r.customerName === customerUser.name)
+    );
+  }, [pendingReviews, customerUser]);
+
+  const myApprovedReviews = useMemo(() => {
+    return (reviews || []).filter(
+      (r) =>
+        (customerUser?.phone && r.customerPhone === customerUser.phone) ||
+        (customerUser?.name && r.customerName === customerUser.name)
+    );
+  }, [reviews, customerUser]);
+
+  const allMyReviews = useMemo(() => {
+    return [...myPendingReviews, ...myApprovedReviews];
+  }, [myPendingReviews, myApprovedReviews]);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-sky-50/20 to-slate-100 py-8 sm:py-12 px-4 sm:px-6 pb-28">
@@ -1290,6 +1342,27 @@ export default function CustomerAccountPage() {
                   </span>
                 </div>
               </a>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('reviews');
+                  setIsWritingReview(true);
+                }}
+                className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-300 hover:border-amber-500 hover:shadow-md transition-all text-left flex items-center gap-3 group active:scale-[0.98] col-span-2 sm:col-span-1"
+              >
+                <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-sm">
+                  <Star className="w-5 h-5 fill-amber-200 text-white" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-xs text-amber-950">
+                    {lang === 'bn' ? 'রিভিউ ও রেটিং দিন' : 'Rate & Review'}
+                  </h4>
+                  <span className="text-[10px] text-amber-700 font-bold">
+                    {lang === 'bn' ? 'মতামত লিখুন ★' : 'Post feedback'}
+                  </span>
+                </div>
+              </button>
             </div>
 
             {/* ============================================================== */}
@@ -1306,6 +1379,18 @@ export default function CustomerAccountPage() {
               >
                 <ClipboardList className="w-4 h-4 shrink-0" />
                 <span>{lang === 'bn' ? `আমার অর্ডার (${myBookings.length})` : `Orders (${myBookings.length})`}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('reviews')}
+                className={`pb-3 px-2.5 sm:px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  activeTab === 'reviews'
+                    ? 'border-brand-blue text-brand-blue font-black'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Star className="w-4 h-4 shrink-0 text-amber-500 fill-amber-400" />
+                <span>{lang === 'bn' ? `রিভিউ ও মতামত (${allMyReviews.length})` : `Reviews (${allMyReviews.length})`}</span>
               </button>
 
               <button
@@ -1690,6 +1775,294 @@ export default function CustomerAccountPage() {
                     })}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB: CUSTOMER REVIEWS & RATINGS (CLIENT SUBMISSION & HISTORY)  */}
+            {/* ============================================================== */}
+            {activeTab === 'reviews' && (
+              <div className="space-y-6 animate-fade-in">
+                {/* Header Card with Write Review Action */}
+                <div className="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200 inline-block">
+                      {lang === 'bn' ? 'গ্রাহক মতামত ও রেটিং' : 'Customer Feedback'}
+                    </span>
+                    <h3 className="text-lg sm:text-xl font-black text-slate-900">
+                      {lang === 'bn' ? 'আপনার মূল্যবান রিভিউ ও অভিজ্ঞতা' : 'Your Reviews & Feedback'}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {lang === 'bn'
+                        ? 'আপনার রিভিউ আমাদের সার্ভিসের মান নিশ্চিত করতে ও অন্যদের সেরা সেবা বেছে নিতে সাহায্য করে।'
+                        : 'Your ratings help us maintain service excellence and assist others.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsWritingReview(!isWritingReview)}
+                    className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-xs shadow-md glow-amber transition-all active:scale-95 flex items-center justify-center gap-2 shrink-0"
+                  >
+                    <Star className="w-4 h-4 fill-amber-200 text-amber-100" />
+                    <span>
+                      {isWritingReview
+                        ? (lang === 'bn' ? 'ফরম বন্ধ করুন ✕' : 'Close Form ✕')
+                        : (lang === 'bn' ? 'নতুন রিভিউ লিখুন ✍️' : 'Write a Review ✍️')}
+                    </span>
+                  </button>
+                </div>
+
+                {/* REVIEW SUBMISSION FORM CARD */}
+                {isWritingReview && (
+                  <form
+                    onSubmit={handleDirectReviewSubmit}
+                    className="bg-gradient-to-br from-amber-50/50 via-white to-sky-50/30 rounded-3xl p-5 sm:p-7 border-2 border-amber-300 shadow-lg space-y-4 sm:space-y-5 animate-slide-up"
+                  >
+                    <div className="flex items-center justify-between pb-3 border-b border-amber-200/60">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center font-black text-sm shadow-sm">
+                          ★
+                        </div>
+                        <h4 className="font-black text-slate-900 text-sm sm:text-base">
+                          {lang === 'bn' ? 'সার্ভিসের অভিজ্ঞতা রেটিং ও মতামত লিখুন' : 'Rate & Write Your Experience'}
+                        </h4>
+                      </div>
+                      <span className="text-[10px] font-bold text-amber-700 bg-amber-100/80 px-2.5 py-0.5 rounded-full border border-amber-300">
+                        {lang === 'bn' ? 'ভেরিফাইড রিভিউ' : 'Verified Review'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Select Service */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'কোন সার্ভিসটির ওপর রিভিউ দিচ্ছেন?' : 'Select Service:'} <span className="text-rose-500">*</span>
+                        </label>
+                        <select
+                          value={customReviewService}
+                          onChange={(e) => setCustomReviewService(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-bold text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400/50 shadow-xs"
+                          required
+                        >
+                          {myBookings.length > 0 && (
+                            <optgroup label={lang === 'bn' ? 'আমার সাম্প্রতিক অর্ডারসমূহ' : 'My Recent Orders'}>
+                              {myBookings.map((b) => (
+                                <option key={b.id} value={b.serviceName}>
+                                  {b.serviceName} ({b.date || 'সাম্প্রতিক'})
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          <optgroup label={lang === 'bn' ? 'কক্সবাজারের প্রধান সেবাসমূহ' : 'All Services'}>
+                            <option value="যানবাহন ভাড়া ও বুকিং (সিএনজি/কার/বাইক/জিপ/অটো)">যানবাহন ভাড়া ও বুকিং (সিএনজি/কার/বাইক/জিপ/অটো)</option>
+                            <option value="এসি ও ইলেকট্রিক মেরামত সেবা">এসি ও ইলেকট্রিক মেরামত সেবা</option>
+                            <option value="জরুরি প্রেসক্রিপশন ওষুধ ডেলিভারি">জরুরি প্রেসক্রিপশন ওষুধ ডেলিভারি</option>
+                            <option value="টাটকা কাঁচাবাজার ও মাছ-মাংস বাজার">টাটকা কাঁচাবাজার ও মাছ-মাংস বাজার</option>
+                            <option value="বাসা পরিবর্তন ও মালামাল পরিবহন">বাসা পরিবর্তন ও মালামাল পরিবহন</option>
+                            <option value="খাবার ও পার্সেল হোম ডেলিভারি">খাবার ও পার্সেল হোম ডেলিভারি</option>
+                            <option value="কক্সবাজার ভ্রমণ ও টিকেট বুকিং">কক্সবাজার ভ্রমণ ও টিকেট বুকিং</option>
+                            <option value="সার্বিক অন-ডিমান্ড ওয়ান কল সার্ভিস">সার্বিক অন-ডিমান্ড ওয়ান কল সার্ভিস</option>
+                          </optgroup>
+                        </select>
+                      </div>
+
+                      {/* Select Area */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'আপনার সার্ভিস এরিয়া (কক্সবাজার জোন)' : 'Your Service Area:'}
+                        </label>
+                        <select
+                          value={customReviewArea}
+                          onChange={(e) => setCustomReviewArea(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-bold text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400/50 shadow-xs"
+                        >
+                          {dhakaAreas.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {getAreaName(a)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Interactive Star Rating */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        {lang === 'bn' ? 'কাজের মান অনুযায়ী স্টার রেটিং দিন:' : 'Overall Star Rating:'} <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2 bg-white p-3 rounded-2xl border border-amber-200/80 w-fit">
+                        <div className="flex items-center">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button
+                              key={star}
+                              type="button"
+                              onClick={() => setCustomReviewRating(star)}
+                              className="p-1 hover:scale-125 transition-transform"
+                              title={`${star} Star`}
+                            >
+                              <Star
+                                className={`w-6 h-6 sm:w-7 sm:h-7 ${
+                                  star <= customReviewRating
+                                    ? 'text-amber-500 fill-amber-400 drop-shadow-xs'
+                                    : 'text-slate-200'
+                                }`}
+                              />
+                            </button>
+                          ))}
+                        </div>
+                        <span className="ml-1 font-black text-xs text-amber-700">
+                          {customReviewRating === 5 && (lang === 'bn' ? '🌟 ৫/৫ অসাধারণ সার্ভিস!' : '5/5 Excellent')}
+                          {customReviewRating === 4 && (lang === 'bn' ? '😊 ৪/৫ খুব ভালো' : '4/5 Very Good')}
+                          {customReviewRating === 3 && (lang === 'bn' ? '🙂 ৩/৫ ভালো' : '3/5 Good')}
+                          {customReviewRating === 2 && (lang === 'bn' ? '😐 ২/৫ মোটামুটি' : '2/5 Fair')}
+                          {customReviewRating === 1 && (lang === 'bn' ? '😞 ১/৫ অসন্তুষ্ট' : '1/5 Poor')}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Review Comments */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        {lang === 'bn' ? 'আপনার মন্তব্য ও পরামর্শ বিস্তারিত লিখুন:' : 'Your Review & Comments:'} <span className="text-rose-500">*</span>
+                      </label>
+                      <textarea
+                        rows="3"
+                        required
+                        value={customReviewComment}
+                        onChange={(e) => setCustomReviewComment(e.target.value)}
+                        placeholder={
+                          lang === 'bn'
+                            ? 'সার্ভিসটি আপনার কেমন লেগেছে? টেকনিশিয়ান সময়মতো এসেছিলেন কি না এবং অন্যদেরকে এই সার্ভিস নেওয়ার বিষয়ে আপনার পরামর্শ কী—তা বিস্তারিত লিখুন...'
+                            : 'Describe your experience with the service, timing, and technician professionalism...'
+                        }
+                        className="w-full p-3.5 rounded-2xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400/50 shadow-inner resize-y leading-relaxed"
+                      ></textarea>
+                    </div>
+
+                    {/* Submit Actions */}
+                    <div className="flex items-center justify-end gap-3 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsWritingReview(false)}
+                        className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+                      >
+                        {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-7 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-xs shadow-md glow-amber flex items-center gap-2 transition-all active:scale-95"
+                      >
+                        <Sparkles className="w-4 h-4 text-amber-200" />
+                        <span>{lang === 'bn' ? 'রিভিউ সাবমিট করুন' : 'Submit Review'}</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* MY SUBMITTED REVIEWS LIST */}
+                <div className="space-y-3 sm:space-y-4">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                    <h4 className="font-black text-slate-900 text-xs sm:text-sm">
+                      {lang === 'bn' ? `আমার সাবমিটকৃত রিভিউসমূহ (${allMyReviews.length})` : `My Submitted Reviews (${allMyReviews.length})`}
+                    </h4>
+                    <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
+                      {lang === 'bn' ? 'অ্যাডমিন অনুমোদনের পর ওয়েবসাইটে লাইভ হবে' : 'Goes live after admin review'}
+                    </span>
+                  </div>
+
+                  {allMyReviews.length === 0 ? (
+                    <div className="bg-white rounded-3xl p-8 sm:p-12 text-center border border-slate-200/90 shadow-sm space-y-3">
+                      <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mx-auto">
+                        <Star className="w-7 h-7 fill-amber-400 text-amber-500" />
+                      </div>
+                      <h4 className="font-black text-slate-900 text-base">
+                        {lang === 'bn' ? 'এখনো কোনো রিভিউ দেননি' : 'No Reviews Posted Yet'}
+                      </h4>
+                      <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                        {lang === 'bn'
+                          ? 'আমাদের নেওয়া যেকোনো সার্ভিসের অভিজ্ঞতা ও রেটিং দিন। আপনার মতামত আমাদের জন্য অত্যন্ত মূল্যবান।'
+                          : 'Share your service experience and rating with us today.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsWritingReview(true)}
+                        className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-md transition-all inline-flex items-center gap-1.5"
+                      >
+                        <Star className="w-3.5 h-3.5 fill-amber-200 text-amber-100" />
+                        <span>{lang === 'bn' ? 'প্রথম রিভিউটি লিখুন' : 'Write First Review'}</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {allMyReviews.map((rev) => {
+                        const isPending = rev.status === 'pending';
+
+                        return (
+                          <div
+                            key={rev.id}
+                            className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-2.5 hover:shadow-md transition-shadow"
+                          >
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                              <div>
+                                <span className="text-[10px] font-bold text-brand-blue uppercase tracking-wider block">
+                                  {rev.serviceName || 'সার্ভিস অভিজ্ঞতা'}
+                                </span>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                  <div className="flex items-center text-amber-500">
+                                    {[...Array(5)].map((_, i) => (
+                                      <Star
+                                        key={i}
+                                        className={`w-3.5 h-3.5 ${
+                                          i < (rev.rating || 5)
+                                            ? 'fill-amber-400 text-amber-400'
+                                            : 'text-slate-200'
+                                        }`}
+                                      />
+                                    ))}
+                                  </div>
+                                  <span className="text-xs font-black text-slate-800">
+                                    {rev.rating || 5}.0
+                                  </span>
+                                  <span className="text-[11px] text-slate-400">
+                                    • {rev.date || 'সাম্প্রতিক'}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <span
+                                className={`text-[10px] font-black px-2.5 py-1 rounded-full border self-start sm:self-auto flex items-center gap-1.5 ${
+                                  isPending
+                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    isPending ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'
+                                  }`}
+                                ></span>
+                                {isPending
+                                  ? (lang === 'bn' ? 'অ্যাডমিন পর্যালোচনায় রয়েছে' : 'Pending Approval')
+                                  : (lang === 'bn' ? 'অনুমোদিত ও ওয়েবসাইটে লাইভ' : 'Approved & Live')}
+                              </span>
+                            </div>
+
+                            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+                              "{rev.comment}"
+                            </p>
+
+                            <div className="text-[10px] sm:text-[11px] text-slate-400 flex items-center gap-2 pt-1">
+                              <span>📍 {getAreaName(rev.area || 'kolatoli')}</span>
+                              <span>•</span>
+                              <span>{lang === 'bn' ? 'গ্রাহক:' : 'Customer:'} {rev.customerName || 'ভেরিফাইড ইউজার'}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
