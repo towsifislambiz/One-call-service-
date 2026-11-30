@@ -487,14 +487,18 @@ function CustomVehicleIcon({ type, className = 'w-9 h-9' }) {
       );
     case 'cng':
       return (
-        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="6" cy="17" r="2.5" />
-          <circle cx="18.5" cy="17" r="2" />
-          <path d="M4 14.5V9.5C4 8 5.5 7 7.5 7H14L18.5 11.5V15H17" />
-          <path d="M17 11.5L18.5 17" />
-          <path d="M13.5 8L16.5 11.5H13" />
-          <rect x="6.5" y="8.5" width="5" height="4" rx="0.8" />
-          <path d="M8.5 12.5V14.5" />
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          {/* Wheels: Front small (5, 17.5) and Rear (18, 17.5) */}
+          <circle cx="5" cy="17.5" r="2.2" />
+          <circle cx="18" cy="17.5" r="2.5" />
+          {/* Iconic CNG Hood & Roof Profile */}
+          <path d="M5 15.5L7 9.5C7.5 7.5 8.5 6.5 10.5 6.5H16.5C18 6.5 19 7.5 19.5 9L20 14V17.5H15.5" />
+          {/* Windshield */}
+          <path d="M8 9.5H14L13 13.5H7L8 9.5Z" />
+          {/* Driver partition */}
+          <path d="M10 13.5V17" />
+          <path d="M14 9.5V17" />
+          <path d="M3 14H6" />
         </svg>
       );
     case 'jeep':
@@ -836,18 +840,17 @@ export default function CategoryPage() {
 
             {/* Sub-Category / Vehicle Cards Grid */}
             <div
-              className={`grid gap-3 sm:gap-4 ${
-                isVehicleRental
-                  ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'
-                  : currentSubCategories.length === 5
-                  ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'
+              className={`grid gap-2.5 sm:gap-4 ${
+                isVehicleRental || currentSubCategories.length === 5
+                  ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1'
                   : currentSubCategories.length === 4
                   ? 'grid-cols-2 sm:grid-cols-2 md:grid-cols-4'
                   : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-3'
               }`}
             >
-              {currentSubCategories.map((sub) => {
+              {currentSubCategories.map((sub, index) => {
                 const isSelected = selectedSubCategory === sub.id;
+                const isOddLast = (isVehicleRental || currentSubCategories.length === 5) && index === currentSubCategories.length - 1;
 
                 return (
                   <button
@@ -857,10 +860,10 @@ export default function CategoryPage() {
                       // Toggle active state or select
                       setSelectedSubCategory(isSelected ? null : sub.id);
                     }}
-                    className={`relative p-4 sm:p-5 rounded-3xl border text-center transition-all duration-300 flex flex-col items-center justify-between group active:scale-95 ${
+                    className={`relative p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border text-center transition-all duration-300 flex flex-col justify-between items-center group active:scale-95 ${
                       isSelected
                         ? `bg-white border-2 border-brand-blue shadow-xl ring-4 ${sub.activeRing || 'ring-sky-400/30'} -translate-y-1`
-                        : 'bg-white hover:bg-slate-50/90 border-slate-200/90 shadow-sm hover:shadow-md hover:-translate-y-0.5'
+                        : 'bg-white hover:bg-slate-50/90 border-slate-200/90 shadow-xs sm:shadow-sm hover:shadow-md hover:-translate-y-0.5'
                     }`}
                   >
                     {/* Selected Badge */}
@@ -882,45 +885,47 @@ export default function CategoryPage() {
                       </span>
                     )}
 
-                    {/* Vehicle / Subcategory Icon */}
-                    <div
-                      className={`w-16 h-16 sm:w-18 sm:h-18 rounded-2xl flex items-center justify-center my-1 transition-transform duration-300 group-hover:scale-110 shadow-md ${
-                        isSelected
-                          ? `bg-gradient-to-tr ${sub.color || 'from-brand-blue to-emerald-600'} text-white shadow-lg`
-                          : `${sub.bgColor || 'bg-slate-100'} ${sub.textColor || 'text-slate-800'}`
-                      }`}
-                    >
-                      {renderSubcategoryIcon(
-                        sub.iconType || sub.id,
-                        `w-9 h-9 sm:w-10 sm:h-10 ${isSelected ? 'text-white' : sub.textColor || 'text-slate-800'}`
-                      )}
-                    </div>
-
-                    {/* Names & Tagline */}
-                    <div className="mt-2 space-y-0.5 w-full">
-                      <h4
-                        className={`font-black text-sm sm:text-base leading-snug tracking-tight ${
-                          isSelected ? 'text-brand-darkBlue font-black' : 'text-slate-900'
+                    <div className={`flex ${isOddLast ? 'flex-row sm:flex-col' : 'flex-col'} items-center gap-2.5 sm:gap-1 w-full justify-between`}>
+                      {/* Vehicle / Subcategory Icon */}
+                      <div
+                        className={`w-14 h-14 sm:w-18 sm:h-18 rounded-2xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110 shadow-md shrink-0 ${
+                          isSelected
+                            ? `bg-gradient-to-tr ${sub.color || 'from-brand-blue to-emerald-600'} text-white shadow-lg`
+                            : `${sub.bgColor || 'bg-slate-100'} ${sub.textColor || 'text-slate-800'}`
                         }`}
                       >
-                        {lang === 'bn' ? sub.nameBn : sub.nameEn}
-                      </h4>
-                      <p className="text-[11px] text-slate-500 font-medium line-clamp-1">
-                        {sub.tagline}
-                      </p>
-                    </div>
+                        {renderSubcategoryIcon(
+                          sub.iconType || sub.id,
+                          `w-8 h-8 sm:w-10 sm:h-10 ${isSelected ? 'text-white' : sub.textColor || 'text-slate-800'}`
+                        )}
+                      </div>
 
-                    {/* Tap to view label */}
-                    <div className="mt-3 pt-2 border-t border-slate-100 w-full flex items-center justify-center gap-1 text-[11px] font-bold">
-                      <span className={isSelected ? 'text-brand-blue' : 'text-slate-400 group-hover:text-slate-700'}>
-                        {isSelected
-                          ? lang === 'bn'
-                            ? 'বিস্তারিত নিচে দেখুন ↓'
-                            : 'Details Below ↓'
-                          : lang === 'bn'
-                          ? 'বিস্তারিত দেখুন →'
-                          : 'View Details →'}
-                      </span>
+                      {/* Names & Tagline */}
+                      <div className={`space-y-0.5 flex-1 ${isOddLast ? 'text-left sm:text-center pl-1 sm:pl-0' : 'text-center mt-2 w-full'}`}>
+                        <h4
+                          className={`font-black text-sm sm:text-base leading-snug tracking-tight ${
+                            isSelected ? 'text-brand-darkBlue font-black' : 'text-slate-900'
+                          }`}
+                        >
+                          {lang === 'bn' ? sub.nameBn : sub.nameEn}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 font-medium line-clamp-1">
+                          {sub.tagline}
+                        </p>
+                      </div>
+
+                      {/* Tap to view label */}
+                      <div className={`${isOddLast ? 'sm:w-full sm:mt-3 sm:pt-2 sm:border-t sm:border-slate-100' : 'w-full mt-3 pt-2 border-t border-slate-100'} flex items-center justify-center gap-1 text-[11px] font-bold shrink-0`}>
+                        <span className={isSelected ? 'text-brand-blue' : 'text-slate-400 group-hover:text-slate-700'}>
+                          {isSelected
+                            ? lang === 'bn'
+                              ? 'বিস্তারিত নিচে দেখুন ↓'
+                              : 'Details Below ↓'
+                            : lang === 'bn'
+                            ? 'বিস্তারিত দেখুন →'
+                            : 'View Details →'}
+                        </span>
+                      </div>
                     </div>
                   </button>
                 );

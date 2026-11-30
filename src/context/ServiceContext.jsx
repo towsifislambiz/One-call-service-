@@ -66,7 +66,15 @@ function loadStorage(key, fallback) {
 export function ServiceProvider({ children }) {
   const [services, setServices] = useState(() => {
     const loaded = loadStorage('services', ALL_SERVICES);
-    if (Array.isArray(loaded) && (!loaded.some((s) => s.id === 'rent-auto-tomtom') || !loaded[0]?.categoryId)) {
+    if (
+      Array.isArray(loaded) &&
+      (!loaded.some((s) => s.id === 'rent-auto-tomtom') ||
+        loaded.some((s) => s.shortDesc?.includes('শাহজালাল')) ||
+        !loaded[0]?.categoryId)
+    ) {
+      try {
+        localStorage.setItem(STORAGE_PREFIX + 'services', JSON.stringify(ALL_SERVICES));
+      } catch (e) {}
       return ALL_SERVICES;
     }
     return loaded;

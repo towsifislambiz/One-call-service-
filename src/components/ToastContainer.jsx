@@ -8,7 +8,7 @@ export default function ToastContainer() {
   if (!toasts.length) return null;
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4">
+    <div className="fixed bottom-20 md:bottom-5 right-0 md:right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4">
       {toasts.map((toast) => {
         const isSuccess = toast.type === 'success';
         const isError = toast.type === 'error';

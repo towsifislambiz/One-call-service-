@@ -70,18 +70,18 @@ export default function Navbar() {
       {/* Top Bar: Emergency Hotline, Area Selector, Role Switcher & Language Switcher */}
       <div className="bg-slate-950 text-slate-200 text-xs py-1.5 px-3 sm:px-4 border-b border-slate-800/80">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
-          {/* Hotline & 24/7 Notice */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30 text-[11px] pulse-ring">
+          {/* Hotline & 24/7 Notice (Hidden on small mobile to give room for area selector) */}
+          <div className="hidden sm:flex items-center gap-2 sm:gap-3 shrink-0">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30 text-[11px] pulse-ring">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               {t('brand.emergencyResponse')}
             </span>
             <a
               href={`tel:${brandInfo.hotline}`}
-              className="flex items-center gap-1 sm:gap-1.5 text-slate-300 hover:text-white font-medium transition-colors group"
+              className="flex items-center gap-1.5 text-slate-300 hover:text-white font-medium transition-colors group"
             >
               <Phone className="w-3.5 h-3.5 text-brand-blue group-hover:rotate-12 transition-transform shrink-0" />
-              <span className="text-[11px] sm:text-xs">
+              <span className="text-xs">
                 <span className="hidden md:inline">{t('brand.hotlineLabel')}: </span>
                 <strong className="text-white font-bold">{brandInfo.hotline}</strong>
               </span>
@@ -93,14 +93,14 @@ export default function Navbar() {
           </div>
 
           {/* Area Selector, Role Switcher & Language Switcher */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 ml-auto shrink-0">
-            {/* Area Dropdown */}
-            <div className="flex items-center gap-1 bg-slate-900/90 hover:bg-slate-800 px-2 py-0.5 sm:py-1 rounded-xl border border-slate-700/80 transition-colors shadow-inner">
+          <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2.5 w-full sm:w-auto">
+            {/* Area Dropdown (Full area name visible on mobile without ugly clipping) */}
+            <div className="flex items-center gap-1.5 bg-slate-900/90 hover:bg-slate-800 px-2.5 py-0.5 sm:py-1 rounded-xl border border-slate-700/80 transition-colors shadow-inner flex-1 sm:flex-initial min-w-0 max-w-[210px] sm:max-w-[240px]">
               <MapPin className="w-3 h-3 text-brand-blue shrink-0" />
               <select
                 value={selectedArea}
                 onChange={(e) => setSelectedArea(e.target.value)}
-                className="bg-transparent text-white font-bold text-[10px] sm:text-xs focus:outline-none cursor-pointer pr-1 max-w-[85px] sm:max-w-[170px] md:max-w-none truncate"
+                className="bg-transparent text-white font-bold text-[11px] sm:text-xs focus:outline-none cursor-pointer w-full truncate pr-1 leading-relaxed py-0.5"
               >
                 {dhakaAreas.map((area) => (
                   <option key={area.id} value={area.id} className="bg-slate-900 text-white">
@@ -111,7 +111,7 @@ export default function Navbar() {
             </div>
 
             {/* Language Switcher Pill */}
-            <div className="flex items-center bg-slate-900 rounded-xl p-0.5 border border-slate-700/80 shadow-inner">
+            <div className="flex items-center bg-slate-900 rounded-xl p-0.5 border border-slate-700/80 shadow-inner shrink-0">
               <button
                 type="button"
                 onClick={() => setLang('bn')}
@@ -140,7 +140,7 @@ export default function Navbar() {
 
             {/* User Auth State Pill (Dynamic Profile / Login Button) */}
             {customerUser ? (
-              <div className="flex items-center gap-1 bg-slate-900 px-2 py-0.5 sm:py-1 rounded-xl border border-slate-700/80 shadow-inner">
+              <div className="flex items-center gap-1 bg-slate-900 px-2 py-0.5 sm:py-1 rounded-xl border border-slate-700/80 shadow-inner shrink-0">
                 <Link
                   to={
                     customerUser.role === 'admin'
@@ -154,7 +154,7 @@ export default function Navbar() {
                   <div className="w-4 h-4 rounded-full bg-brand-blue text-white flex items-center justify-center text-[9px] font-black shrink-0">
                     {(customerUser.name || 'U').charAt(0).toUpperCase()}
                   </div>
-                  <span className="max-w-[55px] sm:max-w-[120px] truncate text-[10px] sm:text-[11px] font-bold">
+                  <span className="max-w-[50px] sm:max-w-[120px] truncate text-[10px] sm:text-[11px] font-bold">
                     {customerUser.name?.split(' ')[0] || 'প্রোফাইল'}
                   </span>
                   <span
@@ -186,7 +186,7 @@ export default function Navbar() {
             ) : (
               <Link
                 to="/account"
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl bg-gradient-to-r from-brand-blue to-brand-darkBlue hover:from-brand-darkBlue hover:to-slate-900 text-white font-bold text-[11px] shadow-sm transition-all active:scale-95 whitespace-nowrap shrink-0"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-brand-blue to-brand-darkBlue hover:from-brand-darkBlue hover:to-slate-900 text-white font-bold text-[11px] shadow-sm transition-all active:scale-95 whitespace-nowrap shrink-0"
               >
                 <User className="w-3 h-3 shrink-0" />
                 <span>{lang === 'bn' ? 'লগইন' : 'Login'}</span>
@@ -309,37 +309,38 @@ export default function Navbar() {
           </div>
 
           {/* Mobile Actions: Call & Hamburger */}
-          <div className="flex lg:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-1.5 shrink-0">
             <a
               href={`tel:${brandInfo.hotline}`}
-              className="p-2.5 rounded-xl bg-gradient-to-r from-brand-blue to-brand-darkBlue text-white shadow-sm glow-blue active:scale-95"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-brand-blue to-brand-darkBlue text-white shadow-sm glow-blue active:scale-95 text-xs font-bold whitespace-nowrap shrink-0"
               title={t('brand.call')}
             >
-              <PhoneCall className="w-4 h-4" />
+              <PhoneCall className="w-3.5 h-3.5 animate-pulse text-emerald-300" />
+              <span>{lang === 'bn' ? 'কল দিন' : 'Call'}</span>
             </a>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 rounded-xl text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 transition-colors"
+              className="p-2 rounded-xl text-slate-800 bg-slate-100 hover:bg-slate-200 active:scale-95 transition-colors border border-slate-200"
               aria-label="Toggle menu"
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {mobileMenuOpen ? <X className="w-5 h-5 text-slate-900" /> : <Menu className="w-5 h-5 text-slate-900" />}
             </button>
           </div>
         </div>
 
         {/* Mobile Search Bar Trigger */}
-        <div onClick={openSearchModal} className="mt-2.5 md:hidden cursor-pointer">
+        <div onClick={openSearchModal} className="mt-2 md:hidden cursor-pointer">
           <div className="relative w-full">
             <input
               type="text"
               readOnly
-              placeholder={t('nav.searchMobilePlaceholder')}
+              placeholder={lang === 'bn' ? 'কী সার্ভিস খুঁজছেন? যেমন: এসি, গাড়ি, ওষুধ...' : 'Search service, e.g., AC, car, medicine...'}
               value={searchQuery}
-              className="w-full pl-9 pr-16 py-2 bg-slate-50 text-slate-800 text-sm rounded-xl border border-slate-200 focus:outline-none cursor-pointer"
+              className="w-full pl-9 pr-14 py-2 bg-slate-50 hover:bg-white text-slate-800 text-xs rounded-xl border border-slate-200 focus:outline-none cursor-pointer shadow-xs transition-colors"
             />
-            <Search className="w-4 h-4 text-brand-blue absolute left-3 top-1/2 -translate-y-1/2" />
-            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-brand-blue bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-100 flex items-center gap-1">
-              {t('nav.searchAction')}
+            <Search className="w-3.5 h-3.5 text-brand-blue absolute left-3 top-1/2 -translate-y-1/2" />
+            <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-brand-blue bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-100">
+              {lang === 'bn' ? 'খুঁজুন' : 'Search'}
             </span>
           </div>
         </div>
@@ -347,7 +348,7 @@ export default function Navbar() {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white/98 backdrop-blur-md px-4 py-4 space-y-3 animate-fade-in shadow-2xl">
+        <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3 animate-fade-in shadow-2xl">
           {/* Mobile Current Area & Language Selector */}
           <div className="flex items-center justify-between gap-2 p-3 bg-brand-ice rounded-2xl border border-brand-blue/20">
             <div className="flex items-center gap-2 text-xs text-brand-darkBlue font-bold">

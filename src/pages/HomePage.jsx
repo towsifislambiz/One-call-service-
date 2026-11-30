@@ -190,15 +190,15 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-slate-50/70 pb-20">
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-sky-50/70 via-white to-slate-50/50 pt-8 sm:pt-12 pb-12 sm:pb-16 border-b border-slate-200/80">
+      <section className="relative overflow-hidden bg-gradient-to-b from-sky-50/70 via-white to-slate-50/50 pt-5 sm:pt-12 pb-6 sm:pb-16 border-b border-slate-200/80">
         {/* Subtle decorative glowing background shapes */}
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-sky-200/25 rounded-full blur-3xl pointer-events-none -z-0"></div>
         <div className="absolute top-20 right-10 w-96 h-96 bg-emerald-200/20 rounded-full blur-3xl pointer-events-none -z-0"></div>
 
         <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10 text-center sm:text-left">
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
               {/* Trust Badge */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white text-brand-darkBlue border border-sky-200 text-xs font-bold shadow-sm">
+              <div className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-white text-brand-darkBlue border border-sky-200 text-[11px] sm:text-xs font-bold shadow-xs">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
                 <span className="text-slate-700">
                   {siteHeadings?.heroTrustBadge || (isEn ? "Bangladesh's All-in-One On-Demand Platform" : 'বাংলাদেশের অল-ইন-ওয়ান অন-ডিমান্ড প্ল্যাটফর্ম')}
@@ -206,33 +206,36 @@ export default function HomePage() {
               </div>
 
               {/* Title */}
-              <div className="space-y-3">
-                <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-black text-slate-900 tracking-tight leading-[1.15]">
+              <div className="space-y-2 sm:space-y-3">
+                <h1 className="text-2xl sm:text-5xl lg:text-[54px] font-black text-slate-900 tracking-tight leading-tight sm:leading-[1.15]">
                   {siteHeadings?.heroHeading1 || (isEn ? 'Solved in One Call' : 'এক কলেই সমাধান')}! <br />
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-blue via-sky-600 to-emerald-600">
                     {siteHeadings?.heroHeading2 || (isEn ? 'Any Repair, Any Delivery' : 'যেকোনো মেরামত, যেকোনো ডেলিভারি')}
                   </span>
                 </h1>
-                <p className="text-sm sm:text-base text-slate-600 font-medium leading-relaxed max-w-xl">
+                <p className="hidden sm:block text-sm sm:text-base text-slate-600 font-medium leading-relaxed max-w-xl">
                   {siteHeadings?.heroSubHeading || t('hero.subHeading')}
+                </p>
+                <p className="sm:hidden text-xs text-slate-600 font-medium">
+                  {isEn ? 'Emergency repairs, vehicles & delivery across Cox\'s Bazar' : 'কক্সবাজারের যেকোনো জরুরি মেরামত, গাড়ি ও হোম সার্ভিস এক কলেই পৌঁছে যাবে'}
                 </p>
               </div>
 
-              {/* Quick Action Service Pills - Problem 1 Solved */}
-              <div className="space-y-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                  {isEn ? 'Direct Instant Booking:' : 'সরাসরি জনপ্রিয় সেবাসমূহ:'}
+              {/* Quick Action Service Pills */}
+              <div className="space-y-1.5 sm:space-y-2 pt-1">
+                <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                  {isEn ? 'Instant Booking:' : 'সরাসরি দ্রুত সেবা:'}
                 </span>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5 sm:gap-2 justify-center sm:justify-start">
                   <button
                     onClick={() =>
                       openBookingModal(
                         services.find((s) => s.id === 'home-electric-repair') || services[1]
                       )
                     }
-                    className="px-3.5 py-2 rounded-xl bg-sky-50 text-sky-900 text-xs font-bold border border-sky-200 shadow-sm hover:bg-sky-100 transition-all flex items-center gap-1.5 active:scale-95"
+                    className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-sky-50 text-sky-900 text-[11px] sm:text-xs font-bold border border-sky-200 shadow-xs hover:bg-sky-100 transition-all flex items-center gap-1 active:scale-95"
                   >
-                    <span>⚡ {isEn ? 'Electrician & Wiring' : 'জরুরি ইলেকট্রিশিয়ান ও ওয়্যারিং'}</span>
+                    <span>⚡ {isEn ? 'Electrician' : 'ইলেকট্রিশিয়ান'}</span>
                   </button>
                   <button
                     onClick={() =>
@@ -240,9 +243,9 @@ export default function HomePage() {
                         services.find((s) => s.id === 'emerg-medicine-express') || services[0]
                       )
                     }
-                    className="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-800 text-xs font-bold border border-rose-200 shadow-sm hover:bg-rose-100 transition-all flex items-center gap-1.5 active:scale-95"
+                    className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-rose-50 text-rose-800 text-[11px] sm:text-xs font-bold border border-rose-200 shadow-xs hover:bg-rose-100 transition-all flex items-center gap-1 active:scale-95"
                   >
-                    <span>💊 {isEn ? 'Emergency Meds (30m)' : 'জরুরি ওষুধ (৩০ মিনিট)'}</span>
+                    <span>💊 {isEn ? 'Medicine' : 'জরুরি ওষুধ'}</span>
                   </button>
                   <button
                     onClick={() =>
@@ -252,9 +255,9 @@ export default function HomePage() {
                           services[2]
                       )
                     }
-                    className="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200 shadow-sm hover:bg-emerald-100 transition-all flex items-center gap-1.5 active:scale-95"
+                    className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-emerald-50 text-emerald-800 text-[11px] sm:text-xs font-bold border border-emerald-200 shadow-xs hover:bg-emerald-100 transition-all flex items-center gap-1 active:scale-95"
                   >
-                    <span>🧺 {isEn ? 'Fresh Daily Grocery' : 'টাটকা কাঁচাবাজার'}</span>
+                    <span>🧺 {isEn ? 'Grocery' : 'কাঁচাবাজার'}</span>
                   </button>
                   <button
                     onClick={() =>
@@ -264,26 +267,26 @@ export default function HomePage() {
                           services[4]
                       )
                     }
-                    className="px-3.5 py-2 rounded-xl bg-purple-50 text-purple-800 text-xs font-bold border border-purple-200 shadow-sm hover:bg-purple-100 transition-all flex items-center gap-1.5 active:scale-95"
+                    className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-purple-50 text-purple-800 text-[11px] sm:text-xs font-bold border border-purple-200 shadow-xs hover:bg-purple-100 transition-all flex items-center gap-1 active:scale-95"
                   >
-                    <span>📦 {isEn ? 'Instant Parcel Delivery' : 'জরুরি পার্সেল ডেলিভারি'}</span>
+                    <span>📦 {isEn ? 'Parcel' : 'পার্সেল'}</span>
                   </button>
                 </div>
               </div>
 
               {/* CTAs */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
                 <a
                   href={`tel:${siteHeadings?.hotline || brandInfo.hotline}`}
-                  className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-brand-blue via-brand-darkBlue to-sky-700 hover:from-brand-darkBlue hover:to-brand-navy text-white font-black text-sm shadow-lg glow-blue hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2.5"
+                  className="w-full sm:w-auto px-6 py-3 sm:py-3.5 rounded-2xl bg-gradient-to-r from-brand-blue via-brand-darkBlue to-sky-700 hover:from-brand-darkBlue hover:to-brand-navy text-white font-black text-xs sm:text-sm shadow-md glow-blue hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2"
                 >
-                  <PhoneCall className="w-4 h-4 animate-bounce" />
+                  <PhoneCall className="w-4 h-4 animate-bounce text-emerald-300" />
                   <span>{isEn ? `Call Hotline: ${siteHeadings?.hotline || brandInfo.hotline}` : `সরাসরি কল দিন: ${siteHeadings?.hotline || brandInfo.hotline}`}</span>
                 </a>
 
                 <button
                   onClick={openCustomModal}
-                  className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold text-sm shadow-md glow-emerald hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2"
+                  className="hidden sm:flex px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold text-sm shadow-md glow-emerald hover:scale-[1.02] active:scale-95 transition-all items-center justify-center gap-2"
                 >
                   <Sparkles className="w-4 h-4 text-amber-300" />
                   <span>{t('hero.requestAnythingBtn')}</span>
@@ -387,22 +390,22 @@ export default function HomePage() {
       )}
 
       {/* 11 CORE SERVICE CATEGORIES (MOVED UP - 3D VIBRANT REDESIGN) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12 space-y-2.5">
-          <span className="text-xs font-black text-brand-blue uppercase tracking-widest bg-sky-50 px-4 py-1.5 rounded-full border border-sky-200/80 shadow-xs inline-block">
+      <section className="max-w-7xl mx-auto px-3.5 sm:px-6 py-6 sm:py-14">
+        <div className="text-center max-w-2xl mx-auto mb-4 sm:mb-12 space-y-1.5 sm:space-y-2.5">
+          <span className="text-[10px] sm:text-xs font-black text-brand-blue uppercase tracking-widest bg-sky-50 px-3 py-1 sm:px-4 sm:py-1.5 rounded-full border border-sky-200/80 shadow-xs inline-block">
             {isEn ? 'SERVICE CATALOG • 24/7 ON-DEMAND' : 'আমাদের সেবাসমূহ • SERVICE CATALOG'}
           </span>
-          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+          <h2 className="text-xl sm:text-4xl font-black text-slate-900 tracking-tight">
             {siteHeadings?.categoriesTitle || (isEn ? '11 Core Service Categories' : '১১টি প্রধান সার্ভিস ক্যাটাগরি')}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 font-medium">
+          <p className="text-[11px] sm:text-sm text-slate-600 font-medium">
             {siteHeadings?.categoriesSubtitle || (isEn
               ? 'Click any category to book a service or call our 24/7 hotline'
               : 'যেকোনো ক্যাটাগরিতে ক্লিক করে নির্দিষ্ট সেবা বুকিং করুন অথবা সরাসরি আমাদের কল দিন')}
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-5">
           {categories.map((cat) => {
             const tags = categoryTags[cat.id] || (isEn ? ['Fast Delivery', 'Verified'] : ['দ্রুত ডেলিভারি', 'নিরাপদ সেবা']);
             const style = CATEGORY_3D_STYLES[cat.id] || {
@@ -417,25 +420,25 @@ export default function HomePage() {
               <Link
                 key={cat.id}
                 to={`/category/${cat.id}`}
-                className={`group relative bg-gradient-to-b from-white via-white to-slate-50/70 rounded-3xl p-3.5 sm:p-5 border border-slate-200/90 ${style.borderGlow} shadow-[0_8px_20px_-4px_rgba(15,23,42,0.06),0_4px_6px_-2px_rgba(15,23,42,0.03)] hover:shadow-[0_20px_35px_-8px_rgba(15,23,42,0.16),0_10px_15px_-4px_rgba(15,23,42,0.08)] hover:-translate-y-2 hover:scale-[1.015] active:scale-[0.98] transition-all duration-300 flex flex-col justify-between overflow-hidden`}
+                className={`group relative bg-gradient-to-b from-white via-white to-slate-50/70 rounded-2xl sm:rounded-3xl p-3 sm:p-5 border border-slate-200/90 ${style.borderGlow} shadow-[0_4px_12px_-2px_rgba(15,23,42,0.05)] sm:shadow-[0_8px_20px_-4px_rgba(15,23,42,0.06)] hover:shadow-xl hover:-translate-y-1.5 active:scale-[0.98] transition-all duration-300 flex flex-col justify-between overflow-hidden`}
               >
                 {/* Accent Top 3D Gradient Line */}
                 <div
-                  className={`absolute top-0 left-0 right-0 h-1.5 opacity-90 group-hover:h-2 transition-all ${style.accent}`}
+                  className={`absolute top-0 left-0 right-0 h-1 sm:h-1.5 opacity-90 group-hover:h-2 transition-all ${style.accent}`}
                 ></div>
 
                 <div>
                   {/* 3D Embossed Icon & Badge */}
-                  <div className="flex items-start justify-between gap-1.5 sm:gap-2 mb-3 sm:mb-3.5">
+                  <div className="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-3.5">
                     <div
-                      className={`w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br ${style.gradient} ${style.shadow} shadow-lg ring-2 ring-white/70 ring-inset flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-2 shrink-0`}
+                      className={`w-10 h-10 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl bg-gradient-to-br ${style.gradient} ${style.shadow} shadow-md sm:shadow-lg ring-1 sm:ring-2 ring-white/70 ring-inset flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-2 shrink-0`}
                     >
-                      <IconRenderer name={cat.iconName} className="w-6 h-6 sm:w-8 sm:h-8 text-white drop-shadow-md" />
+                      <IconRenderer name={cat.iconName} className="w-5 h-5 sm:w-8 sm:h-8 text-white drop-shadow-md" />
                     </div>
 
                     {cat.badge && (
                       <span
-                        className={`text-[9px] sm:text-[11px] font-black px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full whitespace-nowrap shrink-0 border shadow-xs transition-transform group-hover:scale-105 ${style.badgeBg}`}
+                        className={`text-[8px] sm:text-[11px] font-black px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-full whitespace-nowrap shrink-0 border shadow-xs transition-transform group-hover:scale-105 ${style.badgeBg}`}
                       >
                         {getCategoryBadge(cat)}
                       </span>
@@ -443,13 +446,13 @@ export default function HomePage() {
                   </div>
 
                   {/* Category Name - Larger, bold Bengali text */}
-                  <h3 className="font-black text-slate-900 text-sm sm:text-base lg:text-lg group-hover:text-brand-blue transition-colors leading-snug">
+                  <h3 className="font-black text-slate-900 text-xs sm:text-base lg:text-lg group-hover:text-brand-blue transition-colors leading-snug">
                     {getCategoryName(cat)}
                   </h3>
-                  <p className="text-[10px] sm:text-xs text-slate-400 font-bold mt-0.5 uppercase tracking-wider line-clamp-1">
+                  <p className="hidden sm:block text-[10px] sm:text-xs text-slate-400 font-bold mt-0.5 uppercase tracking-wider line-clamp-1">
                     {isEn ? cat.name : cat.name}
                   </p>
-                  <p className="text-xs sm:text-[13px] text-slate-600 mt-2 line-clamp-2 leading-relaxed font-medium">
+                  <p className="hidden sm:block text-xs sm:text-[13px] text-slate-600 mt-2 line-clamp-2 leading-relaxed font-medium">
                     {getCategoryTagline(cat)}
                   </p>
 
@@ -467,13 +470,13 @@ export default function HomePage() {
                 </div>
 
                 {/* Footer of Card */}
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm font-black text-slate-700 group-hover:text-brand-blue transition-colors">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <div className="mt-2.5 sm:mt-4 pt-2 sm:pt-3 border-t border-slate-100 flex items-center justify-between text-[10px] sm:text-sm font-black text-slate-700 group-hover:text-brand-blue transition-colors">
+                  <span className="flex items-center gap-1 sm:gap-1.5">
+                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                     {cat.servicesCount} {t('categories.servicesCount')}
                   </span>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-100 text-slate-600 group-hover:bg-gradient-to-r group-hover:from-brand-blue group-hover:to-brand-darkBlue group-hover:text-white shadow-xs group-hover:shadow-md flex items-center justify-center transition-all duration-300">
-                    <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-slate-100 text-slate-600 group-hover:bg-gradient-to-r group-hover:from-brand-blue group-hover:to-brand-darkBlue group-hover:text-white shadow-xs group-hover:shadow-md flex items-center justify-center transition-all duration-300">
+                    <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </div>
               </Link>
@@ -483,44 +486,44 @@ export default function HomePage() {
           {/* 12th Card: HERO FEATURE — Request Anything (3D Glow Card) */}
           <div
             onClick={openCustomModal}
-            className="group relative bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 rounded-3xl p-3.5 sm:p-5 text-white shadow-xl shadow-emerald-950/20 hover:shadow-2xl hover:shadow-emerald-600/30 hover:scale-[1.02] hover:-translate-y-2 active:scale-[0.98] transition-all duration-300 cursor-pointer flex flex-col justify-between overflow-hidden border border-emerald-400/30"
+            className="group relative bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 rounded-2xl sm:rounded-3xl p-3 sm:p-5 text-white shadow-md sm:shadow-xl hover:shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 cursor-pointer flex flex-col justify-between overflow-hidden border border-emerald-400/30"
           >
             {/* Top 3D accent */}
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-300 via-emerald-300 to-teal-200"></div>
+            <div className="absolute top-0 left-0 right-0 h-1 sm:h-1.5 bg-gradient-to-r from-amber-300 via-emerald-300 to-teal-200"></div>
 
             <div>
-              <div className="flex items-start justify-between gap-1.5 sm:gap-2 mb-3 sm:mb-3.5">
-                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-white/20 backdrop-blur-md ring-2 ring-white/50 ring-inset shadow-lg shadow-emerald-950/40 flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 shrink-0">
+              <div className="flex items-start justify-between gap-1.5 sm:gap-2 mb-2 sm:mb-3.5">
+                <div className="w-10 h-10 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl bg-white/20 backdrop-blur-md ring-1 sm:ring-2 ring-white/50 ring-inset shadow-md flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 shrink-0">
                   <Sparkles
-                    className="w-6 h-6 sm:w-8 sm:h-8 text-amber-300 animate-spin"
+                    className="w-5 h-5 sm:w-8 sm:h-8 text-amber-300 animate-spin"
                     style={{ animationDuration: '6s' }}
                   />
                 </div>
-                <span className="text-[9px] sm:text-[11px] font-black uppercase tracking-wider text-amber-200 bg-emerald-950/60 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full border border-amber-400/40 shadow-xs">
-                  {isEn ? 'Core Feature' : 'কোর সুবিধা'}
+                <span className="text-[8px] sm:text-[11px] font-black uppercase tracking-wider text-amber-200 bg-emerald-950/60 px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-full border border-amber-400/40 shadow-xs">
+                  {isEn ? 'Core' : 'কোর'}
                 </span>
               </div>
 
-              <h3 className="font-black text-sm sm:text-base lg:text-lg leading-snug text-white">
-                {isEn ? <>Can't Find? <br />Request Anything</> : <>খুঁজে পাননি? <br />যেকোনো কিছু চেয়ে নিন</>}
+              <h3 className="font-black text-xs sm:text-base lg:text-lg leading-snug text-white">
+                {isEn ? <>Can't Find? <br className="hidden sm:inline" />Request Anything</> : <>খুঁজে পাননি? <br className="hidden sm:inline" />যেকোনো কিছু চান</>}
               </h3>
-              <p className="text-[10px] sm:text-xs text-emerald-200/80 font-bold mt-0.5 uppercase tracking-wider">
+              <p className="hidden sm:block text-[10px] sm:text-xs text-emerald-200/80 font-bold mt-0.5 uppercase tracking-wider">
                 {isEn ? 'Custom On-Demand' : 'কাস্টম অন-ডিমান্ড'}
               </p>
-              <p className="text-xs sm:text-[13px] text-emerald-100 mt-2 line-clamp-2 leading-relaxed font-medium">
+              <p className="hidden sm:block text-xs sm:text-[13px] text-emerald-100 mt-2 line-clamp-2 leading-relaxed font-medium">
                 {isEn
                   ? 'Tell us your unique need, we will arrange it with an upfront transparent quotation.'
                   : 'আপনার বিশেষ কোনো কাজের কথা লিখুন, আমরা কোটেশনসহ দ্রুত ব্যবস্থা করে দেব।'}
               </p>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-xs sm:text-sm font-black text-amber-300">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-                {isEn ? 'Custom Request' : 'কাস্টম রিকুয়েস্ট'}
+            <div className="mt-2.5 sm:mt-4 pt-2 sm:pt-3 border-t border-white/20 flex items-center justify-between text-[10px] sm:text-sm font-black text-amber-300">
+              <span className="flex items-center gap-1 sm:gap-1.5">
+                <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-400 animate-ping"></span>
+                {isEn ? 'Custom' : 'কাস্টম'}
               </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/20 group-hover:bg-amber-400 group-hover:text-slate-900 text-white shadow-xs flex items-center justify-center transition-all duration-300">
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-white/20 group-hover:bg-amber-400 group-hover:text-slate-900 text-white shadow-xs flex items-center justify-center transition-all duration-300">
+                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-0.5 transition-transform" />
               </div>
             </div>
           </div>
@@ -528,38 +531,38 @@ export default function HomePage() {
       </section>
 
       {/* TRUST STATS & LIVE INSTANT COST ESTIMATOR (MOVED BELOW 11 CATEGORIES - Problem 2 Solved) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        {/* Trust Counters Banner */}
-        <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl mb-8 border border-slate-800 relative overflow-hidden">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+        {/* Trust Counters Banner (Responsive 3-Col on Mobile) */}
+        <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-8 text-white shadow-lg sm:shadow-xl mb-6 sm:mb-8 border border-slate-800 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-80 h-80 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-slate-800 text-center relative z-10">
-            <div className="pt-2 md:pt-0">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-sky-500/20 text-sky-400 mb-3 border border-sky-400/30">
-                <CheckCircle className="w-6 h-6" />
+          <div className="grid grid-cols-3 gap-2 sm:gap-6 divide-x divide-slate-800 text-center relative z-10">
+            <div>
+              <div className="inline-flex items-center justify-center w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-sky-500/20 text-sky-400 mb-1.5 sm:mb-3 border border-sky-400/30">
+                <CheckCircle className="w-4 h-4 sm:w-6 sm:h-6" />
               </div>
-              <h4 className="text-2xl sm:text-3xl font-black text-white">{isEn ? '12,500+' : '১২,৫০০+'}</h4>
-              <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1">
-                {isEn ? 'Successful Services Completed' : 'সফল সেবা সম্পন্ন'}
+              <h4 className="text-base sm:text-3xl font-black text-white">{isEn ? '12.5k+' : '১২.৫হাজার+'}</h4>
+              <p className="text-[10px] sm:text-sm text-slate-300 font-medium mt-0.5 sm:mt-1">
+                {isEn ? 'Completed' : 'সম্পন্ন কাজ'}
               </p>
             </div>
-            <div className="pt-4 md:pt-0">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 mb-3 border border-amber-400/30">
-                <Star className="w-6 h-6 fill-amber-400 text-amber-400" />
+            <div>
+              <div className="inline-flex items-center justify-center w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-500/20 text-amber-400 mb-1.5 sm:mb-3 border border-amber-400/30">
+                <Star className="w-4 h-4 sm:w-6 sm:h-6 fill-amber-400 text-amber-400" />
               </div>
-              <h4 className="text-2xl sm:text-3xl font-black text-white flex items-center justify-center gap-1.5">
+              <h4 className="text-base sm:text-3xl font-black text-white flex items-center justify-center gap-1">
                 {isEn ? '4.9 / 5' : '৪.৯ / ৫'}
               </h4>
-              <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1">
-                {isEn ? 'Verified Customer Satisfaction' : 'গ্রাহক সন্তুষ্টি (২,৪০০+ রিভিউ)'}
+              <p className="text-[10px] sm:text-sm text-slate-300 font-medium mt-0.5 sm:mt-1">
+                {isEn ? 'Rating' : 'গ্রাহক সন্তুষ্টি'}
               </p>
             </div>
-            <div className="pt-4 md:pt-0">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 mb-3 border border-emerald-400/30">
-                <ShieldCheck className="w-6 h-6" />
+            <div>
+              <div className="inline-flex items-center justify-center w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-500/20 text-emerald-400 mb-1.5 sm:mb-3 border border-emerald-400/30">
+                <ShieldCheck className="w-4 h-4 sm:w-6 sm:h-6" />
               </div>
-              <h4 className="text-2xl sm:text-3xl font-black text-white">{isEn ? '350+' : '৩৫০+'}</h4>
-              <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1">
-                {isEn ? 'Verified Background-Checked Experts' : 'ভেরিফাইড এক্সপার্ট ও টেকনিশিয়ান'}
+              <h4 className="text-base sm:text-3xl font-black text-white">{isEn ? '350+' : '৩৫০+'}</h4>
+              <p className="text-[10px] sm:text-sm text-slate-300 font-medium mt-0.5 sm:mt-1">
+                {isEn ? 'Experts' : 'টেকনিশিয়ান'}
               </p>
             </div>
           </div>

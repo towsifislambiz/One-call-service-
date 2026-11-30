@@ -579,7 +579,7 @@ export default function CustomerAccountPage() {
                         }`}
                       >
                         <User className="w-3.5 h-3.5" />
-                        <span>{lang === 'bn' ? 'লগইন করুন (Sign In)' : 'Sign In'}</span>
+                        <span>{lang === 'bn' ? 'লগইন' : 'Sign In'}</span>
                       </button>
                       <button
                         type="button"
@@ -594,13 +594,13 @@ export default function CustomerAccountPage() {
                         }`}
                       >
                         <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                        <span>{lang === 'bn' ? 'নতুন অ্যাকাউন্ট (Sign Up)' : 'Create Account'}</span>
+                        <span>{lang === 'bn' ? 'রেজিস্ট্রেশন' : 'Register'}</span>
                       </button>
                     </div>
 
                     {/* Header info */}
                     <div className="text-center space-y-1">
-                      <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+                      <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                         {authMode === 'login'
                           ? (lang === 'bn' ? 'গ্রাহক অ্যাকাউন্টে লগইন' : 'Customer Sign In')
                           : (lang === 'bn' ? 'নতুন গ্রাহক অ্যাকাউন্ট তৈরি' : 'Create Customer Account')}
@@ -618,10 +618,10 @@ export default function CustomerAccountPage() {
                         type="button"
                         onClick={handleGoogleSignIn}
                         disabled={isSubmitting}
-                        className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-slate-300 text-slate-800 font-bold text-sm shadow-sm hover:shadow transition-all flex items-center justify-center gap-3 active:scale-[0.98] disabled:opacity-50"
+                        className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-800 font-bold text-xs sm:text-sm shadow-xs hover:shadow transition-all flex items-center justify-center gap-2.5 active:scale-[0.98] disabled:opacity-50"
                       >
                         {/* Official Google 'G' SVG Logo */}
-                        <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                        <svg className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" viewBox="0 0 24 24">
                           <path
                             fill="#4285F4"
                             d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -642,7 +642,7 @@ export default function CustomerAccountPage() {
                         <span>
                           {isSubmitting
                             ? (lang === 'bn' ? 'সংযোগ হচ্ছে...' : 'Connecting...')
-                            : (lang === 'bn' ? 'Google একাউন্ট দিয়ে ১-ক্লিকে প্রবেশ করুন' : 'Continue with Google')}
+                            : (lang === 'bn' ? 'Google দিয়ে সরাসরি প্রবেশ' : 'Continue with Google')}
                         </span>
                       </button>
                     </div>
@@ -929,37 +929,31 @@ export default function CustomerAccountPage() {
                       </form>
                     )}
 
-                    {/* Bottom Technician / Partner Access Callout Card */}
-                    <div className="mt-5 p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-amber-500/15 border border-amber-200/90 shadow-sm text-center space-y-3">
-                      <div className="flex items-center justify-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-700 flex items-center justify-center shrink-0">
-                          <Briefcase className="w-3.5 h-3.5" />
-                        </div>
-                        <p className="text-xs font-bold text-amber-950">
-                          {lang === 'bn' ? 'সার্ভিস টেকনিশিয়ান বা পার্টনার হিসেবে যুক্ত হতে চান?' : 'Want to join as a Technician or Partner?'}
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+                    {/* Bottom Technician / Partner Access Link */}
+                    <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+                      <span className="text-[11px] font-medium text-slate-600">
+                        {lang === 'bn' ? 'সার্ভিস টেকনিশিয়ান হিসেবে কাজ করতে চান?' : 'Want to join as a Technician?'}
+                      </span>
+                      <div className="flex items-center gap-2.5">
                         <button
                           type="button"
                           onClick={() => setIsStaffModalOpen(true)}
-                          className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-xs shadow-md shadow-amber-500/20 hover:shadow-lg transition-all flex items-center justify-center gap-1.5 active:scale-95"
+                          className="font-bold text-amber-600 hover:text-amber-700 hover:underline flex items-center gap-1 active:scale-95 text-xs"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
-                          <span>{lang === 'bn' ? 'স্টাফ রেজিস্ট্রেশন করুন (৩ ধাপ)' : 'Staff Application (3 Steps)'}</span>
+                          <Sparkles className="w-3 h-3 text-amber-500" />
+                          <span>{lang === 'bn' ? 'আবেদন করুন' : 'Apply Now'}</span>
                         </button>
-
+                        <span className="text-slate-300">|</span>
                         <button
                           type="button"
                           onClick={() => {
                             setUserType('staff');
                             setAuthError('');
                           }}
-                          className="w-full py-2.5 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md shadow-slate-900/10 hover:shadow-lg transition-all flex items-center justify-center gap-1.5 active:scale-95 border border-slate-700"
+                          className="font-bold text-slate-700 hover:text-slate-900 hover:underline flex items-center gap-1 active:scale-95 text-xs"
                         >
-                          <Briefcase className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          <span>{lang === 'bn' ? 'স্টাফ পোর্টাল লগইন' : 'Staff Portal Login'}</span>
+                          <Briefcase className="w-3 h-3 text-slate-500" />
+                          <span>{lang === 'bn' ? 'স্টাফ লগইন' : 'Staff Login'}</span>
                         </button>
                       </div>
                     </div>
@@ -1087,9 +1081,9 @@ export default function CustomerAccountPage() {
               </div>
 
               {/* Bottom Security Assurance */}
-              <div className="pt-3 mt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] text-slate-400">
+              <div className="pt-2.5 mt-2 border-t border-slate-100 flex items-center justify-center gap-1.5 text-[10px] text-slate-400">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                <span>{lang === 'bn' ? '২৫৬-বিট SSL এনক্রিপ্ট ও ফায়ারবেস সুরক্ষিত | ১০০% ডাটা প্রাইভেসি' : '256-bit SSL Encrypted & Firebase Protected | 100% Data Privacy'}</span>
+                <span>{lang === 'bn' ? 'নিরাপদ ও এনক্রিপ্টেড ডাটা সুরক্ষা' : 'Secure & Encrypted Protection'}</span>
               </div>
             </div>
           </div>
