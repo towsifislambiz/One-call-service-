@@ -256,18 +256,6 @@ export default function CategoryPage() {
                       {getServiceDesc(service)}
                     </p>
 
-                    {/* Features checklist */}
-                    <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
-                      <div className="flex items-center gap-1.5 text-emerald-700 font-medium">
-                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>{lang === 'bn' ? '১০০% ভেরিফাইড টেকনিশিয়ান' : '100% Verified Technician'}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-emerald-700 font-medium">
-                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>{lang === 'bn' ? '৭ দিনের সার্ভিস ওয়ারেন্টি গ্যারান্টি' : '7 Days Service Warranty Guarantee'}</span>
-                      </div>
-                    </div>
-
                     {/* Meta info */}
                     <div className="flex items-center gap-4 mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500">
                       <span className="flex items-center gap-1 text-amber-500 font-bold">

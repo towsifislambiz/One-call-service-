@@ -41,6 +41,19 @@ const ServiceContext = createContext();
 
 const STORAGE_PREFIX = 'ocs_v2_';
 
+export const DEFAULT_SITE_HEADINGS = {
+  heroHeading1: 'এক কলেই সমাধান',
+  heroHeading2: 'যেকোনো মেরামত, যেকোনো ডেলিভারি',
+  heroSubHeading: 'এসি, ফ্রিজ, বাইক-কার মেরামত থেকে শুরু করে জরুরি ওষুধ, কাঁচাবাজার, হোম শিফটিং বা যেকোনো বৈধ পার্সেল ডেলিভারি—এক কলেই দক্ষ টেকনিশিয়ান পৌঁছে যাবে আপনার দোরগোড়ায়।',
+  heroTrustBadge: 'বাংলাদেশের অল-ইন-ওয়ান অন-ডিমান্ড প্ল্যাটফর্ম',
+  categoriesTitle: '১১টি প্রধান সার্ভিস ক্যাটাগরি',
+  categoriesSubtitle: 'যেকোনো ক্যাটাগরিতে ক্লিক করে নির্দিষ্ট সেবা বুকিং করুন অথবা সরাসরি আমাদের কল দিন',
+  emergencyTitle: 'হঠাৎ বিপদে পড়লে? এক কলেই টিম রেডি!',
+  emergencySubtitle: 'মধ্যরাতে জরুরি প্রেসক্রিপশন ওষুধ, মাঝরাস্তায় বাইক/গাড়ির চাকা পাংচার কিংবা ঘরের মেইন সুইচের শর্ট সার্কিট—দেরি না করে সরাসরি আমাদের জরুরি হটলাইনে কল দিন।',
+  hotline: '01869544724',
+  promoBanner: '🎉 নতুন গ্রাহকদের জন্য প্রথম অর্ডারে ৫০ টাকা ছাড়! প্রমো কোড: ONECALL50',
+};
+
 function loadStorage(key, fallback) {
   try {
     const saved = localStorage.getItem(STORAGE_PREFIX + key);
@@ -113,6 +126,41 @@ export function ServiceProvider({ children }) {
   const [promoBanner, setPromoBanner] = useState(() =>
     loadStorage('promo_banner', BRAND_INFO.promoBanner)
   );
+
+  const [siteHeadings, setSiteHeadings] = useState(() =>
+    loadStorage('site_headings', DEFAULT_SITE_HEADINGS)
+  );
+
+  const [brandInfo, setBrandInfo] = useState(() => {
+    const saved = loadStorage('site_headings', DEFAULT_SITE_HEADINGS);
+    return {
+      ...BRAND_INFO,
+      hotline: saved.hotline || BRAND_INFO.hotline,
+      promoBanner: saved.promoBanner || BRAND_INFO.promoBanner,
+    };
+  });
+
+  const updateSiteHeadings = (newHeadings) => {
+    setSiteHeadings((prev) => {
+      const updated = { ...prev, ...newHeadings };
+      try {
+        localStorage.setItem(STORAGE_PREFIX + 'site_headings', JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
+    if (newHeadings.promoBanner) {
+      setPromoBanner(newHeadings.promoBanner);
+      try {
+        localStorage.setItem(STORAGE_PREFIX + 'promo_banner', JSON.stringify(newHeadings.promoBanner));
+      } catch (e) {}
+    }
+    setBrandInfo((prevB) => ({
+      ...prevB,
+      hotline: newHeadings.hotline || prevB.hotline,
+      promoBanner: newHeadings.promoBanner || prevB.promoBanner,
+    }));
+    addToast('হেডিং ও সাইট কনটেন্ট সফলভাবে আপডেট করা হয়েছে!', 'success');
+  };
   const [customerUser, setCustomerUser] = useState(() => loadStorage('customer_user', null));
 
   const [customRequests, setCustomRequests] = useState(() =>
@@ -1020,14 +1068,22 @@ export function ServiceProvider({ children }) {
     setCoupons(INITIAL_COUPONS);
     setReviews(INITIAL_REVIEWS);
     setPromoBanner(BRAND_INFO.promoBanner);
+    setSiteHeadings(DEFAULT_SITE_HEADINGS);
+    setBrandInfo(BRAND_INFO);
     setSelectedArea('kolatoli');
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'site_headings', JSON.stringify(DEFAULT_SITE_HEADINGS));
+    } catch (e) {}
     addToast('সকল ডাটা সফলভাবে ডেমো অবস্থায় রিসেট করা হয়েছে!', 'info');
   };
 
   return (
     <ServiceContext.Provider
       value={{
-        brandInfo: BRAND_INFO,
+        brandInfo,
+        siteHeadings,
+        updateSiteHeadings,
+        DEFAULT_SITE_HEADINGS,
         lang,
         setLang,
         toggleLang,

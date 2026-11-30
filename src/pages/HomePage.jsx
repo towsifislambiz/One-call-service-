@@ -160,6 +160,7 @@ export default function HomePage() {
     openSearchModal,
     searchQuery,
     setSearchQuery,
+    siteHeadings,
   } = useService();
 
   const isEn = lang === 'en';
@@ -194,28 +195,26 @@ export default function HomePage() {
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-sky-200/25 rounded-full blur-3xl pointer-events-none -z-0"></div>
         <div className="absolute top-20 right-10 w-96 h-96 bg-emerald-200/20 rounded-full blur-3xl pointer-events-none -z-0"></div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            {/* Left Column: Headlines & Quick Action Pills */}
-            <div className="lg:col-span-7 space-y-6">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10 text-center sm:text-left">
+          <div className="space-y-6">
               {/* Trust Badge */}
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white text-brand-darkBlue border border-sky-200 text-xs font-bold shadow-sm">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
                 <span className="text-slate-700">
-                  {isEn ? "Bangladesh's All-in-One On-Demand Platform" : 'বাংলাদেশের অল-ইন-ওয়ান অন-ডিমান্ড প্ল্যাটফর্ম'}
+                  {siteHeadings?.heroTrustBadge || (isEn ? "Bangladesh's All-in-One On-Demand Platform" : 'বাংলাদেশের অল-ইন-ওয়ান অন-ডিমান্ড প্ল্যাটফর্ম')}
                 </span>
               </div>
 
               {/* Title */}
               <div className="space-y-3">
                 <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-black text-slate-900 tracking-tight leading-[1.15]">
-                  {t('hero.mainHeadingPart1')}! <br />
+                  {siteHeadings?.heroHeading1 || (isEn ? 'Solved in One Call' : 'এক কলেই সমাধান')}! <br />
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-blue via-sky-600 to-emerald-600">
-                    {t('hero.mainHeadingPart2')}
+                    {siteHeadings?.heroHeading2 || (isEn ? 'Any Repair, Any Delivery' : 'যেকোনো মেরামত, যেকোনো ডেলিভারি')}
                   </span>
                 </h1>
                 <p className="text-sm sm:text-base text-slate-600 font-medium leading-relaxed max-w-xl">
-                  {t('hero.subHeading')}
+                  {siteHeadings?.heroSubHeading || t('hero.subHeading')}
                 </p>
               </div>
 
@@ -275,11 +274,11 @@ export default function HomePage() {
               {/* CTAs */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                 <a
-                  href={`tel:${brandInfo.hotline}`}
+                  href={`tel:${siteHeadings?.hotline || brandInfo.hotline}`}
                   className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-brand-blue via-brand-darkBlue to-sky-700 hover:from-brand-darkBlue hover:to-brand-navy text-white font-black text-sm shadow-lg glow-blue hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2.5"
                 >
                   <PhoneCall className="w-4 h-4 animate-bounce" />
-                  <span>{isEn ? `Call Hotline: ${brandInfo.hotline}` : `সরাসরি কল দিন: ${brandInfo.hotline}`}</span>
+                  <span>{isEn ? `Call Hotline: ${siteHeadings?.hotline || brandInfo.hotline}` : `সরাসরি কল দিন: ${siteHeadings?.hotline || brandInfo.hotline}`}</span>
                 </a>
 
                 <button
@@ -290,93 +289,6 @@ export default function HomePage() {
                   <span>{t('hero.requestAnythingBtn')}</span>
                 </button>
               </div>
-            </div>
-
-            {/* Right Column (Desktop Showcase): Instant Dispatch & Search Hub */}
-            <div className="lg:col-span-5">
-              <div className="relative">
-                <div className="absolute -inset-1.5 bg-gradient-to-r from-brand-blue via-sky-500 to-emerald-500 rounded-3xl blur-lg opacity-35"></div>
-
-                <div className="relative bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5">
-                  {/* Status Indicator */}
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></div>
-                      <span className="text-xs font-black text-slate-800">
-                        {isEn ? "Cox's Bazar 24/7 Live Squad" : 'কক্সবাজার ২৪/৭ লাইভ স্কোয়াড'}
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-sky-50 text-brand-blue border border-sky-200">
-                      {isEn ? '30-45 Min Avg Arrival' : '৩০-৪৫ মিনিটে উপস্থিতি'}
-                    </span>
-                  </div>
-
-                  {/* Search Launcher */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 block">
-                      {isEn ? 'What service do you need right now?' : 'আপনার কী সার্ভিস প্রয়োজন?'}
-                    </label>
-                    <div
-                      onClick={openSearchModal}
-                      className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-50 hover:bg-sky-50/60 border border-slate-200 text-slate-400 hover:text-slate-600 cursor-pointer transition-all shadow-inner"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <Search className="w-4 h-4 text-brand-blue" />
-                        <span className="text-xs font-medium text-slate-500">
-                          {isEn ? 'Search AC, Plumber, Medicine, Parcel...' : 'খুঁজুন এসি, ইলেকট্রিক, ওষুধ, বাজার, পার্সেল...'}
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-black bg-brand-blue text-white px-2.5 py-1 rounded-lg shadow-xs">
-                        {isEn ? 'Search' : 'সার্চ'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* 24/7 Hotline Direct Card */}
-                  <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 rounded-2xl p-4 text-white flex items-center justify-between gap-3 shadow-lg">
-                    <div className="space-y-0.5">
-                      <span className="text-[10px] font-bold text-amber-300 flex items-center gap-1">
-                        <PhoneCall className="w-3 h-3" /> {isEn ? 'Direct Dispatch Hotline' : 'জরুরি ডিসপ্যাচ হটলাইন'}
-                      </span>
-                      <a
-                        href={`tel:${brandInfo.hotline}`}
-                        className="text-lg sm:text-xl font-black text-white hover:text-sky-300 transition-colors block tracking-wide"
-                      >
-                        {brandInfo.hotline}
-                      </a>
-                    </div>
-                    <a
-                      href={`tel:${brandInfo.hotline}`}
-                      className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs shadow-md glow-emerald transition-all active:scale-95 shrink-0"
-                    >
-                      {isEn ? 'Call Now' : 'কল করুন'}
-                    </a>
-                  </div>
-
-                  {/* 3 Value Pillars */}
-                  <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                      <ShieldCheck className="w-4 h-4 text-brand-blue mx-auto mb-1" />
-                      <span className="text-[10px] font-bold text-slate-700 block leading-tight">
-                        {isEn ? '100% Verified' : 'ভেরিফাইড এক্সপার্ট'}
-                      </span>
-                    </div>
-                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                      <Award className="w-4 h-4 text-amber-500 mx-auto mb-1" />
-                      <span className="text-[10px] font-bold text-slate-700 block leading-tight">
-                        {isEn ? 'Guaranteed' : 'মানিব্যাক গ্যারান্টি'}
-                      </span>
-                    </div>
-                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                      <Clock className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
-                      <span className="text-[10px] font-bold text-slate-700 block leading-tight">
-                        {isEn ? 'Pay Post Work' : 'কাজের পর পেমেন্ট'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </section>
@@ -481,12 +393,12 @@ export default function HomePage() {
             {isEn ? 'SERVICE CATALOG • 24/7 ON-DEMAND' : 'আমাদের সেবাসমূহ • SERVICE CATALOG'}
           </span>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            {isEn ? '11 Core Service Categories' : '১১টি প্রধান সার্ভিস ক্যাটাগরি'}
+            {siteHeadings?.categoriesTitle || (isEn ? '11 Core Service Categories' : '১১টি প্রধান সার্ভিস ক্যাটাগরি')}
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 font-medium">
-            {isEn
+            {siteHeadings?.categoriesSubtitle || (isEn
               ? 'Click any category to book a service or call our 24/7 hotline'
-              : 'যেকোনো ক্যাটাগরিতে ক্লিক করে নির্দিষ্ট সেবা বুকিং করুন অথবা সরাসরি আমাদের কল দিন'}
+              : 'যেকোনো ক্যাটাগরিতে ক্লিক করে নির্দিষ্ট সেবা বুকিং করুন অথবা সরাসরি আমাদের কল দিন')}
           </p>
         </div>
 
@@ -857,12 +769,12 @@ export default function HomePage() {
                 <span>{isEn ? '24/7 Emergency Dispatch Squad' : '২৪/৭ ইমারজেন্সি ডিসপ্যাচ স্কোয়াড'}</span>
               </div>
               <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black leading-snug">
-                {isEn ? 'Sudden Emergency? Team Dispatched in One Call!' : 'হঠাৎ বিপদে পড়লে? এক কলেই টিম রেডি!'}
+                {siteHeadings?.emergencyTitle || (isEn ? 'Sudden Emergency? Team Dispatched in One Call!' : 'হঠাৎ বিপদে পড়লে? এক কলেই টিম রেডি!')}
               </h3>
               <p className="text-xs sm:text-sm text-rose-100/90 leading-relaxed">
-                {isEn
+                {siteHeadings?.emergencySubtitle || (isEn
                   ? 'Midnight prescription medicine, roadside puncture or engine breakdown, or home electrical short circuit—call our 24/7 emergency hotline without delay.'
-                  : 'মধ্যরাতে জরুরি প্রেসক্রিপশন ওষুধ, মাঝরাস্তায় বাইক/গাড়ির চাকা পাংচার কিংবা ঘরের মেইন সুইচের শর্ট সার্কিট—দেরি না করে সরাসরি আমাদের জরুরি হটলাইনে কল দিন।'}
+                  : 'মধ্যরাতে জরুরি প্রেসক্রিপশন ওষুধ, মাঝরাস্তায় বাইক/গাড়ির চাকা পাংচার কিংবা ঘরের মেইন সুইচের শর্ট সার্কিট—দেরি না করে সরাসরি আমাদের জরুরি হটলাইনে কল দিন।')}
               </p>
 
               {/* Emergency highlights */}
@@ -881,11 +793,11 @@ export default function HomePage() {
 
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto shrink-0">
               <a
-                href={`tel:${brandInfo.hotline}`}
+                href={`tel:${siteHeadings?.hotline || brandInfo.hotline}`}
                 className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white text-rose-950 hover:bg-rose-50 font-black text-sm shadow-xl glow-rose flex items-center justify-center gap-2.5 transition-all active:scale-95"
               >
                 <PhoneCall className="w-4 h-4 text-rose-600 animate-bounce" />
-                <span>{isEn ? `Call: ${brandInfo.hotline}` : `কল দিন: ${brandInfo.hotline}`}</span>
+                <span>{isEn ? `Call: ${siteHeadings?.hotline || brandInfo.hotline}` : `কল দিন: ${siteHeadings?.hotline || brandInfo.hotline}`}</span>
               </a>
               <Link
                 to="/category/emergency-delivery"

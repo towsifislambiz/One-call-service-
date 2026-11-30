@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useService } from '../../context/ServiceContext';
 import {
@@ -41,6 +41,8 @@ import {
   Camera,
   Check,
   ZoomIn,
+  Save,
+  PhoneCall,
 } from 'lucide-react';
 
 const WEEKLY_REVENUE = [
@@ -96,6 +98,9 @@ export default function AdminDashboard() {
     addToast,
     lang,
     t,
+    siteHeadings,
+    updateSiteHeadings,
+    DEFAULT_SITE_HEADINGS,
   } = useService();
 
   // Admin Security Verification State
@@ -199,6 +204,51 @@ export default function AdminDashboard() {
   const [newCouponMin, setNewCouponMin] = useState('100');
   const [newCouponDesc, setNewCouponDesc] = useState('');
   const [bannerDraft, setBannerDraft] = useState(promoBanner || '');
+
+  // Site Headings & Content Customizer State
+  const [headingsDraft, setHeadingsDraft] = useState(() => ({
+    heroHeading1: siteHeadings?.heroHeading1 || DEFAULT_SITE_HEADINGS.heroHeading1,
+    heroHeading2: siteHeadings?.heroHeading2 || DEFAULT_SITE_HEADINGS.heroHeading2,
+    heroSubHeading: siteHeadings?.heroSubHeading || DEFAULT_SITE_HEADINGS.heroSubHeading,
+    heroTrustBadge: siteHeadings?.heroTrustBadge || DEFAULT_SITE_HEADINGS.heroTrustBadge,
+    categoriesTitle: siteHeadings?.categoriesTitle || DEFAULT_SITE_HEADINGS.categoriesTitle,
+    categoriesSubtitle: siteHeadings?.categoriesSubtitle || DEFAULT_SITE_HEADINGS.categoriesSubtitle,
+    emergencyTitle: siteHeadings?.emergencyTitle || DEFAULT_SITE_HEADINGS.emergencyTitle,
+    emergencySubtitle: siteHeadings?.emergencySubtitle || DEFAULT_SITE_HEADINGS.emergencySubtitle,
+    hotline: siteHeadings?.hotline || DEFAULT_SITE_HEADINGS.hotline,
+    promoBanner: siteHeadings?.promoBanner || DEFAULT_SITE_HEADINGS.promoBanner,
+  }));
+
+  useEffect(() => {
+    if (siteHeadings) {
+      setHeadingsDraft((prev) => ({
+        ...prev,
+        ...siteHeadings,
+      }));
+    }
+  }, [siteHeadings]);
+
+  const handleSaveHeadings = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    updateSiteHeadings(headingsDraft);
+    addToast(
+      lang === 'bn'
+        ? 'হেডিং ও ওয়েবসাইটের কনটেন্ট সফলভাবে সংরক্ষিত হয়েছে!'
+        : 'Site headings and content updated successfully!',
+      'success'
+    );
+  };
+
+  const handleResetHeadings = () => {
+    setHeadingsDraft(DEFAULT_SITE_HEADINGS);
+    updateSiteHeadings(DEFAULT_SITE_HEADINGS);
+    addToast(
+      lang === 'bn'
+        ? 'সব হেডিং ও টেক্সট সফলভাবে ডিফল্ট অবস্থায় রিসেট করা হয়েছে।'
+        : 'Headings reset to default.',
+      'info'
+    );
+  };
 
   // Calculations for Master KPIs
   const totalBookingsCount = bookings.length;
@@ -333,6 +383,7 @@ export default function AdminDashboard() {
     { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট ও হিসাব' : 'Payments & Billing', icon: CreditCard },
     { id: 'areas', label: lang === 'bn' ? 'এরিয়া ও চার্জ' : 'Areas & Pricing', icon: MapPin, count: dhakaAreas.length },
     { id: 'marketing', label: lang === 'bn' ? 'কুপন ও মার্কেটিং' : 'Coupons & Promo', icon: Ticket, count: coupons.length },
+    { id: 'headings', label: lang === 'bn' ? 'হেডিং ও কনটেন্ট' : 'Headings & Content', icon: Edit },
     { id: 'reports', label: lang === 'bn' ? 'আয়-ব্যয় অডিট' : 'Audit & Export', icon: FileText },
   ];
 
@@ -1998,6 +2049,277 @@ export default function AdminDashboard() {
                     </table>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* TAB: SITE HEADINGS & CONTENT CUSTOMIZER */}
+            {activeTab === 'headings' && (
+              <div className="space-y-6 animate-fade-in">
+                {/* Header Banner */}
+                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-white bg-gradient-to-r from-blue-600 to-indigo-600 px-2.5 py-0.5 rounded-full">
+                      Client Content Management
+                    </span>
+                    <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                      <Edit className="w-5 h-5 text-brand-blue" />
+                      {lang === 'bn' ? 'ওয়েবসাইট হেডিং ও টেক্সট কাস্টমাইজার' : 'Site Headings & Content Customizer'}
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      {lang === 'bn'
+                        ? 'ওয়েবসাইটের প্রধান টাইটেল, সাব-টাইটেল, ট্রাস্ট ব্যাজ এবং হটলাইন এখান থেকে সরাসরি এডিট করুন। সেভ করার সাথে সাথে হোমপেজে তা সরাসরি পরিবর্তিত হয়ে যাবে।'
+                        : 'Edit homepage main titles, subheadings, trust badge and emergency hotline directly. Updates appear live on save.'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={handleResetHeadings}
+                      className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>{lang === 'bn' ? 'ডিফল্ট রিসেট' : 'Reset Defaults'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveHeadings}
+                      className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md glow-emerald flex items-center gap-1.5 transition-all active:scale-95"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>{lang === 'bn' ? 'পরিবর্তন সেভ করুন' : 'Save Changes'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <form onSubmit={handleSaveHeadings} className="space-y-6">
+                  {/* SECTION 1: HERO HEADINGS */}
+                  <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                      <span className="w-8 h-8 rounded-xl bg-sky-50 text-brand-blue flex items-center justify-center font-black text-sm">
+                        ১
+                      </span>
+                      <div>
+                        <h3 className="font-black text-slate-900 text-sm">
+                          {lang === 'bn' ? 'হোমপেজ হিরো সেকশন (Hero Section)' : 'Homepage Hero Section'}
+                        </h3>
+                        <p className="text-[11px] text-slate-400">
+                          {lang === 'bn' ? 'ওয়েবসাইটের একদম ওপরের প্রধান আকর্ষণীয় টাইটেল ও সাব-হেডিং' : 'Main hero headline, subheading and trust badge'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Hero Heading Line 1 */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'হেডলাইন ১ম লাইন (কালো টেক্সট)' : 'Headline Line 1'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.heroHeading1}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, heroHeading1: e.target.value })}
+                          placeholder="এক কলেই সমাধান"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm font-bold bg-white"
+                        />
+                      </div>
+
+                      {/* Hero Heading Line 2 */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'হেডলাইন ২য় লাইন (কালারফুল গ্রেডিয়েন্ট টেক্সট)' : 'Headline Line 2 (Gradient)'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.heroHeading2}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, heroHeading2: e.target.value })}
+                          placeholder="যেকোনো মেরামত, যেকোনো ডেলিভারি"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm font-bold bg-white"
+                        />
+                      </div>
+
+                      {/* Trust Badge */}
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'ট্রাস্ট ব্যাজ টেক্সট (হেডলাইনের ওপরের ছোট গ্রিন ডট ব্যাজ)' : 'Trust Badge Pill'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.heroTrustBadge}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, heroTrustBadge: e.target.value })}
+                          placeholder="বাংলাদেশের অল-ইন-ওয়ান অন-ডিমান্ড প্ল্যাটফর্ম"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm font-semibold bg-white"
+                        />
+                      </div>
+
+                      {/* Subheading */}
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'হিরো সাব-হেডিং / বিস্তারিত বিবরণ' : 'Hero Subheading Description'}
+                        </label>
+                        <textarea
+                          rows="3"
+                          value={headingsDraft.heroSubHeading}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, heroSubHeading: e.target.value })}
+                          placeholder="এসি, ফ্রিজ, বাইক মেরামত থেকে শুরু করে জরুরি ওষুধ..."
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm leading-relaxed bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* SECTION 2: 11 CORE CATEGORIES */}
+                  <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                      <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-black text-sm">
+                        ২
+                      </span>
+                      <div>
+                        <h3 className="font-black text-slate-900 text-sm">
+                          {lang === 'bn' ? 'সার্ভিস ক্যাটালগ সেকশন (Core Categories)' : 'Service Catalog Section'}
+                        </h3>
+                        <p className="text-[11px] text-slate-400">
+                          {lang === 'bn' ? '১১টি সার্ভিস ক্যাটাগরি গ্রিডের উপরের টাইটেল ও সাব-টাইটেল' : '11 Service categories section title and subtitle'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'ক্যাটাগরি সেকশন টাইটেল' : 'Categories Title'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.categoriesTitle}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, categoriesTitle: e.target.value })}
+                          placeholder="১১টি প্রধান সার্ভিস ক্যাটাগরি"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm font-bold bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'ক্যাটাগরি সেকশন সাব-টাইটেল' : 'Categories Subtitle'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.categoriesSubtitle}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, categoriesSubtitle: e.target.value })}
+                          placeholder="যেকোনো ক্যাটাগরিতে ক্লিক করে নির্দিষ্ট সেবা বুকিং করুন অথবা সরাসরি আমাদের কল দিন"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* SECTION 3: EMERGENCY SQUAD */}
+                  <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                      <span className="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center font-black text-sm">
+                        ৩
+                      </span>
+                      <div>
+                        <h3 className="font-black text-slate-900 text-sm">
+                          {lang === 'bn' ? '২৪/৭ ইমারজেন্সি ডিসপ্যাচ স্কোয়াড (Emergency Dispatch)' : 'Emergency Dispatch Section'}
+                        </h3>
+                        <p className="text-[11px] text-slate-400">
+                          {lang === 'bn' ? 'জরুরি বিপদকালীন লাল ব্যানার সেকশনের টাইটেল ও সাব-টাইটেল' : 'Emergency response banner title and details'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'ইমারজেন্সি টাইটেল' : 'Emergency Section Title'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.emergencyTitle}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, emergencyTitle: e.target.value })}
+                          placeholder="হঠাৎ বিপদে পড়লে? এক কলেই টিম রেডি!"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm font-bold bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'ইমারজেন্সি সাব-টাইটেল / বিবরণ' : 'Emergency Subtitle'}
+                        </label>
+                        <textarea
+                          rows="2"
+                          value={headingsDraft.emergencySubtitle}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, emergencySubtitle: e.target.value })}
+                          placeholder="মধ্যরাতে জরুরি প্রেসক্রিপশন ওষুধ, মাঝরাস্তায় বাইক/গাড়ির চাকা পাংচার..."
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* SECTION 4: HOTLINE & ANNOUNCEMENTS */}
+                  <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                      <span className="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-black text-sm">
+                        ৪
+                      </span>
+                      <div>
+                        <h3 className="font-black text-slate-900 text-sm">
+                          {lang === 'bn' ? 'হটলাইন নম্বর ও প্রমো ব্যানার (Hotline & Promo)' : 'Hotline & Promo Banner'}
+                        </h3>
+                        <p className="text-[11px] text-slate-400">
+                          {lang === 'bn' ? 'সরাসরি কল করার কেন্দ্রীয় নম্বর এবং ওয়েবসাইটের একদম উপরের এনাউন্সমেন্ট বার' : 'Central call hotline and top banner'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? '২৪/৭ সাপোর্ট ও হটলাইন নম্বর' : 'Hotline Number'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.hotline}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, hotline: e.target.value })}
+                          placeholder="01869544724"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm font-mono font-bold bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'টপ এনাউন্সমেন্ট / অফার ব্যানার' : 'Top Promo Banner'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.promoBanner}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, promoBanner: e.target.value })}
+                          placeholder="🎉 নতুন গ্রাহকদের জন্য প্রথম অর্ডারে ৫০ টাকা ছাড়! প্রমো কোড: ONECALL50"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* BOTTOM ACTION BUTTONS */}
+                  <div className="flex items-center justify-end gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={handleResetHeadings}
+                      className="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+                    >
+                      {lang === 'bn' ? 'ডিফল্ট মান ফিরিয়ে আনুন' : 'Reset to Defaults'}
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-sm font-black shadow-lg glow-emerald flex items-center gap-2 transition-all active:scale-95"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>{lang === 'bn' ? 'সব পরিবর্তন সেভ করুন' : 'Save Changes'}</span>
+                    </button>
+                  </div>
+                </form>
               </div>
             )}
 
