@@ -64,7 +64,13 @@ function loadStorage(key, fallback) {
 }
 
 export function ServiceProvider({ children }) {
-  const [services, setServices] = useState(() => loadStorage('services', ALL_SERVICES));
+  const [services, setServices] = useState(() => {
+    const loaded = loadStorage('services', ALL_SERVICES);
+    if (Array.isArray(loaded) && (!loaded.some((s) => s.id === 'rent-auto-tomtom') || !loaded[0]?.categoryId)) {
+      return ALL_SERVICES;
+    }
+    return loaded;
+  });
   const [bookings, setBookings] = useState(() => loadStorage('bookings', INITIAL_BOOKINGS));
   const [staff, setStaff] = useState(() => loadStorage('staff', INITIAL_STAFF));
   const [staffApplications, setStaffApplications] = useState(() =>
