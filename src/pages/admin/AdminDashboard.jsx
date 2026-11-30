@@ -81,6 +81,7 @@ export default function AdminDashboard() {
     updateBookingStatus,
     assignStaff,
     bookAndAlertStaff,
+    updateBookingEta,
     confirmPayment,
     updateCustomRequestStatus,
     addService,
@@ -855,34 +856,75 @@ export default function AdminDashboard() {
                               )}
                             </div>
                           </td>
-                          <td className="py-3 px-2.5 min-w-[170px]">
-                            {b.assignedStaffId ? (
-                              <div className="space-y-1">
-                                <div className="flex items-center justify-between gap-1">
-                                  <strong className="text-slate-900 text-xs font-bold block truncate">
-                                    {b.assignedStaffDetails?.name || staff.find((s) => s.id === b.assignedStaffId)?.name || 'নির্ধারিত স্টাফ'}
-                                  </strong>
-                                  <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 shrink-0">
-                                    বুকড ✓
-                                  </span>
+                          <td className="py-3 px-2.5 min-w-[200px]">
+                            {b.assignedStaffId ? (() => {
+                              const staffMember = b.assignedStaffDetails || staff.find((s) => s.id === b.assignedStaffId);
+                              return (
+                                <div className="space-y-1.5 bg-slate-50/80 p-2 rounded-xl border border-slate-200">
+                                  <div className="flex items-center gap-2">
+                                    {staffMember?.photo ? (
+                                      <img
+                                        src={staffMember.photo}
+                                        alt={staffMember.name}
+                                        className="w-8 h-8 rounded-lg object-cover border border-brand-blue shrink-0 shadow-xs"
+                                      />
+                                    ) : (
+                                      <div className="w-8 h-8 rounded-lg bg-brand-blue text-white font-bold text-xs flex items-center justify-center shrink-0">
+                                        {staffMember?.name?.charAt(0) || 'S'}
+                                      </div>
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center justify-between gap-1">
+                                        <strong className="text-slate-900 text-xs font-bold block truncate">
+                                          {staffMember?.name || 'নির্ধারিত স্টাফ'}
+                                        </strong>
+                                        <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-200 shrink-0">
+                                          বুকড ✓
+                                        </span>
+                                      </div>
+                                      <span className="text-[10px] text-brand-blue block truncate font-medium">
+                                        {staffMember?.phone}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-[10px] text-slate-600 flex items-center justify-between border-t border-slate-200/60 pt-1">
+                                    <span className="truncate">{staffMember?.trade || staffMember?.roleBn || 'সার্ভিস কর্মী'}</span>
+                                    <span className="font-semibold text-slate-700 shrink-0">({staffMember?.experience || '৪+ বছর'})</span>
+                                  </div>
+
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-[10px] text-slate-500 font-semibold shrink-0">উপস্থিতি:</span>
+                                    <select
+                                      value={b.estimatedArrival || staffMember?.estimatedArrival || '২০ - ৩০ মিনিট'}
+                                      onChange={(e) => updateBookingEta(b.id, e.target.value)}
+                                      className="w-full bg-amber-50 border border-amber-300 text-amber-900 text-[10px] font-bold px-1.5 py-0.5 rounded focus:outline-none"
+                                      title="উপস্থিতির আনুমানিক সময় পরিবর্তন করুন"
+                                    >
+                                      <option value="১৫ - ২০ মিনিট">⏱️ ১৫-২০ মিনিট</option>
+                                      <option value="২০ - ৩০ মিনিট">⏱️ ২০-৩০ মিনিট</option>
+                                      <option value="৩০ - ৪৫ মিনিট">⏱️ ৩০-৪৫ মিনিট</option>
+                                      <option value="৪৫ - ৬০ মিনিট">⏱️ ৪৫-৬০ মিনিট</option>
+                                      <option value="১ - ২ ঘণ্টার মধ্যে">⏱️ ১-২ ঘণ্টা</option>
+                                      <option value="আজ বিকেলে">⏱️ আজ বিকেলে</option>
+                                    </select>
+                                  </div>
+
+                                  <select
+                                    value={b.assignedStaffId || ''}
+                                    onChange={(e) => assignStaff(b.id, e.target.value)}
+                                    className="w-full bg-white border border-slate-200 text-slate-700 text-[10px] px-1.5 py-0.5 rounded focus:outline-none"
+                                  >
+                                    <option value="">-- স্টাফ পরিবর্তন করুন --</option>
+                                    {staff.map((s) => (
+                                      <option key={s.id} value={s.id}>
+                                        {s.name} ({s.experience || '৪+ বছর'})
+                                      </option>
+                                    ))}
+                                  </select>
                                 </div>
-                                <span className="text-[10px] text-slate-500 block truncate">
-                                  {b.assignedStaffDetails?.trade || staff.find((s) => s.id === b.assignedStaffId)?.role}
-                                </span>
-                                <select
-                                  value={b.assignedStaffId || ''}
-                                  onChange={(e) => assignStaff(b.id, e.target.value)}
-                                  className="w-full bg-slate-50 border border-slate-200 text-slate-700 text-[11px] px-1.5 py-1 rounded-lg focus:outline-none"
-                                >
-                                  <option value="">-- স্টাফ পরিবর্তন করুন --</option>
-                                  {staff.map((s) => (
-                                    <option key={s.id} value={s.id}>
-                                      {s.name} ({s.experience || '৪+ বছর'})
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            ) : (
+                              );
+                            })() : (
                               <div className="space-y-1">
                                 <select
                                   value=""
@@ -1254,13 +1296,21 @@ export default function AdminDashboard() {
                                   </span>
                                 </div>
 
-                                {/* Trade, Area, Payout, Staff NID Info Grid */}
-                                <div className="grid grid-cols-2 gap-2 text-xs bg-white p-3.5 rounded-2xl border border-slate-200">
+                                {/* Trade, Area, Experience, Payout, Staff NID Info Grid */}
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs bg-white p-3.5 rounded-2xl border border-slate-200">
                                   <div>
                                     <span className="text-[10px] text-slate-400 block font-semibold">
                                       কাজের ট্রেড / স্কিল:
                                     </span>
                                     <strong className="text-slate-800">{app.trade}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-slate-400 block font-semibold">
+                                      কাজের অভিজ্ঞতা:
+                                    </span>
+                                    <strong className="text-emerald-700 font-bold">
+                                      💼 {app.experience || '৩-৫ বছর প্রফেশনাল অভিজ্ঞতা'}
+                                    </strong>
                                   </div>
                                   <div>
                                     <span className="text-[10px] text-slate-400 block font-semibold">
@@ -1278,7 +1328,7 @@ export default function AdminDashboard() {
                                       {app.payoutNumber || app.phone}
                                     </strong>
                                   </div>
-                                  <div>
+                                  <div className="col-span-2 sm:col-span-2">
                                     <span className="text-[10px] text-slate-400 block font-semibold">
                                       স্টাফের NID নম্বর:
                                     </span>
@@ -3282,7 +3332,7 @@ export default function AdminDashboard() {
                     মোবাইল: <strong>{selectedFullApplicantModal.phone}</strong> • বিকাশ/নগদ পে-আউট: <strong>{selectedFullApplicantModal.payoutNumber || selectedFullApplicantModal.phone}</strong>
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    অভিজ্ঞতা: <strong>{selectedFullApplicantModal.experience || '৪+ বছর'}</strong> • NID নম্বর: <strong className="font-mono">{selectedFullApplicantModal.staffNidNumber}</strong>
+                    অভিজ্ঞতা: <strong>{selectedFullApplicantModal.experience || '৩-৫ বছর প্রফেশনাল অভিজ্ঞতা'}</strong> • NID নম্বর: <strong className="font-mono">{selectedFullApplicantModal.staffNidNumber}</strong>
                   </p>
                 </div>
               </div>

@@ -40,6 +40,7 @@ import {
   ExternalLink,
   Printer,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import StaffRegistrationModal from '../components/StaffRegistrationModal';
 
@@ -134,6 +135,9 @@ export default function CustomerAccountPage() {
 
   // Dashboard Tab state
   const [activeTab, setActiveTab] = useState('bookings'); // bookings | payments | custom
+
+  // Order Details Modal
+  const [selectedOrderModal, setSelectedOrderModal] = useState(null);
 
   // Inline review modal state (from booking cards)
   const [reviewingBooking, setReviewingBooking] = useState(null);
@@ -1607,54 +1611,66 @@ export default function CustomerAccountPage() {
                             const staffMember =
                               b.assignedStaffDetails || (staff && staff.find((s) => s.id === b.assignedStaffId));
                             if (!staffMember) return null;
+                            const eta = b.estimatedArrival || staffMember.estimatedArrival || '২০ - ৩০ মিনিট';
                             return (
-                              <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-blue-50/50 to-indigo-50/40 border border-sky-200 space-y-3">
+                              <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-blue-50/60 to-indigo-50/50 border border-sky-300 shadow-xs space-y-3">
                                 <div className="flex items-center justify-between">
                                   <div className="flex items-center gap-1.5 text-xs font-bold text-sky-950">
                                     <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                                    <span>কাজের জন্য নির্ধারিত টেকনিশিয়ান / স্টাফ</span>
+                                    <span>কাজের জন্য নির্ধারিত টেকনিশিয়ান / সার্ভিস কর্মী</span>
                                   </div>
                                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
-                                    ✓ NID ভেরিফাইড কর্মী
+                                    ✓ ১০০% NID ভেরিফাইড
                                   </span>
                                 </div>
 
-                                <div className="flex items-center justify-between gap-3">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white/90 p-3 rounded-xl border border-sky-100 shadow-xs">
                                   <div className="flex items-center gap-3">
                                     {staffMember.photo ? (
                                       <img
                                         src={staffMember.photo}
                                         alt={staffMember.name}
-                                        className="w-12 h-12 rounded-2xl object-cover border-2 border-brand-blue shadow-sm shrink-0"
+                                        className="w-13 h-13 rounded-2xl object-cover border-2 border-brand-blue shadow-sm shrink-0"
                                       />
                                     ) : (
-                                      <div className="w-12 h-12 rounded-2xl bg-brand-blue text-white font-black text-lg flex items-center justify-center shrink-0 shadow-sm">
+                                      <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-brand-blue to-sky-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-sm">
                                         {staffMember.name?.charAt(0) || 'S'}
                                       </div>
                                     )}
-                                    <div>
-                                      <h4 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                                    <div className="space-y-0.5 min-w-0">
+                                      <h4 className="font-bold text-slate-900 text-sm flex items-center gap-1.5 truncate">
                                         <span>{staffMember.name}</span>
                                       </h4>
-                                      <p className="text-xs text-brand-blue font-semibold">
+                                      <p className="text-xs text-brand-blue font-bold truncate">
                                         {staffMember.trade || staffMember.roleBn || staffMember.role || 'সার্ভিস স্পেশালিস্ট'}
                                       </p>
-                                      <p className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
-                                        <span>💼 অভিজ্ঞতা: <strong>{staffMember.experience || '৪+ বছর প্রফেশনাল'}</strong></span>
-                                        <span>•</span>
-                                        <span className="text-amber-600 font-bold">★ {staffMember.rating || 4.9}</span>
-                                      </p>
+                                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                                        <span className="font-semibold bg-slate-100 px-2 py-0.5 rounded text-slate-700">
+                                          💼 অভিজ্ঞতা: <strong>{staffMember.experience || '৪+ বছর প্রফেশনাল'}</strong>
+                                        </span>
+                                        <span className="text-amber-600 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                                          ★ {staffMember.rating || 4.9}
+                                        </span>
+                                      </div>
                                     </div>
                                   </div>
 
-                                  <a
-                                    href={`tel:${staffMember.phone}`}
-                                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 shrink-0 transition-transform active:scale-95"
-                                    title="টেকনিশিয়ানকে সরাসরি কল করুন"
-                                  >
-                                    <PhoneCall className="w-3.5 h-3.5" />
-                                    <span>কল দিন</span>
-                                  </a>
+                                  {/* Arrival ETA & Direct Call */}
+                                  <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-2 border-t sm:border-t-0 pt-2 sm:pt-0 border-sky-100 shrink-0">
+                                    <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-900 font-bold text-xs border border-amber-300/60 shadow-2xs">
+                                      <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
+                                      <span>উপস্থিতি: <strong>{eta}</strong></span>
+                                    </div>
+
+                                    <a
+                                      href={`tel:${staffMember.phone}`}
+                                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-transform active:scale-95"
+                                      title="টেকনিশিয়ানকে সরাসরি কল করুন"
+                                    >
+                                      <PhoneCall className="w-3.5 h-3.5" />
+                                      <span>কল দিন ({staffMember.phone})</span>
+                                    </a>
+                                  </div>
                                 </div>
                               </div>
                             );
@@ -1686,6 +1702,14 @@ export default function CustomerAccountPage() {
                               >
                                 {lang === 'bn' ? 'লাইভ ট্র্যাকিং' : 'Live Tracking'}
                               </Link>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOrderModal(b)}
+                                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                              >
+                                <FileText className="w-3.5 h-3.5 text-slate-600" />
+                                <span>{lang === 'bn' ? 'অর্ডার বিস্তারিত' : 'Order Details'}</span>
+                              </button>
                               {matchedSrv && (
                                 <button
                                   type="button"
@@ -2442,6 +2466,150 @@ export default function CustomerAccountPage() {
                   </div>
                 </form>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* ORDER DETAILS MODAL */}
+        {selectedOrderModal && (
+          <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in">
+            <div className="bg-white rounded-3xl max-w-lg w-full my-auto shadow-2xl border border-slate-200 overflow-hidden animate-scale-up space-y-4 p-5 sm:p-6">
+              <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-sm font-black text-brand-blue bg-sky-50 px-2.5 py-1 rounded-xl border border-sky-200">
+                    #{selectedOrderModal.id}
+                  </span>
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800">
+                    {getStatusLabel(selectedOrderModal.status)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderModal(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Service & Price Summary */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 text-xs">
+                <div className="flex justify-between items-start gap-2">
+                  <span className="text-slate-500 font-medium">সার্ভিস:</span>
+                  <strong className="text-slate-900 font-bold text-right">{selectedOrderModal.serviceName}</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 font-medium">তারিখ ও সময়সূচি:</span>
+                  <span className="font-semibold text-slate-800">{selectedOrderModal.date} ({getTimeSlotLabel(selectedOrderModal.timeSlot)})</span>
+                </div>
+                <div className="flex justify-between items-start gap-2">
+                  <span className="text-slate-500 font-medium">ঠিকানা ও জোন:</span>
+                  <span className="font-semibold text-slate-800 text-right">{selectedOrderModal.customerAddress || selectedOrderModal.area}</span>
+                </div>
+                <div className="flex justify-between items-center pt-2 border-t border-slate-200">
+                  <span className="text-slate-500 font-medium">মোট বিল ও পেমেন্ট:</span>
+                  <div className="text-right">
+                    <strong className="text-emerald-700 font-black text-sm">৳{selectedOrderModal.total}</strong>
+                    <span className="text-[10px] text-slate-500 block">({selectedOrderModal.paymentMethod?.toUpperCase()} - {selectedOrderModal.paymentStatus === 'paid' ? 'পরিশোধিত ✓' : 'কাজের পর পরিশোধ'})</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* ASSIGNED FIELD STAFF / TECHNICIAN PROFILE */}
+              {(selectedOrderModal.assignedStaffDetails || selectedOrderModal.assignedStaffId) ? (() => {
+                const staffMember =
+                  selectedOrderModal.assignedStaffDetails || (staff && staff.find((s) => s.id === selectedOrderModal.assignedStaffId));
+                if (!staffMember) return null;
+                const eta = selectedOrderModal.estimatedArrival || staffMember.estimatedArrival || '২০ - ৩০ মিনিট';
+                return (
+                  <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-blue-50/60 to-indigo-50/50 border-2 border-sky-300 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-sky-950">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                        <span>আপনার সেবায় নিয়োজিত কর্মী</span>
+                      </div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
+                        ✓ ১০০% NID ভেরিফাইড
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 bg-white/90 p-3 rounded-xl border border-sky-100">
+                      {staffMember.photo ? (
+                        <img
+                          src={staffMember.photo}
+                          alt={staffMember.name}
+                          className="w-14 h-14 rounded-2xl object-cover border-2 border-brand-blue shadow-sm shrink-0"
+                        />
+                      ) : (
+                        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brand-blue to-sky-600 text-white font-black text-xl flex items-center justify-center shrink-0 shadow-sm">
+                          {staffMember.name?.charAt(0) || 'S'}
+                        </div>
+                      )}
+                      <div className="space-y-0.5 min-w-0 flex-1">
+                        <h4 className="font-bold text-slate-900 text-sm flex items-center gap-1.5 truncate">
+                          <span>{staffMember.name}</span>
+                        </h4>
+                        <p className="text-xs text-brand-blue font-bold truncate">
+                          {staffMember.trade || staffMember.roleBn || staffMember.role || 'সার্ভিস স্পেশালিস্ট'}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                          <span className="font-semibold bg-slate-100 px-2 py-0.5 rounded text-slate-700">
+                            💼 অভিজ্ঞতা: <strong>{staffMember.experience || '৪+ বছর প্রফেশনাল'}</strong>
+                          </span>
+                          <span className="text-amber-600 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                            ★ {staffMember.rating || 4.9}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-1">
+                      <div className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/10 text-amber-900 font-bold text-xs border border-amber-300/60 shadow-2xs">
+                        <Clock className="w-4 h-4 text-amber-600 animate-pulse shrink-0" />
+                        <span>পৌঁছাতে আনুমানিক সময়: <strong>{eta}</strong></span>
+                      </div>
+
+                      <a
+                        href={`tel:${staffMember.phone}`}
+                        className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-transform active:scale-95"
+                        title="টেকনিশিয়ানকে সরাসরি কল করুন"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                        <span>সরাসরি কল ({staffMember.phone})</span>
+                      </a>
+                    </div>
+                  </div>
+                );
+              })() : (
+                <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 space-y-1">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-amber-600" />
+                    <span>কর্মী নির্ধারণ প্রক্রিয়াধীন রয়েছে</span>
+                  </div>
+                  <p className="text-amber-800 text-[11px]">
+                    অ্যাডমিন টিম আপনার জন্য সবচেয়ে নিকটস্থ ভেরিফাইড টেকনিশিয়ান অ্যাসাইন করছেন। কর্মী নির্ধারিত হওয়ার সাথে সাথে এখানে তার ছবি, ফোন নম্বর, অভিজ্ঞতা ও পৌঁছানোর সময় দেখতে পাবেন।
+                  </p>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                <Link
+                  to={`/track/${selectedOrderModal.id}`}
+                  onClick={() => setSelectedOrderModal(null)}
+                  className="flex-1 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs text-center shadow transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>লাইভ ট্র্যাকিং পেজ</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderModal(null)}
+                  className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
+                >
+                  বন্ধ করুন
+                </button>
+              </div>
             </div>
           </div>
         )}

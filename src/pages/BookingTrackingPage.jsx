@@ -249,49 +249,66 @@ export default function BookingTrackingPage() {
             </div>
 
             {/* Assigned Staff Member Card */}
-            {assignedStaff ? (
-              <div className="bg-gradient-to-r from-brand-ice to-white rounded-3xl p-6 shadow-sm border border-brand-blue/20 flex flex-col sm:flex-row items-center justify-between gap-6">
-                <div className="flex items-center gap-4">
-                  {assignedStaff.photo ? (
-                    <img
-                      src={assignedStaff.photo}
-                      alt={assignedStaff.name}
-                      className="w-16 h-16 rounded-2xl object-cover border-2 border-brand-blue shadow-md shrink-0"
-                    />
-                  ) : (
-                    <div className="w-16 h-16 rounded-2xl bg-brand-blue text-white font-black text-xl flex items-center justify-center shadow-md shrink-0">
-                      {assignedStaff.name.charAt(0)}
+            {assignedStaff ? (() => {
+              const eta = currentBooking.estimatedArrival || assignedStaff.estimatedArrival || '২০ - ৩০ মিনিট';
+              return (
+                <div className="bg-gradient-to-r from-brand-ice via-white to-sky-50 rounded-3xl p-5 sm:p-7 shadow-sm border-2 border-brand-blue/30 space-y-4">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-sky-100 pb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] uppercase font-black text-emerald-800 bg-emerald-100/90 px-3 py-1 rounded-full border border-emerald-300 flex items-center gap-1.5 shadow-2xs">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        {lang === 'bn' ? '✓ ১০০% NID ভেরিফাইড টেকনিশিয়ান নিয়োজিত' : '✓ 100% NID Verified Expert Assigned'}
+                      </span>
                     </div>
-                  )}
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                      {lang === 'bn' ? '✓ NID ভেরিফাইড টেকনিশিয়ান নিয়োজিত' : '✓ NID Verified Expert Assigned'}
-                    </span>
-                    <h4 className="text-lg font-bold text-slate-900 mt-1">
-                      {assignedStaff.name}
-                    </h4>
-                    <p className="text-xs text-brand-blue font-semibold">
-                      {assignedStaff.trade || assignedStaff.roleBn || assignedStaff.role}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mt-1">
-                      <span className="font-semibold">{lang === 'bn' ? 'অভিজ্ঞতা:' : 'Experience:'} {assignedStaff.experience || '৪+ বছর'}</span>
-                      <span>•</span>
-                      <span className="font-semibold">{lang === 'bn' ? 'ফোন:' : 'Phone:'} {assignedStaff.phone}</span>
-                      <span>•</span>
-                      <span className="text-amber-600 font-bold">★ {assignedStaff.rating || 4.9}</span>
+
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-900 font-bold text-xs border border-amber-300/80 shadow-2xs">
+                      <Clock className="w-4 h-4 text-amber-600 animate-pulse shrink-0" />
+                      <span>{lang === 'bn' ? 'পৌঁছাতে আনুমানিক সময়:' : 'Estimated Arrival:'} <strong>{eta}</strong></span>
                     </div>
                   </div>
-                </div>
 
-                <a
-                  href={`tel:${assignedStaff.phone}`}
-                  className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-2 shadow transition-all active:scale-95 shrink-0"
-                >
-                  <Phone className="w-4 h-4" />
-                  <span>{lang === 'bn' ? 'সরাসরি কল দিন' : 'Call Directly'}</span>
-                </a>
-              </div>
-            ) : (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+                    <div className="flex items-center gap-4 w-full sm:w-auto">
+                      {assignedStaff.photo ? (
+                        <img
+                          src={assignedStaff.photo}
+                          alt={assignedStaff.name}
+                          className="w-16 h-16 rounded-2xl object-cover border-2 border-brand-blue shadow-md shrink-0"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-blue to-sky-600 text-white font-black text-xl flex items-center justify-center shadow-md shrink-0">
+                          {assignedStaff.name.charAt(0)}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <h4 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+                          {assignedStaff.name}
+                        </h4>
+                        <p className="text-xs text-brand-blue font-bold truncate">
+                          {assignedStaff.trade || assignedStaff.roleBn || assignedStaff.role}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mt-1">
+                          <span className="font-semibold bg-slate-100 px-2 py-0.5 rounded text-slate-700">
+                            💼 {lang === 'bn' ? 'অভিজ্ঞতা:' : 'Exp:'} <strong>{assignedStaff.experience || '৪+ বছর'}</strong>
+                          </span>
+                          <span className="text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                            ★ {assignedStaff.rating || 4.9}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <a
+                      href={`tel:${assignedStaff.phone}`}
+                      className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all active:scale-95 shrink-0"
+                    >
+                      <Phone className="w-4 h-4" />
+                      <span>{lang === 'bn' ? `সরাসরি কল দিন (${assignedStaff.phone})` : `Call Directly (${assignedStaff.phone})`}</span>
+                    </a>
+                  </div>
+                </div>
+              );
+            })() : (
               <div className="bg-amber-50 rounded-3xl p-5 border border-amber-200 text-amber-900 text-xs flex items-center gap-3">
                 <Clock className="w-5 h-5 text-amber-600 shrink-0" />
                 <div>

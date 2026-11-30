@@ -26,6 +26,7 @@ import {
   PhoneCall,
   Clock,
   BadgeCheck,
+  Award,
 } from 'lucide-react';
 
 const STAFF_TRADES = [
@@ -56,6 +57,7 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [trade, setTrade] = useState('ac-repair');
+  const [experience, setExperience] = useState('৩-৫ বছর প্রফেশনাল অভিজ্ঞতা');
   const [workArea, setWorkArea] = useState('kolatoli');
   const [payoutNumber, setPayoutNumber] = useState('');
   const [profilePhoto, setProfilePhoto] = useState(null);
@@ -168,6 +170,7 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
       phone: phone.trim(),
       password: password,
       trade,
+      experience,
       workArea,
       payoutNumber: payoutNumber.trim(),
       profilePhotoUrl: profilePhotoPreview || '',
@@ -242,8 +245,9 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
           <div className="absolute -top-12 -right-12 w-48 h-48 bg-amber-500/15 rounded-full blur-2xl pointer-events-none" />
 
           <button
+            type="button"
             onClick={handleResetAndClose}
-            className="absolute right-4 top-4 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+            className="absolute right-4 top-4 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors z-20 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -442,6 +446,30 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
                     ))}
                   </select>
                 </div>
+              </div>
+
+              {/* Work Experience */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  এই কাজের অভিজ্ঞতা (Years of Experience) <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Award className="w-4 h-4 text-brand-blue absolute left-3.5 top-3" />
+                  <select
+                    value={experience}
+                    onChange={(e) => setExperience(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-white focus:ring-2 focus:ring-brand-blue/30 focus:outline-none"
+                  >
+                    <option value="১-২ বছর প্রফেশনাল অভিজ্ঞতা">১-২ বছর প্রফেশনাল অভিজ্ঞতা</option>
+                    <option value="৩-৫ বছর প্রফেশনাল অভিজ্ঞতা">৩-৫ বছর প্রফেশনাল অভিজ্ঞতা</option>
+                    <option value="৫-৭ বছর প্রফেশনাল অভিজ্ঞতা">৫-৭ বছর প্রফেশনাল অভিজ্ঞতা</option>
+                    <option value="৮+ বছর সিনিয়র এক্সপার্ট">৮+ বছর সিনিয়র এক্সপার্ট</option>
+                    <option value="১ বছরের কম (নতুন প্রশিক্ষণপ্রাপ্ত)">১ বছরের কম (নতুন প্রশিক্ষণপ্রাপ্ত)</option>
+                  </select>
+                </div>
+                <span className="text-[10px] text-slate-500 mt-1 block">
+                  ✓ গ্রাহক অর্ডার দিলে আপনার এই অভিজ্ঞতা ও প্রোফাইল কার্ড গ্রাহকের কাছে প্রদর্শিত হবে।
+                </span>
               </div>
 
               {/* bKash / Nagad Payout Number */}
@@ -888,6 +916,13 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
                   <span className="text-slate-500">কাজের এলাকা:</span>
                   <span className="font-bold text-slate-800">
                     {dhakaAreas.find((a) => a.id === workArea)?.name || workArea}
+                  </span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-slate-500">কাজের অভিজ্ঞতা:</span>
+                  <span className="font-bold text-slate-800">
+                    {experience}
                   </span>
                 </div>
 

@@ -908,6 +908,17 @@ export const FAQS = [
   },
 ];
 
+export const STAFF_TRADES = [
+  { id: 'ac-repair', labelBn: 'এসি ও রেফ্রিজারেশন টেকনিশিয়ান', labelEn: 'AC & Cooling Technician' },
+  { id: 'electrician', labelBn: 'ইলেকট্রিশিয়ান ও ওয়্যারিং এক্সপার্ট', labelEn: 'Electrician & Wiring Expert' },
+  { id: 'plumber', labelBn: 'প্লাম্বার ও স্যানিটারি টেকনিশিয়ান', labelEn: 'Plumber & Sanitary Specialist' },
+  { id: 'rider', labelBn: 'ডেলিভারি রাইডার ও মেসেঞ্জার', labelEn: 'Express Delivery Rider' },
+  { id: 'cleaner', labelBn: 'হোম ও হোটেল ক্লিনিং এক্সপার্ট', labelEn: 'Home & Hotel Cleaning Expert' },
+  { id: 'appliance', labelBn: 'টিভি, ওভেন ও হোম অ্যাপ্লায়েন্স মেরামত', labelEn: 'Appliance Repair Technician' },
+  { id: 'carpenter', labelBn: 'ফার্নিচার ও কাঠমিস্ত্রি', labelEn: 'Furniture & Carpentry' },
+  { id: 'mechanic', labelBn: 'মোটরসাইকেল ও কার মেকানিক', labelEn: 'Motorbike & Car Mechanic' },
+];
+
 export const INITIAL_STAFF = [
   {
     id: 'staff-01',
@@ -999,6 +1010,7 @@ export const INITIAL_BOOKINGS = [
     date: '2026-11-24',
     timeSlot: '⚡ জরুরি ইনস্ট্যান্ট (Emergency Express: ৩০-৪৫ মিনিট)',
     status: 'in_progress',
+    estimatedArrival: '১৫ - ২০ মিনিট',
     assignedStaffId: 'staff-02',
     assignedStaffDetails: {
       id: 'staff-02',
@@ -1008,6 +1020,7 @@ export const INITIAL_BOOKINGS = [
       experience: '৪+ বছর রাইডিং ও এক্সপ্রেস ডেলিভারি',
       rating: 4.8,
       nidVerified: true,
+      estimatedArrival: '১৫ - ২০ মিনিট',
       photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
     },
     paymentMethod: 'bkash',

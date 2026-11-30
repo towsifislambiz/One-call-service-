@@ -4,6 +4,7 @@ import {
   ALL_SERVICES,
   DHAKA_AREAS,
   TIME_SLOTS,
+  STAFF_TRADES,
   INITIAL_STAFF,
   INITIAL_BOOKINGS,
   INITIAL_COUPONS,
@@ -675,9 +676,11 @@ export function ServiceProvider({ children }) {
   };
 
   // Assign Staff & Book Staff with Alert (A-B-C Workflow Policy)
-  const bookAndAlertStaff = (bookingId, staffId) => {
+  const bookAndAlertStaff = (bookingId, staffId, customEta = null) => {
     const assignedMember = staff.find((s) => s.id === staffId);
     if (!assignedMember) return;
+
+    const arrivalTime = customEta || assignedMember.estimatedArrival || '২০ - ৩০ মিনিট';
 
     const staffDetails = {
       id: assignedMember.id,
@@ -687,12 +690,14 @@ export function ServiceProvider({ children }) {
       experience: assignedMember.experience || '৪+ বছর প্রফেশনাল অভিজ্ঞতা',
       rating: assignedMember.rating || 4.9,
       photo: assignedMember.photo || null,
+      estimatedArrival: arrivalTime,
       nidVerified: true,
     };
 
     const patch = {
       assignedStaffId: staffId,
       assignedStaffDetails: staffDetails,
+      estimatedArrival: arrivalTime,
       status: 'assigned',
       staffAlert: {
         sentAt: new Date().toISOString(),
@@ -707,12 +712,12 @@ export function ServiceProvider({ children }) {
     syncDocument('bookings', bookingId, patch);
 
     addToast(
-      `স্টাফ "${assignedMember.name}"-কে বুক করা হয়েছে এবং "আপনার এলাকাতে একটি কাজ আছে" অ্যালার্ট পাঠানো হয়েছে!`,
+      `স্টাফ "${assignedMember.name}"-কে বুক করা হয়েছে এবং আনুমানিক সময় (${arrivalTime}) নির্ধারণ করা হয়েছে!`,
       'success'
     );
   };
 
-  const assignStaff = (bookingId, staffId) => {
+  const assignStaff = (bookingId, staffId, customEta = null) => {
     if (!staffId) {
       const patch = {
         assignedStaffId: null,
@@ -725,7 +730,29 @@ export function ServiceProvider({ children }) {
       syncDocument('bookings', bookingId, patch);
       return;
     }
-    bookAndAlertStaff(bookingId, staffId);
+    bookAndAlertStaff(bookingId, staffId, customEta);
+  };
+
+  const updateBookingEta = (bookingId, eta) => {
+    if (!bookingId || !eta) return;
+    const cleanEta = eta.trim();
+    setBookings((prev) =>
+      prev.map((b) => {
+        if (b.id !== bookingId) return b;
+        const updatedDetails = b.assignedStaffDetails
+          ? { ...b.assignedStaffDetails, estimatedArrival: cleanEta }
+          : null;
+        return {
+          ...b,
+          estimatedArrival: cleanEta,
+          assignedStaffDetails: updatedDetails,
+        };
+      })
+    );
+    syncDocument('bookings', bookingId, {
+      estimatedArrival: cleanEta,
+    });
+    addToast(`বুকিং #${bookingId}-এর আনুমানিক সময় (${cleanEta}) আপডেট করা হয়েছে!`, 'success');
   };
 
   // Payment Verification & Confirmation (bKash / Nagad / Online)
@@ -848,17 +875,23 @@ export function ServiceProvider({ children }) {
     );
     syncDocument('staff_applications', appId, { status: 'approved' });
 
+    const matchedTrade = STAFF_TRADES.find((t) => t.id === app.trade);
     const newStaff = {
       id: `staff-${Math.floor(10 + Math.random() * 90)}`,
       name: app.fullName,
       phone: app.phone,
-      trade: app.trade,
+      trade: matchedTrade?.labelBn || app.trade,
+      role: app.trade,
+      roleBn: matchedTrade?.labelBn || app.trade,
+      experience: app.experience || '৩+ বছর প্রফেশনাল অভিজ্ঞতা',
+      photo: app.profilePhotoUrl || null,
       assignedArea: app.workArea || 'kolatoli',
       completedJobs: 0,
       rating: 5.0,
       status: 'available',
       totalEarnings: 0,
       nid: app.staffNidNumber,
+      nidVerified: true,
       guardian: app.guardian,
     };
     setStaff((prev) => [...prev, newStaff]);
@@ -1171,6 +1204,7 @@ export function ServiceProvider({ children }) {
         updateBookingStatus,
         assignStaff,
         bookAndAlertStaff,
+        updateBookingEta,
         confirmPayment,
         addCustomRequest,
         updateCustomRequestStatus,
