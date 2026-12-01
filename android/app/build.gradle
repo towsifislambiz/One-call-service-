@@ -22,8 +22,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        onecall {
+            storeFile file("onecall-app-signing.jks")
+            storePassword "onecallbd2026"
+            keyAlias "onecallkey"
+            keyPassword "onecallbd2026"
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.onecall
+        }
         release {
+            signingConfig signingConfigs.onecall
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

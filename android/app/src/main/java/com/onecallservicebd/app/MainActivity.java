@@ -38,6 +38,12 @@ public class MainActivity extends BridgeActivity {
         handleNotificationIntent(intent);
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        OcsBridgePlugin.resumePendingApkInstall(this);
+    }
+
     private void applySafeSystemBars() {
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, true);

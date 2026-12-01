@@ -140,3 +140,30 @@ export function subscribeNativeDeepLinks(onNavigate) {
     });
   };
 }
+
+/**
+ * Downloads the updated APK natively and opens Android's Package Installer so the app updates in-place.
+ * Emits progress via onProgress({ status, percent, error }).
+ */
+export async function installInAppUpdate(url, onProgress) {
+  if (!isNative()) return { native: false };
+
+  let progressListener = null;
+  try {
+    progressListener = await OcsBridge.addListener('ocsUpdateProgress', (data) => {
+      if (typeof onProgress === 'function') {
+        onProgress(data || {});
+      }
+    });
+  } catch {}
+
+  try {
+    const res = await OcsBridge.downloadAndInstallUpdate({ url });
+    return { native: true, ...res, cleanup: () => progressListener?.remove?.() };
+  } catch (err) {
+    try {
+      progressListener?.remove?.();
+    } catch {}
+    throw err;
+  }
+}
