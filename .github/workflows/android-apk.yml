@@ -62,7 +62,14 @@ jobs:
         run: npx vite build --mode capacitor
 
       - name: Sync Capacitor Android project
-        run: npx cap sync android
+        run: |
+          if ! OUT=$(node ./node_modules/@capacitor/cli/bin/capacitor sync android 2>&1); then
+            echo "$OUT"
+            CLEAN_ERR=$(echo "$OUT" | tr '\r\n' ' ' | tail -c 400)
+            echo "::error::cap sync failed: ${CLEAN_ERR}"
+            exit 1
+          fi
+          echo "$OUT"
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
