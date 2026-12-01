@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">One Call Service</string>
+    <string name="title_activity_main">One Call Service</string>
+    <string name="package_name">com.onecallservicebd.app</string>
+    <string name="custom_url_scheme">com.onecallservicebd.app</string>
+</resources>

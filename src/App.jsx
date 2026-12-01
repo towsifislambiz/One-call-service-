@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { App as CapApp } from '@capacitor/app';
 import { ServiceProvider, useService } from './context/ServiceContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -47,7 +48,31 @@ const PageLoader = () => (
 function AppContent() {
   const { isSearchModalOpen, closeSearchModal } = useService();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const isAdminPortal = pathname.startsWith('/ocs-hq-portal-2026');
+
+  // Native Android hardware Back button handling
+  useEffect(() => {
+    let listenerHandle = null;
+    try {
+      listenerHandle = CapApp.addListener('backButton', ({ canGoBack }) => {
+        if (pathname !== '/' && canGoBack) {
+          navigate(-1);
+        } else if (pathname !== '/') {
+          navigate('/');
+        } else {
+          CapApp.exitApp();
+        }
+      });
+    } catch {
+      // Safe no-op in desktop/mobile web browsers
+    }
+    return () => {
+      try {
+        listenerHandle?.then?.((h) => h?.remove?.());
+      } catch {}
+    };
+  }, [pathname, navigate]);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans selection:bg-brand-blue selection:text-white">

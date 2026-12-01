@@ -1,0 +1,25 @@
+{
+  "name": "One Call Service — অন-ডিমান্ড সার্ভিস ও ডেলিভারি",
+  "short_name": "One Call BD",
+  "description": "যেকোনো সমস্যা, যেকোনো সার্ভিস, এক কলেই সমাধান! কক্সবাজার ও বাংলাদেশের ২৪/৭ অন-ডিমান্ড হোম, গাড়ি ও ডেলিভারি সার্ভিস।",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0F172A",
+  "theme_color": "#0284C7",
+  "lang": "bn",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
