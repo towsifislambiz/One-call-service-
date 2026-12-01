@@ -26,7 +26,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Setup Java 21
         uses: actions/setup-java@v5
@@ -80,7 +80,13 @@ jobs:
           APP_VERSION_CODE: ${{ steps.version.outputs.app_version_code }}
         run: |
           cd android
-          ./gradlew assembleDebug
+          if ! OUT=$(./gradlew assembleDebug --no-daemon 2>&1); then
+            echo "$OUT"
+            CLEAN_ERR=$(echo "$OUT" | tr '\r\n' ' ' | tail -c 450)
+            echo "::error::gradle failed: ${CLEAN_ERR}"
+            exit 1
+          fi
+          echo "$OUT"
 
       - name: Update downloads/OneCallService.apk in repository
         run: |
