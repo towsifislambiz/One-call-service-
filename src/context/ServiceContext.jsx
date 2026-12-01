@@ -1,4 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
+import {
+  getSavedDeviceRole,
+  syncNativeDeviceRole,
+  triggerNativePopupNotification,
+} from '../utils/nativeBridge';
 import {
   CATEGORIES,
   ALL_SERVICES,
@@ -361,6 +366,19 @@ export function ServiceProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const seenNotifIdsRef = useRef(new Set((notifications || []).map((n) => n.id)));
+  const notifBootTimeRef = useRef(new Date().toISOString());
+
+  // Sync device role when customer/staff logs in
+  useEffect(() => {
+    if (customerUser?.phone || customerUser?.role) {
+      const saved = getSavedDeviceRole();
+      // Preserve 'admin' if already registered as admin on this device unless explicitly logging in as staff
+      if (saved.role === 'admin' && customerUser?.role !== 'staff') return;
+      syncNativeDeviceRole(customerUser.role || 'user', customerUser.phone || '');
+    }
+  }, [customerUser]);
+
   // -------------------------------------------------------------
   // FIREBASE REAL-TIME CLOUD LISTENERS & SEEDING
   // -------------------------------------------------------------
@@ -434,6 +452,46 @@ export function ServiceProvider({ children }) {
     // Live Snapshot: Unified Notifications (Admin / Staff / User)
     const unsubNotifications = subscribeToCollection('notifications', (liveNotifs) => {
       if (Array.isArray(liveNotifs) && liveNotifs.length > 0) {
+        const { role: deviceRole, phone: devicePhone } = getSavedDeviceRole();
+
+        liveNotifs.forEach((n) => {
+          if (!n?.id || seenNotifIdsRef.current.has(n.id)) return;
+          seenNotifIdsRef.current.add(n.id);
+
+          // Only pop up notifications created after app started
+          if (!n.createdAt || n.createdAt <= notifBootTimeRef.current) return;
+
+          const targetRole = String(n.targetRole || 'all').toLowerCase();
+          const targetPhone = n.targetPhone ? String(n.targetPhone).trim() : '';
+          let matches = false;
+          if (deviceRole === 'admin') {
+            matches = targetRole === 'admin' || targetRole === 'all';
+          } else if (deviceRole === 'staff') {
+            matches = (targetRole === 'staff' || targetRole === 'all') && (!targetPhone || !devicePhone || targetPhone === devicePhone);
+          } else {
+            matches = (targetRole === 'user' || targetRole === 'all') && (!targetPhone || !devicePhone || targetPhone === devicePhone);
+          }
+
+          if (matches && n.title) {
+            const route =
+              targetRole === 'admin'
+                ? '/ocs-hq-portal-2026'
+                : targetRole === 'staff'
+                ? '/staff'
+                : n.bookingId
+                ? `/track/${n.bookingId}`
+                : '/';
+
+            triggerNativePopupNotification({
+              id: n.id,
+              title: n.title,
+              message: n.message || '',
+              route,
+            });
+            addToast(`${n.title}`, 'info');
+          }
+        });
+
         setNotifications((prev) => {
           const map = new Map();
           liveNotifs.forEach((item) => map.set(item.id, item));

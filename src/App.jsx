@@ -6,6 +6,11 @@ import Navbar from './components/Navbar';
 import NativeAppHeader from './components/NativeAppHeader';
 import Footer from './components/Footer';
 import { isNativeAndroidApp } from './utils/platform';
+import {
+  configureNativeStatusBar,
+  requestNativeNotificationPermission,
+  subscribeNativeDeepLinks,
+} from './utils/nativeBridge';
 import BookingModal from './components/BookingModal';
 import CustomRequestModal from './components/CustomRequestModal';
 import InstantSearchModal from './components/InstantSearchModal';
@@ -53,6 +58,18 @@ function AppContent() {
   const navigate = useNavigate();
   const isAdminPortal = pathname.startsWith('/ocs-hq-portal-2026');
   const isNativeApp = isNativeAndroidApp();
+
+  // Initialize native Android StatusBar, Notification permissions, and Notification deep-link routing
+  useEffect(() => {
+    configureNativeStatusBar();
+    requestNativeNotificationPermission();
+    const unsubLinks = subscribeNativeDeepLinks((route) => {
+      if (route) navigate(route);
+    });
+    return () => {
+      unsubLinks();
+    };
+  }, [navigate]);
 
   // Native Android hardware Back button handling
   useEffect(() => {

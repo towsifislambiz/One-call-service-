@@ -168,6 +168,7 @@ export default function HomePage() {
     siteHeadings,
     bookings,
     customerUser,
+    reviews,
   } = useService();
 
   const isEn = lang === 'en';
@@ -391,9 +392,14 @@ export default function HomePage() {
 
           {/* 5. Horizontal Swipe Popular Services */}
           <section className="space-y-2.5">
-            <h2 className="text-base font-black text-slate-900">
-              {isEn ? 'Instant Book' : 'দ্রুত বুকিং সেবা'}
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-black text-slate-900">
+                {isEn ? 'Instant Book' : 'দ্রুত বুকিং সেবা'}
+              </h2>
+              <span className="text-[11px] text-slate-500 font-semibold">
+                {isEn ? 'Swipe →' : 'বামে-ডানে দেখুন →'}
+              </span>
+            </div>
             <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
               {popularServices.map((srv) => (
                 <div
@@ -401,9 +407,12 @@ export default function HomePage() {
                   className="min-w-[220px] bg-white rounded-3xl p-3.5 border border-slate-200 shadow-xs flex flex-col justify-between gap-3 snap-start"
                 >
                   <div>
-                    <span className="text-[10px] font-bold text-brand-blue bg-sky-50 px-2 py-0.5 rounded-full">
-                      {getDurationLabel(srv.estimatedTime)}
-                    </span>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-bold text-brand-blue bg-sky-50 px-2 py-0.5 rounded-full">
+                        {getDurationLabel(srv.estimatedTime)}
+                      </span>
+                      <span className="text-[10px] font-bold text-amber-600">★ {srv.rating || 4.9}</span>
+                    </div>
                     <h4 className="font-bold text-xs text-slate-900 mt-1.5 line-clamp-2">
                       {getServiceName(srv)}
                     </h4>
@@ -422,6 +431,118 @@ export default function HomePage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </section>
+
+          {/* 6. Interactive Live Cost Estimator (Same feature as Website, optimized for Mobile App) */}
+          <section className="bg-white rounded-3xl p-4 border border-slate-200 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                <Calculator className="w-4 h-4 text-brand-blue" />
+                <span>{isEn ? 'Quick Fare & Cost Calculator' : 'তাৎক্ষণিক খরচ হিসাব (ক্যালকুলেটর)'}</span>
+              </h3>
+              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                {getAreaName(activeAreaObj)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 text-xs">
+              <select
+                value={calcServiceId}
+                onChange={(e) => setCalcServiceId(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-slate-800 font-bold text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+              >
+                {services.slice(0, 15).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {getServiceName(s)} — {s.priceType === 'quote' ? 'কোটেশন' : `৳${s.price}`}
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex items-center justify-between bg-sky-50/80 border border-sky-200 rounded-2xl px-3.5 py-2.5">
+                <div>
+                  <span className="text-[10px] text-slate-500 block font-semibold">
+                    {isEn ? 'Estimated Total (with Area Fee)' : 'সর্বমোট আনুমানিক খরচ (ভিজিট ফি সহ)'}
+                  </span>
+                  <strong className="text-base font-black text-brand-darkBlue">
+                    {calculatedService?.priceType === 'quote'
+                      ? `কোটেশন + ৳${areaCharge}`
+                      : `৳${calcTotalPrice}`}
+                  </strong>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openBookingModal(calculatedService)}
+                  className="px-3.5 py-2 rounded-xl bg-brand-blue text-white font-bold text-xs shadow-xs active:scale-95 transition-transform"
+                >
+                  {isEn ? 'Book Now' : 'বুক করুন'}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* 7. Verified Customer Reviews */}
+          {(reviews || []).length > 0 && (
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-black text-slate-900">
+                  {isEn ? 'Client Reviews' : 'গ্রাহকদের রিভিউ'}
+                </h2>
+                <Link
+                  to="/account"
+                  className="text-[11px] font-bold text-brand-blue hover:underline"
+                >
+                  {isEn ? 'Write Review →' : 'রিভিউ দিন →'}
+                </Link>
+              </div>
+              <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                {(reviews || []).slice(0, 4).map((rev, idx) => (
+                  <div
+                    key={rev.id || idx}
+                    className="min-w-[260px] bg-white rounded-3xl p-4 border border-slate-200 shadow-xs space-y-2 snap-start"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-900">{rev.customerName || 'সম্মানিত গ্রাহক'}</span>
+                      <span className="text-[11px] font-black text-amber-500">★ {rev.rating || 5}.0</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-3">
+                      "{rev.comment}"
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 8. App Quality Guarantees (Compact 2x2 Cards instead of Website Footer) */}
+          <section className="grid grid-cols-2 gap-2.5">
+            <div className="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center gap-2.5">
+              <ShieldCheck className="w-5 h-5 text-brand-blue shrink-0" />
+              <div>
+                <h4 className="text-[11px] font-black text-slate-900">১০০% NID ভেরিফাইড</h4>
+                <p className="text-[10px] text-slate-500">নিরাপদ সার্ভিস টিম</p>
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center gap-2.5">
+              <Clock className="w-5 h-5 text-emerald-600 shrink-0" />
+              <div>
+                <h4 className="text-[11px] font-black text-slate-900">৩০-৪৫ মি. উপস্থিতি</h4>
+                <p className="text-[10px] text-slate-500">২৪/৭ এক্সপ্রেস সার্ভিস</p>
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center gap-2.5">
+              <Award className="w-5 h-5 text-amber-500 shrink-0" />
+              <div>
+                <h4 className="text-[11px] font-black text-slate-900">৭ দিনের ওয়ারেন্টি</h4>
+                <p className="text-[10px] text-slate-500">মানিব্যাক নিশ্চয়তা</p>
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center gap-2.5">
+              <PhoneCall className="w-5 h-5 text-rose-500 shrink-0" />
+              <div>
+                <h4 className="text-[11px] font-black text-slate-900">কাজের পর পেমেন্ট</h4>
+                <p className="text-[10px] text-slate-500">বিকাশ, নগদ ও ক্যাশ</p>
+              </div>
             </div>
           </section>
         </div>

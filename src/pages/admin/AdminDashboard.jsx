@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useService } from '../../context/ServiceContext';
 import { subscribeToCollection, syncDocument } from '../../services/firebase';
+import { syncNativeDeviceRole } from '../../utils/nativeBridge';
 import NotificationBell from '../../components/NotificationBell';
 import {
   ClipboardList,
@@ -443,6 +444,7 @@ export default function AdminDashboard() {
     setAdminPasskey('');
     setAdminLoginPassword('');
     setAdminPasskeyError('');
+    syncNativeDeviceRole('user', customerUser?.phone || '');
     addToast(lang === 'bn' ? 'অ্যাডমিন প্যানেল সুরক্ষিতভাবে লক করা হয়েছে।' : 'Admin panel locked.', 'info');
   };
 
@@ -458,6 +460,7 @@ export default function AdminDashboard() {
       setCurrentAdminProfile(adminProfile);
       setIsAdminUnlocked(true);
       setAdminPasskeyError('');
+      syncNativeDeviceRole('admin', 'admin');
     };
 
     const getStoredAdminAccounts = () => {

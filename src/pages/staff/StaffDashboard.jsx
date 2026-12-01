@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useService } from '../../context/ServiceContext';
+import { syncNativeDeviceRole } from '../../utils/nativeBridge';
 import { Link } from 'react-router-dom';
 import {
   UserCheck,
@@ -22,7 +23,7 @@ import StaffRegistrationModal from '../../components/StaffRegistrationModal';
 import NotificationBell from '../../components/NotificationBell';
 
 export default function StaffDashboard() {
-  const { staff, bookings, updateBookingStatus, assignStaff, lang, t } = useService();
+  const { staff, bookings, updateBookingStatus, assignStaff, sendNotification, addToast, lang, t } = useService();
   const [selectedStaffId, setSelectedStaffId] = useState(staff[0]?.id || 'staff-01');
   const [isStaffRegisterOpen, setIsStaffRegisterOpen] = useState(false);
 
@@ -36,6 +37,13 @@ export default function StaffDashboard() {
       phone: '01711223344',
       experience: '৫+ বছর প্রফেশনাল অভিজ্ঞতা',
     };
+
+  // Register this phone as a Staff receiver for background Android pocket alerts
+  useEffect(() => {
+    if (currentStaff?.phone) {
+      syncNativeDeviceRole('staff', currentStaff.phone);
+    }
+  }, [currentStaff?.phone]);
 
   // Jobs assigned to this staff member
   const myJobs = bookings.filter((b) => b.assignedStaffId === currentStaff.id);
@@ -52,9 +60,34 @@ export default function StaffDashboard() {
   const totalEarned = completedJobs.reduce((sum, b) => sum + (b.total ? b.total * 0.7 : 0), 0);
 
   const handleStatusChange = (bookingId, nextStatus) => {
+    const job = bookings.find((b) => b.id === bookingId);
     updateBookingStatus(bookingId, nextStatus, {
       paymentStatus: nextStatus === 'completed' ? 'paid' : 'unpaid',
     });
+
+    if (nextStatus === 'in_progress') {
+      sendNotification({
+        targetRole: 'admin',
+        bookingId,
+        title: `✅ স্টাফ কাজ কনফার্ম করেছেন (#${bookingId})`,
+        message: `${currentStaff.name} (${currentStaff.phone}) "${job?.serviceName || 'সার্ভিস'}" কাজটি গ্রহণ করে রওনা দিয়েছেন।`,
+        type: 'staff_alert',
+        silent: true,
+      });
+      if (job?.customerPhone) {
+        sendNotification({
+          targetRole: 'user',
+          targetPhone: job.customerPhone,
+          bookingId,
+          title: `🛵 টেকনিশিয়ান রওনা দিয়েছেন (#${bookingId})`,
+          message: `${currentStaff.name} আপনার কাজটি কনফার্ম করেছেন এবং শীঘ্রই পৌঁছে যাবেন!`,
+          type: 'order',
+          silent: true,
+        });
+      }
+      addToast('কাজটি কনফার্ম করা হয়েছে! অ্যাডমিন ও গ্রাহককে নোটিফিকেশন পাঠানো হয়েছে।', 'success');
+    }
+
     if (nextStatus === 'completed') {
       try {
         confetti({
