@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.onecallservicebd.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode (System.getenv("APP_VERSION_CODE")?.toInteger() ?: (project.hasProperty('appVersionCode') ? project.property('appVersionCode').toInteger() : 1))
+        versionName (System.getenv("APP_VERSION") ?: (project.hasProperty('appVersionName') ? project.property('appVersionName').toString() : "1.0.0"))
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

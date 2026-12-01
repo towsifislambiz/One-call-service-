@@ -36,7 +36,7 @@ public class NotificationMonitorService extends Service {
     private static final long POLL_INTERVAL_MS = 10000L; // 10 seconds
 
     private static final String FIRESTORE_NOTIF_URL =
-            "https://firestore.googleapis.com/v1/projects/onecallservice/databases/(default)/documents/notifications?pageSize=25";
+            "https://firestore.googleapis.com/v1/projects/onecallservice/databases/(default)/documents/notifications?orderBy=createdAt%20desc&pageSize=25";
 
     private Handler handler;
     private volatile boolean isRunning = false;
@@ -242,8 +242,11 @@ public class NotificationMonitorService extends Service {
 
                 if (matches && !title.isEmpty()) {
                     deliveredIds.add(id);
+                    String customRoute = extractStr(fields, "route");
                     String route = "/";
-                    if ("admin".equals(targetRole)) {
+                    if (!customRoute.isEmpty()) {
+                        route = customRoute;
+                    } else if ("admin".equals(targetRole)) {
                         route = "/ocs-hq-portal-2026";
                     } else if ("staff".equals(targetRole)) {
                         route = "/staff";

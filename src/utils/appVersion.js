@@ -1,10 +1,12 @@
-export const CURRENT_APP_VERSION = '1.0.0';
+/* global __APP_VERSION__ */
+export const CURRENT_APP_VERSION =
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.0';
 
 export const DEFAULT_APK_DOWNLOAD_URL =
   'https://github.com/towsifislambiz/One-call-service-/raw/main/downloads/OneCallService.apk';
 
 export const DEFAULT_APP_UPDATE_CONFIG = {
-  latestVersion: '1.0.0',
+  latestVersion: CURRENT_APP_VERSION,
   forceUpdate: false,
   titleBn: 'নতুন আপডেট পাওয়া গেছে! দয়া করে আপডেট করুন',
   titleEn: 'Please Update Your App',

@@ -49,6 +49,9 @@ function apkDownloadPlugin(mode) {
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
+  define: {
+    __APP_VERSION__: JSON.stringify(process.env.VITE_APP_VERSION || '1.0.0'),
+  },
   plugins: [react(), apkDownloadPlugin(mode)],
   server: {
     host: true,
