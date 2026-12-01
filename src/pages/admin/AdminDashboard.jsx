@@ -706,67 +706,18 @@ export default function AdminDashboard() {
             <div className="space-y-2 text-center lg:text-left">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-wider">
                 <Lock className="w-3 h-3" />
-                <span>{lang === 'bn' ? 'গোপন অ্যাডমিন পোর্টাল' : 'Hidden Admin Portal'}</span>
+                <span>{lang === 'bn' ? 'সুরক্ষিত অ্যাডমিন পোর্টাল' : 'Restricted Admin Portal'}</span>
               </div>
 
               <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                {lang === 'bn' ? 'অ্যাডমিন লগইন ও সাইন-আপ' : 'Admin Login & Sign Up'}
+                {lang === 'bn' ? 'অ্যাডমিন লগইন' : 'Admin Login'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
                 {lang === 'bn'
-                  ? 'অ্যাডমিন কন্ট্রোল প্যানেলে প্রবেশ করতে আপনার অ্যাকাউন্ট দিয়ে লগইন অথবা সাইন-আপ করুন।'
-                  : 'Sign in or register an authorized admin account to access the control panel.'}
+                  ? 'অ্যাডমিন কন্ট্রোল প্যানেলে প্রবেশ করতে আপনার ইউজারনেম ও পাসওয়ার্ড দিন।'
+                  : 'Enter your authorized username and password to access the control panel.'}
               </p>
             </div>
-
-          {/* Auth Mode Switcher: Login | Sign Up | Passkey */}
-          <div className="grid grid-cols-3 gap-1 bg-slate-800/80 p-1 rounded-2xl border border-slate-700/70">
-            <button
-              type="button"
-              onClick={() => {
-                setAdminAuthMode('login');
-                setAdminPasskeyError('');
-              }}
-              className={`py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
-                adminAuthMode === 'login'
-                  ? 'bg-brand-blue text-white shadow'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>{lang === 'bn' ? 'লগইন' : 'Login'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAdminAuthMode('signup');
-                setAdminPasskeyError('');
-              }}
-              className={`py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
-                adminAuthMode === 'signup'
-                  ? 'bg-emerald-600 text-white shadow'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>{lang === 'bn' ? 'সাইন-আপ' : 'Sign Up'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAdminAuthMode('passkey');
-                setAdminPasskeyError('');
-              }}
-              className={`py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
-                adminAuthMode === 'passkey'
-                  ? 'bg-rose-600 text-white shadow'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Key className="w-3.5 h-3.5" />
-              <span>{lang === 'bn' ? 'পাসকোড' : 'Passkey'}</span>
-            </button>
-          </div>
 
           {adminPasskeyError && (
             <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2.5 animate-slide-up">
@@ -775,174 +726,59 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* TAB 1: ADMIN ACCOUNT LOGIN */}
-          {adminAuthMode === 'login' && (
-            <form onSubmit={handleAdminAccountLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  {lang === 'bn' ? 'ইউজারনেম / মোবাইল / ইমেইল' : 'Username / Phone / Email'}
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="যেমন: cxb.master বা 018xxxxxxxx"
-                    value={adminLoginId}
-                    onChange={(e) => setAdminLoginId(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/50"
-                  />
-                </div>
+          {/* ADMIN LOGIN FORM ONLY */}
+          <form onSubmit={handleAdminAccountLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                {lang === 'bn' ? 'ইউজারনেম' : 'Username'}
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                <input
+                  type="text"
+                  required
+                  autoComplete="username"
+                  placeholder={lang === 'bn' ? 'আপনার ইউজারনেম লিখুন' : 'Enter your username'}
+                  value={adminLoginId}
+                  onChange={(e) => setAdminLoginId(e.target.value)}
+                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/50"
+                />
               </div>
+            </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  {lang === 'bn' ? 'পাসওয়ার্ড' : 'Password'}
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
-                  <input
-                    type={showAdminLoginPwd ? 'text' : 'password'}
-                    required
-                    placeholder="••••••••"
-                    value={adminLoginPassword}
-                    onChange={(e) => setAdminLoginPassword(e.target.value)}
-                    className="w-full pl-10 pr-10 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/50"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowAdminLoginPwd(!showAdminLoginPwd)}
-                    className="absolute right-3.5 top-3.5 text-slate-500 hover:text-slate-300"
-                  >
-                    {showAdminLoginPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                {lang === 'bn' ? 'পাসওয়ার্ড' : 'Password'}
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                <input
+                  type={showAdminLoginPwd ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  placeholder={lang === 'bn' ? 'আপনার পাসওয়ার্ড লিখুন' : 'Enter your password'}
+                  value={adminLoginPassword}
+                  onChange={(e) => setAdminLoginPassword(e.target.value)}
+                  className="w-full pl-10 pr-10 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/50"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAdminLoginPwd(!showAdminLoginPwd)}
+                  className="absolute right-3.5 top-3.5 text-slate-500 hover:text-slate-300"
+                >
+                  {showAdminLoginPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
+            </div>
 
-              <button
-                type="submit"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-brand-blue to-sky-600 hover:from-sky-500 hover:to-brand-darkBlue text-white font-black text-sm shadow-xl shadow-brand-blue/25 transition-all active:scale-[0.98]"
-              >
-                {lang === 'bn' ? 'অ্যাডমিন লগইন করুন' : 'Login to Admin Panel'}
-              </button>
-            </form>
-          )}
-
-          {/* TAB 2: ADMIN ACCOUNT SIGN UP */}
-          {adminAuthMode === 'signup' && (
-            <form onSubmit={handleAdminAccountSignup} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  {lang === 'bn' ? 'পূর্ণ নাম' : 'Full Name'}
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
-                  <input
-                    type="text"
-                    required
-                    placeholder={lang === 'bn' ? 'যেমন: মোঃ তৌসিফ ইসলাম' : 'Your full name'}
-                    value={adminSignupName}
-                    onChange={(e) => setAdminSignupName(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  {lang === 'bn' ? 'মোবাইল নম্বর বা ইমেইল' : 'Phone or Email'}
-                </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="018xxxxxxxx বা email@example.com"
-                    value={adminSignupId}
-                    onChange={(e) => setAdminSignupId(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  {lang === 'bn' ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'Password (min 6 chars)'}
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
-                  <input
-                    type="password"
-                    required
-                    placeholder="••••••"
-                    value={adminSignupPassword}
-                    onChange={(e) => setAdminSignupPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-amber-300 mb-1">
-                  {lang === 'bn' ? 'মাস্টার অথোরাইজেশন কোড *' : 'Master Authorization Code *'}
-                </label>
-                <div className="relative">
-                  <Key className="w-4 h-4 text-amber-400 absolute left-3.5 top-3" />
-                  <input
-                    type="password"
-                    required
-                    placeholder={lang === 'bn' ? 'মাস্টার সিক্রেট কোড দিন' : 'Enter master secret key'}
-                    value={adminSignupSecret}
-                    onChange={(e) => setAdminSignupSecret(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-amber-500/40 text-xs sm:text-sm text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/50"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-xl shadow-emerald-600/20 transition-all active:scale-[0.98]"
-              >
-                {lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট তৈরি ও প্রবেশ করুন' : 'Create Admin Account'}
-              </button>
-            </form>
-          )}
-
-          {/* TAB 3: QUICK MASTER PASSKEY */}
-          {adminAuthMode === 'passkey' && (
-            <form onSubmit={handleVerifyPasskey} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  {lang === 'bn' ? 'মাস্টার সিকিউরিটি পাসকোড' : 'Master Admin Passkey'}
-                </label>
-                <div className="relative">
-                  <Key className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
-                  <input
-                    type={showAdminPasskey ? 'text' : 'password'}
-                    required
-                    placeholder={lang === 'bn' ? 'মাস্টার পাসকোড লিখুন' : 'Enter passkey'}
-                    value={adminPasskey}
-                    onChange={(e) => setAdminPasskey(e.target.value)}
-                    className="w-full pl-10 pr-10 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-rose-500/50 font-mono tracking-wider shadow-inner"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowAdminPasskey(!showAdminPasskey)}
-                    className="absolute right-3.5 top-3.5 text-slate-500 hover:text-slate-300 transition-colors"
-                  >
-                    {showAdminPasskey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-amber-600 to-brand-blue hover:from-rose-500 hover:to-brand-darkBlue text-white font-black text-sm shadow-xl shadow-rose-600/25 transition-all active:scale-[0.98]"
-              >
-                {lang === 'bn' ? 'ভেরিফাই ও আনলক করুন' : 'Verify & Unlock Panel'}
-              </button>
-            </form>
-          )}
+            <button
+              type="submit"
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-brand-blue to-sky-600 hover:from-sky-500 hover:to-brand-darkBlue text-white font-black text-sm shadow-xl shadow-brand-blue/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>{lang === 'bn' ? 'লগইন করুন' : 'Login'}</span>
+            </button>
+          </form>
 
             <div className="pt-4 border-t border-slate-800/80 text-center lg:text-left">
               <Link
