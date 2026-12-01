@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
+import NotificationBell from './NotificationBell';
 import {
   Phone,
   PhoneCall,
@@ -22,6 +23,8 @@ import {
   User,
   LogOut,
   Briefcase,
+  Download,
+  Smartphone,
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -43,6 +46,7 @@ export default function Navbar() {
     openSearchModal,
     customerUser,
     logoutCustomer,
+    addToast,
   } = useService();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -83,6 +87,44 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white shadow-md border-b border-slate-200 transition-all">
+      {/* Top Android App Download Strip (Website Only) */}
+      <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 text-white py-1.5 px-3 sm:px-4 border-b border-sky-500/20">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-5 h-5 rounded-lg bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+              <Smartphone className="w-3 h-3 text-emerald-300" />
+            </span>
+            <p className="text-[11px] sm:text-xs font-medium text-sky-100 truncate">
+              <span className="hidden sm:inline">
+                {lang === 'bn'
+                  ? 'মোবাইলে দ্রুত সেবা ও লাইভ নোটিফিকেশন পেতে ইনস্টল করুন অফিশিয়াল অ্যাপ:'
+                  : 'Get instant service & live alerts with our official Android App:'}
+              </span>
+              <span className="sm:hidden font-bold">
+                {lang === 'bn' ? 'অফিশিয়াল Android অ্যাপ:' : 'Official Android App:'}
+              </span>
+            </p>
+          </div>
+
+          <a
+            href="/downloads/OneCallService.apk"
+            download="OneCallService.apk"
+            onClick={() =>
+              addToast(
+                lang === 'bn'
+                  ? 'অ্যান্ড্রয়েড অ্যাপ (.apk) ডাউনলোড শুরু হয়েছে! ডাউনলোড শেষে ফাইলটিতে ট্যাপ করে Install করুন।'
+                  : 'Downloading Android App (.apk)! Tap the file once downloaded to install.',
+                'success'
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 hover:from-emerald-400 hover:via-teal-400 hover:to-sky-400 text-white font-black text-[10px] sm:text-xs shadow-md shadow-emerald-500/25 transition-all hover:scale-[1.03] active:scale-95 whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            <span>Download the Android App</span>
+          </a>
+        </div>
+      </div>
+
       {/* Top Bar: Emergency Hotline, Area Selector, Role Switcher & Language Switcher */}
       <div className="bg-slate-950 text-slate-200 text-xs py-1.5 px-3 sm:px-4 border-b border-slate-800/80">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
@@ -153,6 +195,12 @@ export default function Navbar() {
                 EN
               </button>
             </div>
+
+            {/* Live Notification Bell */}
+            <NotificationBell
+              buttonClassName="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-amber-300"
+              iconClassName="w-3.5 h-3.5"
+            />
 
             {/* User Auth State Pill (Dynamic Profile / Login Button) */}
             {customerUser ? (

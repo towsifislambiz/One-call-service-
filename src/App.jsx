@@ -3,7 +3,9 @@ import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from
 import { App as CapApp } from '@capacitor/app';
 import { ServiceProvider, useService } from './context/ServiceContext';
 import Navbar from './components/Navbar';
+import NativeAppHeader from './components/NativeAppHeader';
 import Footer from './components/Footer';
+import { isNativeAndroidApp } from './utils/platform';
 import BookingModal from './components/BookingModal';
 import CustomRequestModal from './components/CustomRequestModal';
 import InstantSearchModal from './components/InstantSearchModal';
@@ -50,6 +52,7 @@ function AppContent() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const isAdminPortal = pathname.startsWith('/ocs-hq-portal-2026');
+  const isNativeApp = isNativeAndroidApp();
 
   // Native Android hardware Back button handling
   useEffect(() => {
@@ -77,8 +80,8 @@ function AppContent() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans selection:bg-brand-blue selection:text-white">
       <ScrollToTop />
-      {!isAdminPortal && <Navbar />}
-      <main className={`flex-1 ${isAdminPortal ? '' : 'pb-20 md:pb-0'}`}>
+      {!isAdminPortal && (isNativeApp ? <NativeAppHeader /> : <Navbar />)}
+      <main className={`flex-1 ${isAdminPortal ? '' : 'pb-24 md:pb-0'}`}>
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
@@ -96,7 +99,7 @@ function AppContent() {
           </Routes>
         </Suspense>
       </main>
-      {!isAdminPortal && <Footer />}
+      {!isAdminPortal && !isNativeApp && <Footer />}
 
       {/* Global Interactive Overlays */}
       <BookingModal />

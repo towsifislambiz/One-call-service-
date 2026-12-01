@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import StaffRegistrationModal from '../../components/StaffRegistrationModal';
+import NotificationBell from '../../components/NotificationBell';
 
 export default function StaffDashboard() {
   const { staff, bookings, updateBookingStatus, assignStaff, lang, t } = useService();
@@ -105,8 +106,15 @@ export default function StaffDashboard() {
             </div>
           </div>
 
-          {/* Switch Staff Profile Mock */}
-          <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10 space-y-1">
+          {/* Switch Staff Profile Mock & Live Notifications */}
+          <div className="flex items-center gap-3">
+            <NotificationBell
+              role="staff"
+              buttonClassName="px-3 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-bold text-xs"
+              iconClassName="w-4 h-4 text-amber-300"
+              label={lang === 'bn' ? 'অ্যালার্ট' : 'Alerts'}
+            />
+            <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10 space-y-1">
             <label className="text-[11px] text-slate-300 block font-semibold">
               {lang === 'bn' ? 'স্টাফ অ্যাকাউন্ট পরিবর্তন:' : 'Switch Staff Account:'}
             </label>
@@ -121,6 +129,7 @@ export default function StaffDashboard() {
                 </option>
               ))}
             </select>
+            </div>
           </div>
         </div>
 

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useService } from '../../context/ServiceContext';
 import { subscribeToCollection, syncDocument } from '../../services/firebase';
+import NotificationBell from '../../components/NotificationBell';
 import {
   ClipboardList,
   DollarSign,
@@ -47,6 +48,8 @@ import {
   User,
   Mail,
   LogIn,
+  Bell,
+  Send,
 } from 'lucide-react';
 
 const WEEKLY_REVENUE = [
@@ -106,6 +109,8 @@ export default function AdminDashboard() {
     siteHeadings,
     updateSiteHeadings,
     DEFAULT_SITE_HEADINGS,
+    notifications,
+    sendNotification,
   } = useService();
 
   // Admin Security Verification State (session-scoped so 5-click always guards with Login/Sign Up when locked)
@@ -169,6 +174,13 @@ export default function AdminDashboard() {
   const [staffSubTab, setStaffSubTab] = useState('applications'); // 'applications' | 'roster'
   const [staffAppFilter, setStaffAppFilter] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
   const [selectedStaffDocModal, setSelectedStaffDocModal] = useState(null);
+
+  // Admin Push Notification Broadcast Form State
+  const [notifTargetRole, setNotifTargetRole] = useState('all'); // all | user | staff | admin
+  const [notifTargetPhone, setNotifTargetPhone] = useState('');
+  const [notifTitle, setNotifTitle] = useState('');
+  const [notifMessage, setNotifMessage] = useState('');
+  const [notifType, setNotifType] = useState('promo');
 
   // Aggregated Customer List
   const customerList = useMemo(() => {
@@ -415,6 +427,7 @@ export default function AdminDashboard() {
     { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট ও হিসাব' : 'Payments & Billing', icon: CreditCard },
     { id: 'areas', label: lang === 'bn' ? 'এরিয়া ও চার্জ' : 'Areas & Pricing', icon: MapPin, count: dhakaAreas.length },
     { id: 'marketing', label: lang === 'bn' ? 'কুপন ও মার্কেটিং' : 'Coupons & Promo', icon: Ticket, count: coupons.length },
+    { id: 'notifications', label: lang === 'bn' ? 'নোটিফিকেশন ও অ্যালার্ট' : 'Notifications', icon: Bell, count: (notifications || []).length },
     { id: 'headings', label: lang === 'bn' ? 'হেডিং ও কনটেন্ট' : 'Headings & Content', icon: Edit },
     { id: 'reports', label: lang === 'bn' ? 'আয়-ব্যয় অডিট' : 'Audit & Export', icon: FileText },
   ];
@@ -813,6 +826,12 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <NotificationBell
+              role="admin"
+              buttonClassName="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold"
+              iconClassName="w-4 h-4 text-amber-600"
+              label={lang === 'bn' ? 'অ্যালার্ট' : 'Alerts'}
+            />
             {/* Live Real-Time Firebase Cloud Badge */}
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
               <span
@@ -2651,6 +2670,167 @@ export default function AdminDashboard() {
                     </button>
                   </div>
                 </form>
+              </div>
+            )}
+
+            {/* TAB: UNIFIED NOTIFICATIONS & BROADCASTS */}
+            {activeTab === 'notifications' && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                        <Bell className="w-5 h-5 text-brand-blue" />
+                        <span>অ্যাপ ও ওয়েবসাইট লাইভ নোটিফিকেশন পাঠান</span>
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        এখান থেকে পাঠানো নোটিফিকেশন সরাসরি স্টাফ, ইউজার ও অ্যাডমিন অ্যাপের নোটিফিকেশন বারে পৌঁছে যাবে।
+                      </p>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!notifTitle.trim() || !notifMessage.trim()) return;
+                      sendNotification({
+                        targetRole: notifTargetRole,
+                        targetPhone: notifTargetPhone.trim() || null,
+                        title: notifTitle.trim(),
+                        message: notifMessage.trim(),
+                        type: notifType,
+                      });
+                      setNotifTitle('');
+                      setNotifMessage('');
+                      setNotifTargetPhone('');
+                    }}
+                    className="space-y-4 text-xs"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">কাদের কাছে পাঠাবেন?</label>
+                        <select
+                          value={notifTargetRole}
+                          onChange={(e) => setNotifTargetRole(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800"
+                        >
+                          <option value="all">সকল ইউজার ও স্টাফ (সবাই)</option>
+                          <option value="user">শুধুমাত্র গ্রাহক / ইউজার</option>
+                          <option value="staff">শুধুমাত্র ফিল্ড স্টাফ / কর্মী</option>
+                          <option value="admin">শুধু অ্যাডমিন অ্যালার্ট</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">ধরণ (Category)</label>
+                        <select
+                          value={notifType}
+                          onChange={(e) => setNotifType(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800"
+                        >
+                          <option value="promo">🎉 অফার / ঘোষণা (Promo)</option>
+                          <option value="staff_alert">🔔 স্টাফ কাজের অ্যালার্ট</option>
+                          <option value="order">📦 অর্ডার আপডেট</option>
+                          <option value="system">📢 জরুরি সিস্টেম নোটিশ</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">
+                          নির্দিষ্ট নম্বর <span className="text-slate-400 font-normal">(ঐচ্ছিক)</span>
+                        </label>
+                        <input
+                          type="tel"
+                          placeholder="যেমন: 018xxxxxxxx (সবার জন্য ফাঁকা)"
+                          value={notifTargetPhone}
+                          onChange={(e) => setNotifTargetPhone(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">নোটিফিকেশন শিরোনাম *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="যেমন: ⚡ কলাতলীতে নতুন জরুরি কাজের সুযোগ বা ৫০৳ ছাড়!"
+                        value={notifTitle}
+                        onChange={(e) => setNotifTitle(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">বিস্তারিত বার্তা *</label>
+                      <textarea
+                        rows={3}
+                        required
+                        placeholder="গ্রাহক বা স্টাফদের জন্য বিস্তারিত বার্তা লিখুন..."
+                        value={notifMessage}
+                        onChange={(e) => setNotifMessage(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="px-5 py-3 rounded-xl bg-gradient-to-r from-brand-blue to-emerald-600 hover:from-brand-darkBlue hover:to-emerald-700 text-white font-black text-xs shadow-md flex items-center gap-2 transition-all active:scale-95"
+                    >
+                      <Send className="w-4 h-4" />
+                      <span>লাইভ নোটিফিকেশন পাঠান</span>
+                    </button>
+                  </form>
+                </div>
+
+                {/* Live Sent & System Notifications Feed */}
+                <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+                  <h3 className="font-black text-slate-900 text-base">
+                    সাম্প্রতিক সকল নোটিফিকেশন ({(notifications || []).length})
+                  </h3>
+                  <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+                    {(notifications || []).map((ntf) => (
+                      <div
+                        key={ntf.id}
+                        className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                                ntf.targetRole === 'staff'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : ntf.targetRole === 'admin'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : ntf.targetRole === 'user'
+                                  ? 'bg-sky-100 text-sky-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {ntf.targetRole === 'all'
+                                ? 'সবাই (All)'
+                                : ntf.targetRole === 'staff'
+                                ? 'স্টাফ (Staff)'
+                                : ntf.targetRole === 'admin'
+                                ? 'অ্যাডমিন (Admin)'
+                                : 'গ্রাহক (User)'}
+                            </span>
+                            {ntf.targetPhone && (
+                              <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-slate-200 text-slate-600">
+                                📞 {ntf.targetPhone}
+                              </span>
+                            )}
+                            <h4 className="font-bold text-xs text-slate-900">{ntf.title}</h4>
+                          </div>
+                          <p className="text-xs text-slate-600">{ntf.message}</p>
+                        </div>
+                        <span className="text-[10px] text-slate-400 shrink-0 font-mono">
+                          {ntf.createdAt ? new Date(ntf.createdAt).toLocaleString('bn-BD') : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 

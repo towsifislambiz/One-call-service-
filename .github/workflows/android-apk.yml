@@ -31,7 +31,7 @@ jobs:
       - name: Install dependencies & build web bundle
         run: |
           npm ci
-          npm run build
+          npx vite build --mode capacitor
           npx cap sync android
 
       - name: Grant execute permission for gradlew

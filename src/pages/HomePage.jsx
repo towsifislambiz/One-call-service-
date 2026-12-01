@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
 import IconRenderer from '../components/IconRenderer';
 import { searchServices } from '../utils/searchEngine';
+import { isNativeAndroidApp } from '../utils/platform';
+import { useFilteredNotifications } from '../components/NotificationBell';
 import {
   PhoneCall,
   Search,
@@ -25,6 +27,9 @@ import {
   Layers,
   Phone,
   ThumbsUp,
+  Bell,
+  ClipboardList,
+  Briefcase,
 } from 'lucide-react';
 
 const CATEGORY_TAGS_BN = {
@@ -161,9 +166,13 @@ export default function HomePage() {
     searchQuery,
     setSearchQuery,
     siteHeadings,
+    bookings,
+    customerUser,
   } = useService();
 
   const isEn = lang === 'en';
+  const isNativeApp = isNativeAndroidApp();
+  const { visibleNotifications } = useFilteredNotifications('auto');
   const categoryTags = isEn ? CATEGORY_TAGS_EN : CATEGORY_TAGS_BN;
 
   const [searchParams] = useSearchParams();
@@ -186,6 +195,239 @@ export default function HomePage() {
     : [];
 
   const popularServices = services.slice(0, 6);
+
+  // Active ongoing order for Native App Home Banner
+  const activeAppBooking = bookings.find(
+    (b) =>
+      (!customerUser?.phone || b.customerPhone === customerUser.phone) &&
+      (b.status === 'assigned' || b.status === 'in_progress' || b.status === 'pending')
+  );
+
+  // =========================================================================
+  // DISTINCT NATIVE ANDROID APP HOME DESIGN (ONLY IN ANDROID APP)
+  // =========================================================================
+  if (isNativeApp) {
+    return (
+      <div className="min-h-screen bg-slate-100 pb-24">
+        <div className="max-w-3xl mx-auto px-4 pt-4 space-y-5">
+          {/* 1. Live Active Order Card OR App Welcome Promo Card */}
+          {activeAppBooking ? (
+            <div className="bg-gradient-to-br from-slate-900 via-brand-darkBlue to-sky-900 text-white rounded-3xl p-4 shadow-lg border border-sky-400/20 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                  {isEn ? 'Active Order Live' : 'সক্রিয় অর্ডার চলছে'}
+                </span>
+                <span className="font-mono text-xs font-bold text-sky-200">
+                  #{activeAppBooking.id}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm text-white truncate">
+                    {activeAppBooking.serviceName}
+                  </h3>
+                  <p className="text-[11px] text-sky-200 mt-0.5 truncate">
+                    {activeAppBooking.assignedStaffDetails
+                      ? `টেকনিশিয়ান: ${activeAppBooking.assignedStaffDetails.name} • ⏱️ ${activeAppBooking.estimatedArrival || activeAppBooking.assignedStaffDetails.estimatedArrival || '২০-৩০ মিনিট'}`
+                      : 'নিকটতম টেকনিশিয়ান নির্ধারণ করা হচ্ছে...'}
+                  </p>
+                </div>
+                <Link
+                  to={`/track/${activeAppBooking.id}`}
+                  className="px-3.5 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shrink-0 shadow transition-transform active:scale-95"
+                >
+                  {isEn ? 'Track' : 'ট্র্যাক'}
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-700 text-white rounded-3xl p-4 shadow-lg flex items-center justify-between gap-3">
+              <div className="space-y-1">
+                <span className="inline-block text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-white/20 text-amber-200">
+                  ⚡ প্রোমো: ONECALL50
+                </span>
+                <h3 className="font-black text-sm sm:text-base leading-snug">
+                  {isEn ? '50 BDT Off First App Booking!' : 'অ্যাপ থেকে প্রথম অর্ডারে ৫০৳ ছাড়!'}
+                </h3>
+                <p className="text-[11px] text-emerald-50/90">
+                  {isEn ? 'Instant 30-45 min dispatch across Cox’s Bazar' : 'কক্সবাজারে মাত্র ৩০-৪৫ মিনিটে এক্সপ্রেস সেবা'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openCustomModal}
+                className="px-3.5 py-2.5 rounded-2xl bg-white text-emerald-800 font-black text-xs shadow-md shrink-0 active:scale-95 transition-transform"
+              >
+                {isEn ? 'Book Now' : 'অর্ডার দিন'}
+              </button>
+            </div>
+          )}
+
+          {/* 2. Quick 4-Tile Native App Action Strip */}
+          <div className="grid grid-cols-4 gap-2">
+            <a
+              href={`tel:${brandInfo.hotline}`}
+              className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-xs flex flex-col items-center gap-1.5 text-center active:scale-95 transition-transform"
+            >
+              <div className="w-10 h-10 rounded-xl bg-sky-50 text-brand-blue flex items-center justify-center">
+                <PhoneCall className="w-5 h-5" />
+              </div>
+              <span className="text-[11px] font-bold text-slate-800 leading-tight">
+                {isEn ? 'Call Now' : 'সরাসরি কল'}
+              </span>
+            </a>
+
+            <Link
+              to="/track"
+              className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-xs flex flex-col items-center gap-1.5 text-center active:scale-95 transition-transform"
+            >
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <ClipboardList className="w-5 h-5" />
+              </div>
+              <span className="text-[11px] font-bold text-slate-800 leading-tight">
+                {isEn ? 'Track' : 'ট্র্যাকিং'}
+              </span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={openCustomModal}
+              className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-xs flex flex-col items-center gap-1.5 text-center active:scale-95 transition-transform"
+            >
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <span className="text-[11px] font-bold text-slate-800 leading-tight">
+                {isEn ? 'Custom' : 'কাস্টম'}
+              </span>
+            </button>
+
+            <Link
+              to="/staff"
+              className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-xs flex flex-col items-center gap-1.5 text-center active:scale-95 transition-transform"
+            >
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <Briefcase className="w-5 h-5" />
+              </div>
+              <span className="text-[11px] font-bold text-slate-800 leading-tight">
+                {isEn ? 'Staff' : 'কর্মী হোন'}
+              </span>
+            </Link>
+          </div>
+
+          {/* 3. Native App 3-Column Launcher Grid for All Services */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-black text-slate-900">
+                {isEn ? 'All Services' : 'সব সার্ভিস ক্যাটাগরি'}
+              </h2>
+              <span className="text-[11px] font-bold text-brand-blue bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">
+                {categories.length}টি সেবা
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              {categories.map((cat) => {
+                const style3d = CATEGORY_3D_STYLES[cat.id] || CATEGORY_3D_STYLES['home-repair'];
+                return (
+                  <Link
+                    key={cat.id}
+                    to={`/category/${cat.id}`}
+                    className="bg-white rounded-3xl p-3 border border-slate-200/90 shadow-xs flex flex-col items-center text-center gap-2 active:scale-95 transition-transform"
+                  >
+                    <div
+                      className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${style3d.gradient} text-white flex items-center justify-center shadow-md ${style3d.shadow}`}
+                    >
+                      <IconRenderer name={cat.iconName} className="w-6 h-6 text-white drop-shadow-sm" />
+                    </div>
+                    <span className="text-[11px] font-bold text-slate-900 leading-tight line-clamp-2">
+                      {getCategoryName(cat)}
+                    </span>
+                  </Link>
+                );
+              })}
+
+              {/* 12th Tile: Anything Custom */}
+              <button
+                type="button"
+                onClick={openCustomModal}
+                className="bg-gradient-to-br from-slate-900 to-brand-darkBlue text-white rounded-3xl p-3 shadow-sm flex flex-col items-center text-center gap-2 active:scale-95 transition-transform"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center">
+                  <Sparkles className="w-6 h-6 text-amber-300" />
+                </div>
+                <span className="text-[11px] font-bold leading-tight">
+                  {isEn ? 'Request Anything' : 'যেকোনো কিছু'}
+                </span>
+              </button>
+            </div>
+          </section>
+
+          {/* 4. Latest Admin / Order Notifications Card */}
+          {visibleNotifications.length > 0 && (
+            <section className="bg-white rounded-3xl p-4 border border-slate-200 shadow-xs space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                  <Bell className="w-4 h-4 text-amber-500" />
+                  <span>{isEn ? 'Recent Notifications' : 'সাম্প্রতিক নোটিফিকেশন ও অ্যালার্ট'}</span>
+                </h3>
+                <span className="text-[10px] text-slate-400 font-semibold">লাইভ</span>
+              </div>
+              <div className="space-y-2">
+                {visibleNotifications.slice(0, 2).map((ntf) => (
+                  <div
+                    key={ntf.id}
+                    className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-xs space-y-0.5"
+                  >
+                    <p className="font-bold text-slate-900 leading-snug">{ntf.title}</p>
+                    <p className="text-[11px] text-slate-600 line-clamp-2">{ntf.message}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 5. Horizontal Swipe Popular Services */}
+          <section className="space-y-2.5">
+            <h2 className="text-base font-black text-slate-900">
+              {isEn ? 'Instant Book' : 'দ্রুত বুকিং সেবা'}
+            </h2>
+            <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+              {popularServices.map((srv) => (
+                <div
+                  key={srv.id}
+                  className="min-w-[220px] bg-white rounded-3xl p-3.5 border border-slate-200 shadow-xs flex flex-col justify-between gap-3 snap-start"
+                >
+                  <div>
+                    <span className="text-[10px] font-bold text-brand-blue bg-sky-50 px-2 py-0.5 rounded-full">
+                      {getDurationLabel(srv.estimatedTime)}
+                    </span>
+                    <h4 className="font-bold text-xs text-slate-900 mt-1.5 line-clamp-2">
+                      {getServiceName(srv)}
+                    </h4>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <span className="font-black text-sm text-slate-900">
+                      {srv.priceType === 'quote' ? 'কোটেশন' : `৳${srv.price}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openBookingModal(srv)}
+                      className="px-3 py-1.5 rounded-xl bg-brand-blue text-white font-bold text-[11px] active:scale-95 transition-transform"
+                    >
+                      {isEn ? 'Book' : 'বুক করুন'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50/70 pb-20">

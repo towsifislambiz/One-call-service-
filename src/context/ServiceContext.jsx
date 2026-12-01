@@ -178,6 +178,56 @@ export function ServiceProvider({ children }) {
   };
   const [customerUser, setCustomerUser] = useState(() => loadStorage('customer_user', null));
 
+  // Real-time Unified Notifications (Admin, Staff & User)
+  const [notifications, setNotifications] = useState(() =>
+    loadStorage('notifications', [
+      {
+        id: 'NTF-1001',
+        targetRole: 'all',
+        targetPhone: null,
+        bookingId: null,
+        title: '🎉 One Call Service অ্যাপে স্বাগতম!',
+        message: 'প্রথম অর্ডারে ONECALL50 কোডে ৫০৳ ছাড় উপভোগ করুন। কক্সবাজারে মাত্র ৩০-৪৫ মিনিটে এক্সপ্রেস সেবা।',
+        type: 'promo',
+        createdAt: '2026-12-01T08:00:00.000Z',
+        readBy: [],
+      },
+      {
+        id: 'NTF-1002',
+        targetRole: 'user',
+        targetPhone: '01898765432',
+        bookingId: 'OCS-8840',
+        title: '✅ টেকনিশিয়ান রওনা দিয়েছেন (#OCS-8840)',
+        message: 'আপনার অর্ডারের জন্য তানভীর হাসান সুমন নির্ধারিত হয়েছেন (আনুমানিক উপস্থিতি: ১৫ - ২০ মিনিট)।',
+        type: 'order',
+        createdAt: '2026-12-01T09:15:00.000Z',
+        readBy: [],
+      },
+      {
+        id: 'NTF-1003',
+        targetRole: 'staff',
+        targetPhone: '01822556677',
+        bookingId: 'OCS-8840',
+        title: '🔔 নতুন কাজের অ্যালার্ট (#OCS-8840)',
+        message: 'সুগন্ধা পয়েন্ট এলাকায় ২৪ ঘণ্টা জরুরি ওষুধ ডেলিভারি কাজ আপনাকে অ্যাসাইন করা হয়েছে।',
+        type: 'staff_alert',
+        createdAt: '2026-12-01T09:15:00.000Z',
+        readBy: [],
+      },
+      {
+        id: 'NTF-1004',
+        targetRole: 'admin',
+        targetPhone: null,
+        bookingId: 'OCS-8841',
+        title: '📥 নতুন বুকিং এসেছে (#OCS-8841)',
+        message: 'কলাতলী জোন থেকে তানভীর মাহমুদ এসি মাস্টার জেট ওয়াশ সার্ভিস বুক করেছেন। স্টাফ অ্যাসাইন করুন।',
+        type: 'order',
+        createdAt: '2026-12-01T09:30:00.000Z',
+        readBy: [],
+      },
+    ])
+  );
+
   const [customRequests, setCustomRequests] = useState(() =>
     loadStorage('custom_requests', [
       {
@@ -381,6 +431,22 @@ export function ServiceProvider({ children }) {
       }
     });
 
+    // Live Snapshot: Unified Notifications (Admin / Staff / User)
+    const unsubNotifications = subscribeToCollection('notifications', (liveNotifs) => {
+      if (Array.isArray(liveNotifs) && liveNotifs.length > 0) {
+        setNotifications((prev) => {
+          const map = new Map();
+          liveNotifs.forEach((item) => map.set(item.id, item));
+          prev.forEach((item) => {
+            if (!map.has(item.id)) map.set(item.id, item);
+          });
+          return Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+          );
+        });
+      }
+    });
+
     // Live Firebase Auth Listener
     const unsubAuth = subscribeToAuth((authData) => {
       if (authData && authData.profile) {
@@ -428,6 +494,7 @@ export function ServiceProvider({ children }) {
       unsubStaff();
       unsubStaffApps();
       unsubPendingReviews();
+      unsubNotifications();
       unsubAuth();
     };
   }, []);
@@ -464,6 +531,14 @@ export function ServiceProvider({ children }) {
       console.error(e);
     }
   }, [staffApplications]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'notifications', JSON.stringify(notifications));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [notifications]);
 
   useEffect(() => {
     try {
@@ -624,6 +699,64 @@ export function ServiceProvider({ children }) {
   // REAL-TIME ACTIONS (LOCAL + CLOUD FIRESTORE)
   // -------------------------------------------------------------
 
+  // -------------------------------------------------------------
+  // UNIFIED REAL-TIME NOTIFICATIONS (ADMIN, STAFF & USERS)
+  // -------------------------------------------------------------
+  const sendNotification = ({
+    targetRole = 'all',
+    targetPhone = null,
+    bookingId = null,
+    title = '',
+    message = '',
+    type = 'system',
+    silent = false,
+  }) => {
+    const newNotif = {
+      id: `NTF-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 89)}`,
+      targetRole,
+      targetPhone: targetPhone ? String(targetPhone).trim() : null,
+      bookingId,
+      title,
+      message,
+      type,
+      createdAt: new Date().toISOString(),
+      readBy: [],
+    };
+    setNotifications((prev) => [newNotif, ...prev]);
+    syncDocument('notifications', newNotif.id, newNotif);
+    if (!silent) {
+      addToast(`🔔 নোটিফিকেশন পাঠানো হয়েছে: ${title}`, 'success');
+    }
+    return newNotif;
+  };
+
+  const markNotificationRead = (notifId, readerKey = 'default') => {
+    setNotifications((prev) =>
+      prev.map((n) => {
+        if (n.id !== notifId) return n;
+        const existing = Array.isArray(n.readBy) ? n.readBy : [];
+        if (existing.includes(readerKey)) return n;
+        const updated = { ...n, readBy: [...existing, readerKey] };
+        syncDocument('notifications', notifId, { readBy: updated.readBy });
+        return updated;
+      })
+    );
+  };
+
+  const markAllNotificationsRead = (notifIds = [], readerKey = 'default') => {
+    const idSet = new Set(notifIds);
+    setNotifications((prev) =>
+      prev.map((n) => {
+        if (!idSet.has(n.id)) return n;
+        const existing = Array.isArray(n.readBy) ? n.readBy : [];
+        if (existing.includes(readerKey)) return n;
+        const updated = { ...n, readBy: [...existing, readerKey] };
+        syncDocument('notifications', n.id, { readBy: updated.readBy });
+        return updated;
+      })
+    );
+  };
+
   // New Booking Creation
   const addNewBooking = async (bookingData) => {
     const newId = `OCS-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -641,6 +774,27 @@ export function ServiceProvider({ children }) {
     // 2. Real-time Firebase Cloud push
     syncDocument('bookings', newId, newBooking);
 
+    // Notify Admin & Customer
+    sendNotification({
+      targetRole: 'admin',
+      bookingId: newId,
+      title: `📥 নতুন বুকিং এসেছে (#${newId})`,
+      message: `${bookingData.customerName || 'গ্রাহক'} (${bookingData.customerPhone || ''}) — ${bookingData.serviceName || 'সার্ভিস'} বুক করেছেন।`,
+      type: 'order',
+      silent: true,
+    });
+    if (bookingData.customerPhone) {
+      sendNotification({
+        targetRole: 'user',
+        targetPhone: bookingData.customerPhone,
+        bookingId: newId,
+        title: `🎉 বুকিং কনফার্ম হয়েছে (#${newId})`,
+        message: `আপনার "${bookingData.serviceName || 'সার্ভিস'}" অর্ডারটি গৃহীত হয়েছে। দ্রুত টেকনিশিয়ান নির্ধারণ করা হচ্ছে।`,
+        type: 'order',
+        silent: true,
+      });
+    }
+
     // Auto-remember customer profile
     if (!customerUser && bookingData.customerPhone) {
       setCustomerUser({
@@ -657,6 +811,7 @@ export function ServiceProvider({ children }) {
 
   // Update Booking Status
   const updateBookingStatus = (bookingId, status, extraData = {}) => {
+    const targetBooking = bookings.find((b) => b.id === bookingId);
     const patch = { status, ...extraData };
     setBookings((prev) =>
       prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
@@ -672,6 +827,19 @@ export function ServiceProvider({ children }) {
       completed: 'সম্পন্ন',
       cancelled: 'বাতিল',
     };
+
+    if (targetBooking?.customerPhone) {
+      sendNotification({
+        targetRole: 'user',
+        targetPhone: targetBooking.customerPhone,
+        bookingId,
+        title: `📦 অর্ডার আপডেট (#${bookingId})`,
+        message: `আপনার সার্ভিস স্ট্যাটাস এখন: ${statusBangla[status] || status}`,
+        type: 'order',
+        silent: true,
+      });
+    }
+
     addToast(`বুকিং #${bookingId} স্ট্যাটাস পরিবর্তন: ${statusBangla[status] || status}`, 'info');
   };
 
@@ -679,6 +847,7 @@ export function ServiceProvider({ children }) {
   const bookAndAlertStaff = (bookingId, staffId, customEta = null) => {
     const assignedMember = staff.find((s) => s.id === staffId);
     if (!assignedMember) return;
+    const targetBooking = bookings.find((b) => b.id === bookingId);
 
     const arrivalTime = customEta || assignedMember.estimatedArrival || '২০ - ৩০ মিনিট';
 
@@ -711,6 +880,30 @@ export function ServiceProvider({ children }) {
     );
     syncDocument('bookings', bookingId, patch);
 
+    // Notify Assigned Staff
+    sendNotification({
+      targetRole: 'staff',
+      targetPhone: assignedMember.phone,
+      bookingId,
+      title: `🔔 নতুন কাজের অ্যালার্ট (#${bookingId})`,
+      message: `${targetBooking?.customerAddress || 'নির্ধারিত এলাকা'} — "${targetBooking?.serviceName || 'সার্ভিস'}" কাজটি আপনাকে দেওয়া হয়েছে (উপস্থিতি: ${arrivalTime})।`,
+      type: 'staff_alert',
+      silent: true,
+    });
+
+    // Notify Customer
+    if (targetBooking?.customerPhone) {
+      sendNotification({
+        targetRole: 'user',
+        targetPhone: targetBooking.customerPhone,
+        bookingId,
+        title: `🛵 টেকনিশিয়ান নির্ধারিত হয়েছেন (#${bookingId})`,
+        message: `${assignedMember.name} (${staffDetails.experience}) আপনার সেবার জন্য রওনা দিচ্ছেন। আনুমানিক সময়: ${arrivalTime}।`,
+        type: 'order',
+        silent: true,
+      });
+    }
+
     addToast(
       `স্টাফ "${assignedMember.name}"-কে বুক করা হয়েছে এবং আনুমানিক সময় (${arrivalTime}) নির্ধারণ করা হয়েছে!`,
       'success'
@@ -736,6 +929,7 @@ export function ServiceProvider({ children }) {
   const updateBookingEta = (bookingId, eta) => {
     if (!bookingId || !eta) return;
     const cleanEta = eta.trim();
+    const targetBooking = bookings.find((b) => b.id === bookingId);
     setBookings((prev) =>
       prev.map((b) => {
         if (b.id !== bookingId) return b;
@@ -752,11 +946,23 @@ export function ServiceProvider({ children }) {
     syncDocument('bookings', bookingId, {
       estimatedArrival: cleanEta,
     });
+    if (targetBooking?.customerPhone) {
+      sendNotification({
+        targetRole: 'user',
+        targetPhone: targetBooking.customerPhone,
+        bookingId,
+        title: `⏱️ পৌঁছানোর সময় আপডেট (#${bookingId})`,
+        message: `আপনার টেকনিশিয়ানের আনুমানিক পৌঁছানোর সময় আপডেট করা হয়েছে: ${cleanEta}`,
+        type: 'order',
+        silent: true,
+      });
+    }
     addToast(`বুকিং #${bookingId}-এর আনুমানিক সময় (${cleanEta}) আপডেট করা হয়েছে!`, 'success');
   };
 
   // Payment Verification & Confirmation (bKash / Nagad / Online)
   const confirmPayment = (bookingId) => {
+    const targetBooking = bookings.find((b) => b.id === bookingId);
     const patch = {
       paymentStatus: 'paid',
       paymentConfirmedAt: new Date().toISOString(),
@@ -765,6 +971,17 @@ export function ServiceProvider({ children }) {
       prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
     );
     syncDocument('bookings', bookingId, patch);
+    if (targetBooking?.customerPhone) {
+      sendNotification({
+        targetRole: 'user',
+        targetPhone: targetBooking.customerPhone,
+        bookingId,
+        title: `💳 পেমেন্ট নিশ্চিত হয়েছে (#${bookingId})`,
+        message: `আপনার ৳${targetBooking.total || ''} পেমেন্ট অ্যাডমিন কর্তৃক ভেরিফাই ও কনফার্ম করা হয়েছে।`,
+        type: 'order',
+        silent: true,
+      });
+    }
     addToast(`অর্ডার #${bookingId} এর পেমেন্ট কনফার্ম করা হয়েছে! গ্রাহককে কনফার্মেশন পাঠানো হয়েছে।`, 'success');
   };
 
@@ -782,6 +999,14 @@ export function ServiceProvider({ children }) {
 
     // Sync to Cloud
     syncDocument('customRequests', newId, newReq);
+
+    sendNotification({
+      targetRole: 'admin',
+      title: `✨ নতুন স্পেশাল রিকুয়েস্ট (#${newId})`,
+      message: `${reqData.customerName || 'গ্রাহক'}: ${reqData.title || reqData.description || 'কাস্টম সেবা রিকুয়েস্ট'}`,
+      type: 'order',
+      silent: true,
+    });
 
     addToast(`আপনার স্পেশাল রিকুয়েস্ট সফলভাবে গৃহীত হয়েছে! রিকুয়েস্ট আইডি: ${newId}`, 'success');
     return newReq;
@@ -863,6 +1088,13 @@ export function ServiceProvider({ children }) {
   const addStaffApplication = async (applicationData) => {
     setStaffApplications((prev) => [applicationData, ...prev]);
     syncDocument('staff_applications', applicationData.id, applicationData);
+    sendNotification({
+      targetRole: 'admin',
+      title: `👷 নতুন স্টাফ আবেদন (#${applicationData.id})`,
+      message: `${applicationData.fullName} (${applicationData.trade}) কর্মী হিসেবে যোগ দিতে আবেদন করেছেন।`,
+      type: 'staff_alert',
+      silent: true,
+    });
     return applicationData;
   };
 
@@ -1200,6 +1432,10 @@ export function ServiceProvider({ children }) {
         toasts,
         addToast,
         removeToast,
+        notifications,
+        sendNotification,
+        markNotificationRead,
+        markAllNotificationsRead,
         addNewBooking,
         updateBookingStatus,
         assignStaff,
