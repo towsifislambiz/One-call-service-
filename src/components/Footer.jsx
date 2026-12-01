@@ -1,5 +1,5 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
 import {
   Phone,
@@ -16,6 +16,22 @@ import {
 export default function Footer() {
   const { lang, t, getCategoryName, brandInfo, categories } = useService();
   const isEn = lang === 'en';
+  const navigate = useNavigate();
+  const logoTapCountRef = useRef(0);
+  const logoTapTimerRef = useRef(null);
+
+  const handleSecretLogoClick = () => {
+    if (logoTapTimerRef.current) clearTimeout(logoTapTimerRef.current);
+    logoTapCountRef.current += 1;
+    if (logoTapCountRef.current >= 5) {
+      logoTapCountRef.current = 0;
+      navigate('/ocs-hq-portal-2026');
+      return;
+    }
+    logoTapTimerRef.current = setTimeout(() => {
+      logoTapCountRef.current = 0;
+    }, 3000);
+  };
 
   return (
     <footer className="bg-slate-900 text-slate-300 pt-14 pb-28 md:pb-8 border-t border-slate-800">
@@ -83,7 +99,10 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 py-12 border-b border-slate-800">
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
-            <div className="flex items-center gap-3">
+            <div
+              onClick={handleSecretLogoClick}
+              className="flex items-center gap-3 select-none cursor-pointer w-fit"
+            >
               <img
                 src="/assets/logo.svg"
                 alt="One Call Service Logo"
@@ -158,11 +177,6 @@ export default function Footer() {
               <li>
                 <Link to="/staff" className="text-slate-400 hover:text-white transition-colors">
                   {isEn ? 'Field Staff Dashboard' : 'ফিল্ড স্টাফ ড্যাশবোর্ড'}
-                </Link>
-              </li>
-              <li>
-                <Link to="/admin" className="text-slate-400 hover:text-white transition-colors">
-                  {isEn ? 'Admin Control Center' : 'অ্যাডমিন কন্ট্রোল সেন্টার'}
                 </Link>
               </li>
               <li>

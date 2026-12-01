@@ -32,6 +32,7 @@ const BookingTrackingPage = React.lazy(() => import('./pages/BookingTrackingPage
 const CustomerAccountPage = React.lazy(() => import('./pages/CustomerAccountPage'));
 const StaffDashboard = React.lazy(() => import('./pages/staff/StaffDashboard'));
 const AdminDashboard = React.lazy(() => import('./pages/admin/AdminDashboard'));
+const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage'));
 
 import MobileBottomNav from './components/MobileBottomNav';
 
@@ -61,7 +62,10 @@ function AppContent() {
             <Route path="/customer" element={<CustomerAccountPage />} />
             <Route path="/profile" element={<CustomerAccountPage />} />
             <Route path="/staff" element={<StaffDashboard />} />
-            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/ocs-hq-portal-2026" element={<AdminDashboard />} />
+            <Route path="/admin" element={<NotFoundPage />} />
+            <Route path="/admin/*" element={<NotFoundPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
       </main>

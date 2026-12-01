@@ -43,6 +43,9 @@ import {
   ZoomIn,
   Save,
   PhoneCall,
+  User,
+  Mail,
+  LogIn,
 } from 'lucide-react';
 
 const WEEKLY_REVENUE = [
@@ -104,21 +107,36 @@ export default function AdminDashboard() {
     DEFAULT_SITE_HEADINGS,
   } = useService();
 
-  // Admin Security Verification State
+  // Admin Security Verification State (session-scoped so 5-click always guards with Login/Sign Up when locked)
   const [isAdminUnlocked, setIsAdminUnlocked] = useState(() => {
     try {
-      return (
-        localStorage.getItem('ocs_admin_unlocked') === 'true' ||
-        sessionStorage.getItem('ocs_admin_session_auth') === 'true' ||
-        customerUser?.role === 'admin'
-      );
+      return sessionStorage.getItem('ocs_admin_session_auth') === 'true';
     } catch {
       return false;
     }
   });
+  const [adminAuthMode, setAdminAuthMode] = useState('login'); // 'login' | 'signup' | 'passkey'
   const [adminPasskey, setAdminPasskey] = useState('');
   const [adminPasskeyError, setAdminPasskeyError] = useState('');
   const [showAdminPasskey, setShowAdminPasskey] = useState(false);
+
+  // Admin Account Login & Sign Up States
+  const [adminLoginId, setAdminLoginId] = useState('');
+  const [adminLoginPassword, setAdminLoginPassword] = useState('');
+  const [showAdminLoginPwd, setShowAdminLoginPwd] = useState(false);
+
+  const [adminSignupName, setAdminSignupName] = useState('');
+  const [adminSignupId, setAdminSignupId] = useState('');
+  const [adminSignupPassword, setAdminSignupPassword] = useState('');
+  const [adminSignupSecret, setAdminSignupSecret] = useState('');
+  const [currentAdminProfile, setCurrentAdminProfile] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('ocs_current_admin_profile');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
 
   const [activeTab, setActiveTab] = useState('overview'); // overview | bookings | custom | services | staff | customers | payments | areas | marketing | reports
   const [bookingFilter, setBookingFilter] = useState('all');
@@ -393,23 +411,130 @@ export default function AdminDashboard() {
     try {
       localStorage.removeItem('ocs_admin_unlocked');
       sessionStorage.removeItem('ocs_admin_session_auth');
+      sessionStorage.removeItem('ocs_current_admin_profile');
     } catch (e) {}
     setIsAdminUnlocked(false);
+    setAdminPasskey('');
+    setAdminLoginPassword('');
+    setAdminPasskeyError('');
     addToast(lang === 'bn' ? 'অ্যাডমিন প্যানেল সুরক্ষিতভাবে লক করা হয়েছে।' : 'Admin panel locked.', 'info');
   };
 
-  // If NOT unlocked and NOT admin role, render Security Gateway Screen
-  if (!isAdminUnlocked && customerUser?.role !== 'admin') {
+  // If NOT unlocked, render Hidden Admin Login / Sign Up Gateway Screen
+  if (!isAdminUnlocked) {
+    const VALID_PASSKEYS = ['ONECALL@ADMIN2026', 'ADMIN@2026', 'COXSBZ2026', 'SUPERADMIN'];
+
+    const unlockSession = (adminProfile = { name: 'Master Admin', identifier: 'admin@onecallservicebd.com' }) => {
+      try {
+        sessionStorage.setItem('ocs_admin_session_auth', 'true');
+        sessionStorage.setItem('ocs_current_admin_profile', JSON.stringify(adminProfile));
+      } catch (e) {}
+      setCurrentAdminProfile(adminProfile);
+      setIsAdminUnlocked(true);
+      setAdminPasskeyError('');
+    };
+
+    const getStoredAdminAccounts = () => {
+      try {
+        const raw = localStorage.getItem('ocs_admin_accounts');
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const handleAdminAccountLogin = (e) => {
+      e.preventDefault();
+      setAdminPasskeyError('');
+      const cleanId = adminLoginId.trim().toLowerCase();
+      const pwd = adminLoginPassword;
+      if (!cleanId || !pwd) {
+        setAdminPasskeyError(lang === 'bn' ? 'মোবাইল/ইমেইল এবং পাসওয়ার্ড দিন।' : 'Enter phone/email and password.');
+        return;
+      }
+
+      const accounts = getStoredAdminAccounts();
+      const matched = accounts.find(
+        (acc) => acc.identifier.toLowerCase() === cleanId && acc.password === pwd
+      );
+
+      // Also allow passkey directly in password field for convenience or default admin login
+      const isDefaultAdmin =
+        (cleanId === 'admin' || cleanId === '01869544724' || cleanId === 'admin@onecallservicebd.com') &&
+        VALID_PASSKEYS.includes(pwd.trim());
+
+      if (matched || isDefaultAdmin) {
+        unlockSession(matched || { name: 'মাস্টার অ্যাডমিন', identifier: cleanId });
+        addToast(
+          lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্টে সফলভাবে লগইন হয়েছে! স্বাগতম।' : 'Admin login successful! Welcome.',
+          'success'
+        );
+      } else {
+        setAdminPasskeyError(
+          lang === 'bn'
+            ? 'ভুল ইউজার আইডি অথবা পাসওয়ার্ড! অনুগ্রহ করে সঠিক তথ্য দিন।'
+            : 'Invalid admin credentials! Please check your email/phone and password.'
+        );
+      }
+    };
+
+    const handleAdminAccountSignup = (e) => {
+      e.preventDefault();
+      setAdminPasskeyError('');
+      const cleanName = adminSignupName.trim();
+      const cleanId = adminSignupId.trim();
+      const pwd = adminSignupPassword;
+      const secret = adminSignupSecret.trim();
+
+      if (!cleanName) {
+        setAdminPasskeyError(lang === 'bn' ? 'আপনার পূর্ণ নাম লিখুন।' : 'Enter your full name.');
+        return;
+      }
+      if (!cleanId || cleanId.length < 5) {
+        setAdminPasskeyError(lang === 'bn' ? 'সঠিক মোবাইল নম্বর বা ইমেইল দিন।' : 'Enter a valid phone or email.');
+        return;
+      }
+      if (!pwd || pwd.length < 6) {
+        setAdminPasskeyError(lang === 'bn' ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' : 'Password must be at least 6 characters.');
+        return;
+      }
+      if (!VALID_PASSKEYS.includes(secret)) {
+        setAdminPasskeyError(
+          lang === 'bn'
+            ? 'সঠিক মাস্টার অথোরাইজেশন কোড প্রয়োজন! এই কোড ছাড়া অ্যাডমিন সাইন-আপ করা যাবে না।'
+            : 'Valid Master Authorization Code is required to register as Admin.'
+        );
+        return;
+      }
+
+      const accounts = getStoredAdminAccounts();
+      if (accounts.some((acc) => acc.identifier.toLowerCase() === cleanId.toLowerCase())) {
+        setAdminPasskeyError(lang === 'bn' ? 'এই মোবাইল বা ইমেইল দিয়ে আগেই অ্যাডমিন অ্যাকাউন্ট খোলা হয়েছে।' : 'Admin account already exists.');
+        return;
+      }
+
+      const newAdmin = {
+        id: `ADM-${Date.now().toString().slice(-4)}`,
+        name: cleanName,
+        identifier: cleanId,
+        password: pwd,
+        createdAt: new Date().toISOString(),
+      };
+      try {
+        localStorage.setItem('ocs_admin_accounts', JSON.stringify([newAdmin, ...accounts]));
+      } catch (err) {}
+
+      unlockSession(newAdmin);
+      addToast(
+        lang === 'bn' ? `স্বাগতম, ${cleanName}! নতুন অ্যাডমিন অ্যাকাউন্ট তৈরি ও লগইন সম্পন্ন হয়েছে।` : 'Admin account created & logged in!',
+        'success'
+      );
+    };
+
     const handleVerifyPasskey = (e) => {
       e.preventDefault();
-      const VALID_PASSKEYS = ['ONECALL@ADMIN2026', 'ADMIN@2026', 'COXSBZ2026', 'SUPERADMIN'];
       if (VALID_PASSKEYS.includes(adminPasskey.trim())) {
-        try {
-          sessionStorage.setItem('ocs_admin_session_auth', 'true');
-          localStorage.setItem('ocs_admin_unlocked', 'true');
-        } catch (e) {}
-        setIsAdminUnlocked(true);
-        setAdminPasskeyError('');
+        unlockSession({ name: 'মাস্টার অ্যাডমিন', identifier: 'passkey-auth' });
         addToast(
           lang === 'bn'
             ? 'মাস্টার অ্যাডমিন কন্ট্রোল সফলভাবে আনলক হয়েছে! স্বাগতম।'
@@ -419,8 +544,8 @@ export default function AdminDashboard() {
       } else {
         setAdminPasskeyError(
           lang === 'bn'
-            ? 'ভুল অ্যাডমিন পাসকোড! ক্লায়েন্ট পেমেন্ট ক্লিয়ারেন্স ও সিকিউরিটি পাসকোড প্রয়োজন।'
-            : 'Invalid master passkey! Client payment clearance & authorization required.'
+            ? 'ভুল মাস্টার পাসকোড! সঠিক সিকিউরিটি পাসকোড দিন।'
+            : 'Invalid master passkey!'
         );
       }
     };
@@ -431,27 +556,76 @@ export default function AdminDashboard() {
         <div className="absolute top-1/4 -left-32 w-80 h-80 bg-rose-600/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-1/4 -right-32 w-80 h-80 bg-brand-blue/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="max-w-md w-full bg-slate-900/90 rounded-3xl p-6 sm:p-9 border border-slate-800 shadow-2xl text-white space-y-6 relative overflow-hidden backdrop-blur-2xl animate-scale-up">
+        <div className="max-w-md w-full bg-slate-900/95 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-2xl text-white space-y-5 relative overflow-hidden backdrop-blur-2xl animate-scale-up">
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-rose-500 via-amber-500 to-brand-blue" />
 
-          <div className="text-center space-y-2.5 pt-2">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-600 text-white flex items-center justify-center mx-auto shadow-xl shadow-rose-600/25 border border-rose-400/30">
-              <ShieldCheck className="w-8 h-8" />
+          <div className="text-center space-y-2 pt-1">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-600 text-white flex items-center justify-center mx-auto shadow-xl shadow-rose-600/25 border border-rose-400/30">
+              <ShieldCheck className="w-7 h-7" />
             </div>
-            
+
             <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-wider">
               <Lock className="w-3 h-3" />
-              <span>{lang === 'bn' ? 'রেস্ট্রিক্টেড সুপার অ্যাডমিন অ্যাক্সেস' : 'Restricted Super Admin Access'}</span>
+              <span>{lang === 'bn' ? 'গোপন অ্যাডমিন পোর্টাল' : 'Hidden Admin Portal'}</span>
             </div>
 
             <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              {lang === 'bn' ? 'মাস্টার অ্যাডমিন কন্ট্রোল সেন্টার' : 'Master Admin Control Center'}
+              {lang === 'bn' ? 'অ্যাডমিন লগইন ও সাইন-আপ' : 'Admin Login & Sign Up'}
             </h1>
             <p className="text-xs text-slate-400 leading-relaxed max-w-xs mx-auto">
               {lang === 'bn'
-                ? 'এই প্যানেলে প্রবেশের জন্য মাস্টার অ্যাডমিন ভেরিফিকেশন কোড প্রয়োজন। ক্লায়েন্ট পেমেন্ট ক্লিয়ারেন্সের পর অথোরাইজেশন সক্রিয় হয়।'
-                : 'Master verification key is required to access this panel. Authorization active upon client payment clearance.'}
+                ? 'অ্যাডমিন কন্ট্রোল প্যানেলে প্রবেশ করতে আপনার অ্যাকাউন্ট দিয়ে লগইন অথবা সাইন-আপ করুন।'
+                : 'Sign in or register an authorized admin account to access the control panel.'}
             </p>
+          </div>
+
+          {/* Auth Mode Switcher: Login | Sign Up | Passkey */}
+          <div className="grid grid-cols-3 gap-1 bg-slate-800/80 p-1 rounded-2xl border border-slate-700/70">
+            <button
+              type="button"
+              onClick={() => {
+                setAdminAuthMode('login');
+                setAdminPasskeyError('');
+              }}
+              className={`py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+                adminAuthMode === 'login'
+                  ? 'bg-brand-blue text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'লগইন' : 'Login'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAdminAuthMode('signup');
+                setAdminPasskeyError('');
+              }}
+              className={`py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+                adminAuthMode === 'signup'
+                  ? 'bg-emerald-600 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'সাইন-আপ' : 'Sign Up'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAdminAuthMode('passkey');
+                setAdminPasskeyError('');
+              }}
+              className={`py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+                adminAuthMode === 'passkey'
+                  ? 'bg-rose-600 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Key className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'পাসকোড' : 'Passkey'}</span>
+            </button>
           </div>
 
           {adminPasskeyError && (
@@ -461,52 +635,174 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          <form onSubmit={handleVerifyPasskey} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                {lang === 'bn' ? 'মাস্টার সিকিউরিটি পাসকোড' : 'Master Admin Passkey'}
-              </label>
-              <div className="relative">
-                <Key className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
-                <input
-                  type={showAdminPasskey ? 'text' : 'password'}
-                  required
-                  placeholder={lang === 'bn' ? 'মাস্টার পাসকোড লিখুন' : 'Enter passkey'}
-                  value={adminPasskey}
-                  onChange={(e) => setAdminPasskey(e.target.value)}
-                  className="w-full pl-10 pr-10 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-rose-500/50 font-mono tracking-wider shadow-inner"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowAdminPasskey(!showAdminPasskey)}
-                  className="absolute right-3.5 top-3.5 text-slate-500 hover:text-slate-300 transition-colors"
-                >
-                  {showAdminPasskey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+          {/* TAB 1: ADMIN ACCOUNT LOGIN */}
+          {adminAuthMode === 'login' && (
+            <form onSubmit={handleAdminAccountLogin} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                  {lang === 'bn' ? 'মোবাইল নম্বর অথবা ইমেইল' : 'Phone or Email'}
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="018xxxxxxxx / admin@onecallservicebd.com"
+                    value={adminLoginId}
+                    onChange={(e) => setAdminLoginId(e.target.value)}
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/50"
+                  />
+                </div>
               </div>
-            </div>
 
-            <button
-              type="submit"
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-amber-600 to-brand-blue hover:from-rose-500 hover:to-brand-darkBlue text-white font-black text-sm shadow-xl shadow-rose-600/25 transition-all active:scale-[0.98]"
-            >
-              {lang === 'bn' ? 'ভেরিফাই ও আনলক করুন' : 'Verify & Unlock Panel'}
-            </button>
-          </form>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                  {lang === 'bn' ? 'পাসওয়ার্ড' : 'Password'}
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                  <input
+                    type={showAdminLoginPwd ? 'text' : 'password'}
+                    required
+                    placeholder="••••••••"
+                    value={adminLoginPassword}
+                    onChange={(e) => setAdminLoginPassword(e.target.value)}
+                    className="w-full pl-10 pr-10 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/50"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminLoginPwd(!showAdminLoginPwd)}
+                    className="absolute right-3.5 top-3.5 text-slate-500 hover:text-slate-300"
+                  >
+                    {showAdminLoginPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
 
-          {/* Developer / Owner Quick Unlock Helper */}
-          <div className="p-3 rounded-xl bg-slate-800/50 border border-slate-700/60 text-center">
-            <span className="text-[11px] text-slate-400">
-              {lang === 'bn' ? 'টেস্ট পাসকোড:' : 'Master Passkey:'}{' '}
               <button
-                type="button"
-                onClick={() => setAdminPasskey('ONECALL@ADMIN2026')}
-                className="font-mono font-bold text-amber-400 hover:text-amber-300 underline ml-1 cursor-pointer"
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-brand-blue to-sky-600 hover:from-sky-500 hover:to-brand-darkBlue text-white font-black text-sm shadow-xl shadow-brand-blue/25 transition-all active:scale-[0.98]"
               >
-                ONECALL@ADMIN2026
+                {lang === 'bn' ? 'অ্যাডমিন লগইন করুন' : 'Login to Admin Panel'}
               </button>
-            </span>
-          </div>
+            </form>
+          )}
+
+          {/* TAB 2: ADMIN ACCOUNT SIGN UP */}
+          {adminAuthMode === 'signup' && (
+            <form onSubmit={handleAdminAccountSignup} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">
+                  {lang === 'bn' ? 'পূর্ণ নাম' : 'Full Name'}
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+                  <input
+                    type="text"
+                    required
+                    placeholder={lang === 'bn' ? 'যেমন: মোঃ তৌসিফ ইসলাম' : 'Your full name'}
+                    value={adminSignupName}
+                    onChange={(e) => setAdminSignupName(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">
+                  {lang === 'bn' ? 'মোবাইল নম্বর বা ইমেইল' : 'Phone or Email'}
+                </label>
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="018xxxxxxxx বা email@example.com"
+                    value={adminSignupId}
+                    onChange={(e) => setAdminSignupId(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">
+                  {lang === 'bn' ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'Password (min 6 chars)'}
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+                  <input
+                    type="password"
+                    required
+                    placeholder="••••••"
+                    value={adminSignupPassword}
+                    onChange={(e) => setAdminSignupPassword(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-amber-300 mb-1">
+                  {lang === 'bn' ? 'মাস্টার অথোরাইজেশন কোড *' : 'Master Authorization Code *'}
+                </label>
+                <div className="relative">
+                  <Key className="w-4 h-4 text-amber-400 absolute left-3.5 top-3" />
+                  <input
+                    type="password"
+                    required
+                    placeholder={lang === 'bn' ? 'মাস্টার সিক্রেট কোড দিন' : 'Enter master secret key'}
+                    value={adminSignupSecret}
+                    onChange={(e) => setAdminSignupSecret(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-amber-500/40 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-xl shadow-emerald-600/20 transition-all active:scale-[0.98]"
+              >
+                {lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট তৈরি ও প্রবেশ করুন' : 'Create Admin Account'}
+              </button>
+            </form>
+          )}
+
+          {/* TAB 3: QUICK MASTER PASSKEY */}
+          {adminAuthMode === 'passkey' && (
+            <form onSubmit={handleVerifyPasskey} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                  {lang === 'bn' ? 'মাস্টার সিকিউরিটি পাসকোড' : 'Master Admin Passkey'}
+                </label>
+                <div className="relative">
+                  <Key className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                  <input
+                    type={showAdminPasskey ? 'text' : 'password'}
+                    required
+                    placeholder={lang === 'bn' ? 'মাস্টার পাসকোড লিখুন' : 'Enter passkey'}
+                    value={adminPasskey}
+                    onChange={(e) => setAdminPasskey(e.target.value)}
+                    className="w-full pl-10 pr-10 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-rose-500/50 font-mono tracking-wider shadow-inner"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPasskey(!showAdminPasskey)}
+                    className="absolute right-3.5 top-3.5 text-slate-500 hover:text-slate-300 transition-colors"
+                  >
+                    {showAdminPasskey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-amber-600 to-brand-blue hover:from-rose-500 hover:to-brand-darkBlue text-white font-black text-sm shadow-xl shadow-rose-600/25 transition-all active:scale-[0.98]"
+              >
+                {lang === 'bn' ? 'ভেরিফাই ও আনলক করুন' : 'Verify & Unlock Panel'}
+              </button>
+            </form>
+          )}
 
           <div className="pt-2 border-t border-slate-800/80 text-center">
             <Link

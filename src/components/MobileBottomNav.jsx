@@ -8,7 +8,7 @@ export default function MobileBottomNav() {
   const { openCustomModal, brandInfo, t, lang } = useService();
 
   // Hide on Admin and Staff portals so bottom controls don't overlap
-  if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/staff')) {
+  if (location.pathname.startsWith('/ocs-hq-portal-2026') || location.pathname.startsWith('/staff')) {
     return null;
   }
 

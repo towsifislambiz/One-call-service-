@@ -48,6 +48,22 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const logoTapCountRef = useRef(0);
+  const logoTapTimerRef = useRef(null);
+
+  const handleSecretLogoClick = (e) => {
+    if (logoTapTimerRef.current) clearTimeout(logoTapTimerRef.current);
+    logoTapCountRef.current += 1;
+    if (logoTapCountRef.current >= 5) {
+      e.preventDefault();
+      logoTapCountRef.current = 0;
+      navigate('/ocs-hq-portal-2026');
+      return;
+    }
+    logoTapTimerRef.current = setTimeout(() => {
+      logoTapCountRef.current = 0;
+    }, 3000);
+  };
 
   const activeAreaObj = dhakaAreas.find((a) => a.id === selectedArea) || dhakaAreas[0];
 
@@ -143,9 +159,7 @@ export default function Navbar() {
               <div className="flex items-center gap-1 bg-slate-900 px-2 py-0.5 sm:py-1 rounded-xl border border-slate-700/80 shadow-inner shrink-0">
                 <Link
                   to={
-                    customerUser.role === 'admin'
-                      ? '/admin'
-                      : customerUser.role === 'staff'
+                    customerUser.role === 'staff'
                       ? '/staff'
                       : '/account'
                   }
@@ -159,18 +173,12 @@ export default function Navbar() {
                   </span>
                   <span
                     className={`hidden sm:inline-block text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
-                      customerUser.role === 'admin'
-                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                        : customerUser.role === 'staff'
+                      customerUser.role === 'staff'
                         ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                         : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                     }`}
                   >
-                    {customerUser.role === 'admin'
-                      ? 'অ্যাডমিন'
-                      : customerUser.role === 'staff'
-                      ? 'স্টাফ'
-                      : 'গ্রাহক'}
+                    {customerUser.role === 'staff' ? 'স্টাফ' : 'গ্রাহক'}
                   </span>
                 </Link>
 
@@ -200,7 +208,7 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
         <div className="flex items-center justify-between gap-4">
           {/* Logo & Brand Identity */}
-          <Link to="/" className="flex items-center gap-3 shrink-0 group">
+          <Link to="/" onClick={handleSecretLogoClick} className="flex items-center gap-3 shrink-0 group select-none">
             <div className="relative w-11 h-11 rounded-2xl overflow-hidden shadow-md group-hover:scale-105 transition-all p-1 bg-gradient-to-tr from-brand-ice to-white border border-brand-blue/20">
               <img
                 src="/assets/logo.svg"
@@ -263,16 +271,10 @@ export default function Navbar() {
             {/* Account / Role-Based Dashboard Link */}
             <Link
               to={
-                customerUser
-                  ? customerUser.role === 'admin'
-                    ? '/admin'
-                    : customerUser.role === 'staff'
-                    ? '/staff'
-                    : '/account'
-                  : '/account'
+                customerUser?.role === 'staff' ? '/staff' : '/account'
               }
               className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                isActive('/account') || isActive('/customer') || isActive('/staff') || isActive('/admin')
+                isActive('/account') || isActive('/customer') || isActive('/staff')
                   ? 'bg-sky-50 text-brand-blue shadow-sm'
                   : 'text-slate-700 hover:bg-slate-100 hover:text-brand-blue'
               }`}
@@ -280,9 +282,7 @@ export default function Navbar() {
               <User className="w-4 h-4 text-brand-blue" />
               <span>
                 {customerUser
-                  ? customerUser.role === 'admin'
-                    ? (lang === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড' : 'Admin Panel')
-                    : customerUser.role === 'staff'
+                  ? customerUser.role === 'staff'
                     ? (lang === 'bn' ? 'স্টাফ পোর্টাল' : 'Staff Portal')
                     : (lang === 'bn' ? 'আমার প্রোফাইল' : 'My Account')
                   : (lang === 'bn' ? 'অ্যাকাউন্ট' : 'Account')}
@@ -403,31 +403,19 @@ export default function Navbar() {
                   <h4 className="font-bold text-xs">{customerUser.name}</h4>
                   <span
                     className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider ${
-                      customerUser.role === 'admin'
-                        ? 'bg-rose-500/20 text-rose-300'
-                        : customerUser.role === 'staff'
+                      customerUser.role === 'staff'
                         ? 'bg-amber-500/20 text-amber-300'
                         : 'bg-emerald-500/20 text-emerald-300'
                     }`}
                   >
-                    {customerUser.role === 'admin'
-                      ? 'মাস্টার অ্যাডমিন'
-                      : customerUser.role === 'staff'
-                      ? 'সার্ভিস কর্মী'
-                      : 'ভেরিফাইড গ্রাহক'}
+                    {customerUser.role === 'staff' ? 'সার্ভিস কর্মী' : 'ভেরিফাইড গ্রাহক'}
                   </span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
                 <Link
-                  to={
-                    customerUser.role === 'admin'
-                      ? '/admin'
-                      : customerUser.role === 'staff'
-                      ? '/staff'
-                      : '/account'
-                  }
+                  to={customerUser.role === 'staff' ? '/staff' : '/account'}
                   onClick={() => setMobileMenuOpen(false)}
                   className="px-3 py-1.5 rounded-xl bg-brand-blue text-white font-bold text-xs"
                 >
