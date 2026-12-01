@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useService } from '../../context/ServiceContext';
+import { subscribeToCollection, syncDocument } from '../../services/firebase';
 import {
   ClipboardList,
   DollarSign,
@@ -137,6 +138,18 @@ export default function AdminDashboard() {
       return null;
     }
   });
+  const [cloudAdminAccounts, setCloudAdminAccounts] = useState([]);
+
+  useEffect(() => {
+    const unsub = subscribeToCollection('admin_accounts', (items) => {
+      if (Array.isArray(items) && items.length > 0) {
+        setCloudAdminAccounts(items);
+      }
+    });
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
+  }, []);
 
   const [activeTab, setActiveTab] = useState('overview'); // overview | bookings | custom | services | staff | customers | payments | areas | marketing | reports
   const [bookingFilter, setBookingFilter] = useState('all');
@@ -437,9 +450,16 @@ export default function AdminDashboard() {
     const getStoredAdminAccounts = () => {
       try {
         const raw = localStorage.getItem('ocs_admin_accounts');
-        return raw ? JSON.parse(raw) : [];
+        const localAccounts = raw ? JSON.parse(raw) : [];
+        const mergedMap = new Map();
+        [...cloudAdminAccounts, ...localAccounts].forEach((acc) => {
+          if (acc?.identifier) {
+            mergedMap.set(acc.identifier.toLowerCase(), acc);
+          }
+        });
+        return Array.from(mergedMap.values());
       } catch {
-        return [];
+        return cloudAdminAccounts || [];
       }
     };
 
@@ -449,7 +469,7 @@ export default function AdminDashboard() {
       const cleanId = adminLoginId.trim().toLowerCase();
       const pwd = adminLoginPassword;
       if (!cleanId || !pwd) {
-        setAdminPasskeyError(lang === 'bn' ? 'মোবাইল/ইমেইল এবং পাসওয়ার্ড দিন।' : 'Enter phone/email and password.');
+        setAdminPasskeyError(lang === 'bn' ? 'ইউজারনেম ও পাসওয়ার্ড দিন।' : 'Enter username and password.');
         return;
       }
 
@@ -458,13 +478,21 @@ export default function AdminDashboard() {
         (acc) => acc.identifier.toLowerCase() === cleanId && acc.password === pwd
       );
 
-      // Also allow passkey directly in password field for convenience or default admin login
+      // Permanent Client/Owner Credentials + Legacy Master Fallback
+      const isPermanentClientAdmin =
+        cleanId === 'cxb.master' && pwd === 'OCService$2026';
+
       const isDefaultAdmin =
         (cleanId === 'admin' || cleanId === '01869544724' || cleanId === 'admin@onecallservicebd.com') &&
         VALID_PASSKEYS.includes(pwd.trim());
 
-      if (matched || isDefaultAdmin) {
-        unlockSession(matched || { name: 'মাস্টার অ্যাডমিন', identifier: cleanId });
+      if (matched || isPermanentClientAdmin || isDefaultAdmin) {
+        unlockSession(
+          matched || {
+            name: isPermanentClientAdmin ? 'One Call Owner (cxb.master)' : 'মাস্টার অ্যাডমিন',
+            identifier: cleanId,
+          }
+        );
         addToast(
           lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্টে সফলভাবে লগইন হয়েছে! স্বাগতম।' : 'Admin login successful! Welcome.',
           'success'
@@ -472,8 +500,8 @@ export default function AdminDashboard() {
       } else {
         setAdminPasskeyError(
           lang === 'bn'
-            ? 'ভুল ইউজার আইডি অথবা পাসওয়ার্ড! অনুগ্রহ করে সঠিক তথ্য দিন।'
-            : 'Invalid admin credentials! Please check your email/phone and password.'
+            ? 'ভুল ইউজারনেম অথবা পাসওয়ার্ড! অনুগ্রহ করে সঠিক তথ্য দিন।'
+            : 'Invalid admin credentials! Please check your username and password.'
         );
       }
     };
@@ -521,8 +549,11 @@ export default function AdminDashboard() {
         createdAt: new Date().toISOString(),
       };
       try {
-        localStorage.setItem('ocs_admin_accounts', JSON.stringify([newAdmin, ...accounts]));
+        const localRaw = localStorage.getItem('ocs_admin_accounts');
+        const localExisting = localRaw ? JSON.parse(localRaw) : [];
+        localStorage.setItem('ocs_admin_accounts', JSON.stringify([newAdmin, ...localExisting]));
       } catch (err) {}
+      syncDocument('admin_accounts', newAdmin.id, newAdmin);
 
       unlockSession(newAdmin);
       addToast(
@@ -640,14 +671,14 @@ export default function AdminDashboard() {
             <form onSubmit={handleAdminAccountLogin} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  {lang === 'bn' ? 'মোবাইল নম্বর অথবা ইমেইল' : 'Phone or Email'}
+                  {lang === 'bn' ? 'ইউজারনেম / মোবাইল / ইমেইল' : 'Username / Phone / Email'}
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                  <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
                   <input
                     type="text"
                     required
-                    placeholder="018xxxxxxxx / admin@onecallservicebd.com"
+                    placeholder="যেমন: cxb.master বা 018xxxxxxxx"
                     value={adminLoginId}
                     onChange={(e) => setAdminLoginId(e.target.value)}
                     className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/50"
