@@ -5,6 +5,11 @@ import {
   triggerNativePopupNotification,
 } from '../utils/nativeBridge';
 import {
+  CURRENT_APP_VERSION,
+  DEFAULT_APP_UPDATE_CONFIG,
+  isUpdateAvailable,
+} from '../utils/appVersion';
+import {
   CATEGORIES,
   ALL_SERVICES,
   DHAKA_AREAS,
@@ -182,6 +187,19 @@ export function ServiceProvider({ children }) {
     addToast('হেডিং ও সাইট কনটেন্ট সফলভাবে আপডেট করা হয়েছে!', 'success');
   };
   const [customerUser, setCustomerUser] = useState(() => loadStorage('customer_user', null));
+
+  // Remote App Update Configuration (synced via Firestore app_config/android_update)
+  const [appUpdateConfig, setAppUpdateConfig] = useState(() =>
+    loadStorage('app_update_config', DEFAULT_APP_UPDATE_CONFIG)
+  );
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+
+  const hasAppUpdate = useMemo(
+    () => isUpdateAvailable(appUpdateConfig?.latestVersion, CURRENT_APP_VERSION),
+    [appUpdateConfig?.latestVersion]
+  );
+
+  const dismissAppUpdate = () => setUpdateDismissed(true);
 
   // Real-time Unified Notifications (Admin, Staff & User)
   const [notifications, setNotifications] = useState(() =>
@@ -505,6 +523,19 @@ export function ServiceProvider({ children }) {
       }
     });
 
+    // Live Snapshot: Remote App Update Config
+    const unsubAppConfig = subscribeToCollection('app_config', (docs) => {
+      if (!Array.isArray(docs)) return;
+      const updateDoc = docs.find((d) => d.id === 'android_update');
+      if (updateDoc) {
+        const merged = { ...DEFAULT_APP_UPDATE_CONFIG, ...updateDoc };
+        setAppUpdateConfig(merged);
+        try {
+          localStorage.setItem(STORAGE_PREFIX + 'app_update_config', JSON.stringify(merged));
+        } catch {}
+      }
+    });
+
     // Live Firebase Auth Listener
     const unsubAuth = subscribeToAuth((authData) => {
       if (authData && authData.profile) {
@@ -553,6 +584,7 @@ export function ServiceProvider({ children }) {
       unsubStaffApps();
       unsubPendingReviews();
       unsubNotifications();
+      unsubAppConfig();
       unsubAuth();
     };
   }, []);
@@ -813,6 +845,25 @@ export function ServiceProvider({ children }) {
         return updated;
       })
     );
+  };
+
+  const updateAppUpdateConfig = (nextConfig, notifyAll = true) => {
+    const merged = { ...DEFAULT_APP_UPDATE_CONFIG, ...nextConfig };
+    setAppUpdateConfig(merged);
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'app_update_config', JSON.stringify(merged));
+    } catch {}
+    syncDocument('app_config', 'android_update', merged);
+    if (notifyAll && isUpdateAvailable(merged.latestVersion, CURRENT_APP_VERSION)) {
+      sendNotification({
+        targetRole: 'all',
+        title: `🚀 নতুন অ্যাপ আপডেট (v${merged.latestVersion})`,
+        message: merged.titleBn || 'অ্যাপের নতুন ভার্সন পাওয়া গেছে! এখনই আপডেট করুন।',
+        type: 'system',
+        silent: true,
+      });
+    }
+    addToast(`অ্যাপ আপডেট কনফিগ (v${merged.latestVersion}) সফলভাবে পাবলিশ করা হয়েছে!`, 'success');
   };
 
   // New Booking Creation
@@ -1494,6 +1545,12 @@ export function ServiceProvider({ children }) {
         sendNotification,
         markNotificationRead,
         markAllNotificationsRead,
+        appUpdateConfig,
+        hasAppUpdate,
+        updateDismissed,
+        dismissAppUpdate,
+        updateAppUpdateConfig,
+        CURRENT_APP_VERSION,
         addNewBooking,
         updateBookingStatus,
         assignStaff,

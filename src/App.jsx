@@ -40,6 +40,7 @@ const BookingTrackingPage = React.lazy(() => import('./pages/BookingTrackingPage
 const CustomerAccountPage = React.lazy(() => import('./pages/CustomerAccountPage'));
 const StaffDashboard = React.lazy(() => import('./pages/staff/StaffDashboard'));
 const AdminDashboard = React.lazy(() => import('./pages/admin/AdminDashboard'));
+const AppUpdatePage = React.lazy(() => import('./pages/AppUpdatePage'));
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage'));
 
 import MobileBottomNav from './components/MobileBottomNav';
@@ -53,11 +54,26 @@ const PageLoader = () => (
 );
 
 function AppContent() {
-  const { isSearchModalOpen, closeSearchModal } = useService();
+  const {
+    isSearchModalOpen,
+    closeSearchModal,
+    hasAppUpdate,
+    updateDismissed,
+    appUpdateConfig,
+  } = useService();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const isAdminPortal = pathname.startsWith('/ocs-hq-portal-2026');
+  const isUpdatePage = pathname.startsWith('/app-update');
+  const isStandaloneScreen = isAdminPortal || isUpdatePage;
   const isNativeApp = isNativeAndroidApp();
+
+  // Redirect straight to Please Update Page on app open when an update is published
+  useEffect(() => {
+    if (isNativeApp && hasAppUpdate && !updateDismissed && !isAdminPortal && !isUpdatePage) {
+      navigate('/app-update', { replace: true });
+    }
+  }, [isNativeApp, hasAppUpdate, updateDismissed, isAdminPortal, isUpdatePage, navigate]);
 
   // Initialize native Android StatusBar, Notification permissions, and Notification deep-link routing
   useEffect(() => {
@@ -76,7 +92,9 @@ function AppContent() {
     let listenerHandle = null;
     try {
       listenerHandle = CapApp.addListener('backButton', ({ canGoBack }) => {
-        if (pathname !== '/' && canGoBack) {
+        if (isUpdatePage && hasAppUpdate && appUpdateConfig?.forceUpdate) {
+          CapApp.exitApp();
+        } else if (pathname !== '/' && canGoBack) {
           navigate(-1);
         } else if (pathname !== '/') {
           navigate('/');
@@ -92,13 +110,13 @@ function AppContent() {
         listenerHandle?.then?.((h) => h?.remove?.());
       } catch {}
     };
-  }, [pathname, navigate]);
+  }, [pathname, navigate, isUpdatePage, hasAppUpdate, appUpdateConfig?.forceUpdate]);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans selection:bg-brand-blue selection:text-white">
       <ScrollToTop />
-      {!isAdminPortal && (isNativeApp ? <NativeAppHeader /> : <Navbar />)}
-      <main className={`flex-1 ${isAdminPortal ? '' : 'pb-24 md:pb-0'}`}>
+      {!isStandaloneScreen && (isNativeApp ? <NativeAppHeader /> : <Navbar />)}
+      <main className={`flex-1 ${isStandaloneScreen ? '' : 'pb-24 md:pb-0'}`}>
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
@@ -109,6 +127,7 @@ function AppContent() {
             <Route path="/customer" element={<CustomerAccountPage />} />
             <Route path="/profile" element={<CustomerAccountPage />} />
             <Route path="/staff" element={<StaffDashboard />} />
+            <Route path="/app-update" element={<AppUpdatePage />} />
             <Route path="/ocs-hq-portal-2026" element={<AdminDashboard />} />
             <Route path="/admin" element={<NotFoundPage />} />
             <Route path="/admin/*" element={<NotFoundPage />} />
@@ -116,7 +135,7 @@ function AppContent() {
           </Routes>
         </Suspense>
       </main>
-      {!isAdminPortal && !isNativeApp && <Footer />}
+      {!isStandaloneScreen && !isNativeApp && <Footer />}
 
       {/* Global Interactive Overlays */}
       <BookingModal />

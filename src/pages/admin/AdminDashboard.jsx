@@ -51,6 +51,8 @@ import {
   LogIn,
   Bell,
   Send,
+  Rocket,
+  ExternalLink,
 } from 'lucide-react';
 
 const WEEKLY_REVENUE = [
@@ -112,6 +114,9 @@ export default function AdminDashboard() {
     DEFAULT_SITE_HEADINGS,
     notifications,
     sendNotification,
+    appUpdateConfig,
+    updateAppUpdateConfig,
+    CURRENT_APP_VERSION,
   } = useService();
 
   // Admin Security Verification State (session-scoped so 5-click always guards with Login/Sign Up when locked)
@@ -182,6 +187,26 @@ export default function AdminDashboard() {
   const [notifTitle, setNotifTitle] = useState('');
   const [notifMessage, setNotifMessage] = useState('');
   const [notifType, setNotifType] = useState('promo');
+
+  // Remote App Update Control Form State
+  const [updateDraft, setUpdateDraft] = useState(() => ({
+    latestVersion: appUpdateConfig?.latestVersion || CURRENT_APP_VERSION || '1.0.0',
+    forceUpdate: Boolean(appUpdateConfig?.forceUpdate),
+    titleBn: appUpdateConfig?.titleBn || 'নতুন আপডেট পাওয়া গেছে! দয়া করে আপডেট করুন',
+    messageBn: appUpdateConfig?.messageBn || '',
+    releaseNotes: appUpdateConfig?.releaseNotes || '',
+    downloadUrl: appUpdateConfig?.downloadUrl || '',
+  }));
+  const [notifyOnUpdatePublish, setNotifyOnUpdatePublish] = useState(true);
+
+  useEffect(() => {
+    if (appUpdateConfig) {
+      setUpdateDraft((prev) => ({
+        ...prev,
+        ...appUpdateConfig,
+      }));
+    }
+  }, [appUpdateConfig]);
 
   // Aggregated Customer List
   const customerList = useMemo(() => {
@@ -429,6 +454,7 @@ export default function AdminDashboard() {
     { id: 'areas', label: lang === 'bn' ? 'এরিয়া ও চার্জ' : 'Areas & Pricing', icon: MapPin, count: dhakaAreas.length },
     { id: 'marketing', label: lang === 'bn' ? 'কুপন ও মার্কেটিং' : 'Coupons & Promo', icon: Ticket, count: coupons.length },
     { id: 'notifications', label: lang === 'bn' ? 'নোটিফিকেশন ও অ্যালার্ট' : 'Notifications', icon: Bell, count: (notifications || []).length },
+    { id: 'app-update', label: lang === 'bn' ? 'অ্যাপ আপডেট কন্ট্রোল' : 'App Update Control', icon: Rocket },
     { id: 'headings', label: lang === 'bn' ? 'হেডিং ও কনটেন্ট' : 'Headings & Content', icon: Edit },
     { id: 'reports', label: lang === 'bn' ? 'আয়-ব্যয় অডিট' : 'Audit & Export', icon: FileText },
   ];
@@ -2833,6 +2859,166 @@ export default function AdminDashboard() {
                       </div>
                     ))}
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: REMOTE APP UPDATE MANAGER */}
+            {activeTab === 'app-update' && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                        <Rocket className="w-5 h-5 text-brand-blue" />
+                        <span>অ্যান্ড্রয়েড অ্যাপ আপডেট রিলিজ কন্ট্রোল</span>
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        এখান থেকে নতুন ভার্সন পাবলিশ করলে ইউজার ও স্টাফরা অ্যাপে ঢুকলেই প্রথমেই "Please Update" পেজটি দেখতে পাবেন।
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-mono font-bold px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-200">
+                        অ্যাপ বিল্ট-ইন: v{CURRENT_APP_VERSION}
+                      </span>
+                      <Link
+                        to="/app-update"
+                        target="_blank"
+                        className="px-3.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-brand-blue border border-sky-200 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>আপডেট পেজ দেখুন</span>
+                      </Link>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      updateAppUpdateConfig(updateDraft, notifyOnUpdatePublish);
+                    }}
+                    className="space-y-4 text-xs"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">
+                          পাবলিশকৃত নতুন ভার্সন (Latest Version) *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="যেমন: 1.1.0"
+                          value={updateDraft.latestVersion}
+                          onChange={(e) => setUpdateDraft({ ...updateDraft, latestVersion: e.target.value })}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-sm font-bold"
+                        />
+                        <span className="text-[10px] text-slate-500 mt-1 block">
+                          বর্তমান ভার্সন `v{CURRENT_APP_VERSION}`-এর চেয়ে বড় ভার্সন (যেমন `1.1.0`) দিলে অ্যাপে আপডেট পেজ চালু হবে।
+                        </span>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">
+                          আপডেট APK ডাউনলোড লিংক *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="https://.../OneCallService.apk"
+                          value={updateDraft.downloadUrl}
+                          onChange={(e) => setUpdateDraft({ ...updateDraft, downloadUrl: e.target.value })}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        আপডেট পেজের শিরোনাম (Headline)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={updateDraft.titleBn}
+                        onChange={(e) => setUpdateDraft({ ...updateDraft, titleBn: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        বিবরণ (Message)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={updateDraft.messageBn}
+                        onChange={(e) => setUpdateDraft({ ...updateDraft, messageBn: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        নতুন আপডেটে কী থাকছে? (প্রতি লাইনে একটি পয়েন্ট)
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={updateDraft.releaseNotes}
+                        onChange={(e) => setUpdateDraft({ ...updateDraft, releaseNotes: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
+                      />
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-4 pt-1">
+                      <label className="flex items-center gap-2.5 p-3 rounded-2xl bg-amber-50 border border-amber-200 cursor-pointer flex-1">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(updateDraft.forceUpdate)}
+                          onChange={(e) => setUpdateDraft({ ...updateDraft, forceUpdate: e.target.checked })}
+                          className="w-4 h-4 accent-amber-600 rounded"
+                        />
+                        <div>
+                          <span className="font-bold text-amber-950 block">বাধ্যতামূলক আপডেট (Force Update)</span>
+                          <span className="text-[10px] text-amber-800">চালু থাকলে Skip বাটন থাকবে না—আপডেট না করলে অ্যাপ ব্যবহার করা যাবে না।</span>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-2.5 p-3 rounded-2xl bg-sky-50 border border-sky-200 cursor-pointer flex-1">
+                        <input
+                          type="checkbox"
+                          checked={notifyOnUpdatePublish}
+                          onChange={(e) => setNotifyOnUpdatePublish(e.target.checked)}
+                          className="w-4 h-4 accent-brand-blue rounded"
+                        />
+                        <div>
+                          <span className="font-bold text-sky-950 block">সবাইকে পপ-আপ নোটিফিকেশন পাঠান</span>
+                          <span className="text-[10px] text-sky-800">পাবলিশের সাথে সাথে ইউজার ও স্টাফদের ফোনে আপডেটের নোটিফিকেশন যাবে।</span>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                      <button
+                        type="submit"
+                        className="px-6 py-3 rounded-xl bg-gradient-to-r from-brand-blue to-emerald-600 hover:from-brand-darkBlue hover:to-emerald-700 text-white font-black text-xs shadow-md flex items-center gap-2 transition-all active:scale-95"
+                      >
+                        <Rocket className="w-4 h-4" />
+                        <span>আপডেট পাবলিশ ও সেভ করুন</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const resetCfg = { ...updateDraft, latestVersion: CURRENT_APP_VERSION, forceUpdate: false };
+                          setUpdateDraft(resetCfg);
+                          updateAppUpdateConfig(resetCfg, false);
+                        }}
+                        className="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
+                      >
+                        আপডেট প্রম্পট বন্ধ করুন (v{CURRENT_APP_VERSION})
+                      </button>
+                    </div>
+                  </form>
                 </div>
               </div>
             )}
