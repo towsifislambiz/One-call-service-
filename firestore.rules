@@ -15,6 +15,9 @@ rules_version = '2';
  *  7. pendingReviews      -> Customer reviews submitted from dashboard
  *  8. reviews             -> Live approved reviews (Max 3 items, FIFO rotation)
  *  9. coupons             -> Promo codes (Lifetime 1-time per account)
+ * 10. app_config          -> Android APK live update & version gate config
+ * 11. notifications       -> Real-time push & in-app alerts (Admin/Staff/User)
+ * 12. admin_accounts      -> Hidden Admin Portal & sub-admin accounts
  * ===============================================================
  */
 
@@ -134,6 +137,32 @@ service cloud.firestore {
       // Public read to validate discount at checkout
       allow read: if true;
       // Admin creates, edits discount value, or deletes
+      allow write: if true;
+    }
+
+    // -------------------------------------------------------------
+    // 10. APP CONFIG (Android Real-Time App Update Config)
+    // -------------------------------------------------------------
+    match /app_config/{configId} {
+      // Android app & website listen in real-time for latestVersion & APK URL
+      allow read: if true;
+      // Admin App Update Control publishes new versions
+      allow write: if true;
+    }
+
+    // -------------------------------------------------------------
+    // 11. REAL-TIME NOTIFICATIONS (Admin, Staff & Customer Popups)
+    // -------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // -------------------------------------------------------------
+    // 12. ADMIN ACCOUNTS (Hidden Admin Portal Login)
+    // -------------------------------------------------------------
+    match /admin_accounts/{accountId} {
+      allow read: if true;
       allow write: if true;
     }
 
