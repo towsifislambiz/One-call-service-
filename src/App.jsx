@@ -46,12 +46,14 @@ const PageLoader = () => (
 
 function AppContent() {
   const { isSearchModalOpen, closeSearchModal } = useService();
+  const { pathname } = useLocation();
+  const isAdminPortal = pathname.startsWith('/ocs-hq-portal-2026');
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans selection:bg-brand-blue selection:text-white">
       <ScrollToTop />
-      <Navbar />
-      <main className="flex-1 pb-20 md:pb-0">
+      {!isAdminPortal && <Navbar />}
+      <main className={`flex-1 ${isAdminPortal ? '' : 'pb-20 md:pb-0'}`}>
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
@@ -69,7 +71,7 @@ function AppContent() {
           </Routes>
         </Suspense>
       </main>
-      <Footer />
+      {!isAdminPortal && <Footer />}
 
       {/* Global Interactive Overlays */}
       <BookingModal />

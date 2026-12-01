@@ -582,33 +582,142 @@ export default function AdminDashboard() {
     };
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
-        {/* Cybersecurity ambient glows */}
-        <div className="absolute top-1/4 -left-32 w-80 h-80 bg-rose-600/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-32 w-80 h-80 bg-brand-blue/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="min-h-screen w-full bg-slate-950 text-white grid grid-cols-1 lg:grid-cols-12 relative overflow-hidden">
+        {/* Full-screen ambient background glows */}
+        <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-brand-blue/15 rounded-full blur-3xl pointer-events-none -translate-x-1/3 -translate-y-1/3" />
+        <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-rose-600/10 rounded-full blur-3xl pointer-events-none translate-x-1/3 translate-y-1/3" />
 
-        <div className="max-w-md w-full bg-slate-900/95 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-2xl text-white space-y-5 relative overflow-hidden backdrop-blur-2xl animate-scale-up">
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-rose-500 via-amber-500 to-brand-blue" />
+        {/* LEFT FULL-HEIGHT BRAND & COMMAND SHOWCASE (DESKTOP) */}
+        <div className="hidden lg:flex lg:col-span-6 flex-col justify-between p-12 xl:p-16 bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 border-r border-slate-800/80 relative overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_25%,rgba(14,165,233,0.12),transparent_55%)] pointer-events-none" />
 
-          <div className="text-center space-y-2 pt-1">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-600 text-white flex items-center justify-center mx-auto shadow-xl shadow-rose-600/25 border border-rose-400/30">
-              <ShieldCheck className="w-7 h-7" />
+          {/* Top Brand Identity */}
+          <div className="relative z-10 flex items-center justify-between">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md p-2 border border-white/15 shadow-lg">
+                <img
+                  src="/assets/logo.svg"
+                  alt="One Call Service BD"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div>
+                <h2 className="text-xl font-black tracking-tight text-white">
+                  One Call <span className="text-brand-blue">Service</span> BD
+                </h2>
+                <span className="text-xs text-slate-400 font-medium">
+                  Cox's Bazar 24/7 On-Demand Platform
+                </span>
+              </div>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-wider">
-              <Lock className="w-3 h-3" />
-              <span>{lang === 'bn' ? 'গোপন অ্যাডমিন পোর্টাল' : 'Hidden Admin Portal'}</span>
-            </div>
-
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              {lang === 'bn' ? 'অ্যাডমিন লগইন ও সাইন-আপ' : 'Admin Login & Sign Up'}
-            </h1>
-            <p className="text-xs text-slate-400 leading-relaxed max-w-xs mx-auto">
-              {lang === 'bn'
-                ? 'অ্যাডমিন কন্ট্রোল প্যানেলে প্রবেশ করতে আপনার অ্যাকাউন্ট দিয়ে লগইন অথবা সাইন-আপ করুন।'
-                : 'Sign in or register an authorized admin account to access the control panel.'}
-            </p>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-300 hover:text-white transition-all"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'মূল ওয়েবসাইট' : 'Back to Site'}</span>
+            </Link>
           </div>
+
+          {/* Center Hero Statement & Portal Highlights */}
+          <div className="relative z-10 space-y-6 my-auto py-8">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs font-black uppercase tracking-wider">
+              <ShieldCheck className="w-4 h-4" />
+              <span>{lang === 'bn' ? 'সেন্ট্রাল কমান্ড ও ম্যানেজমেন্ট পোর্টাল' : 'Central Command & Management Portal'}</span>
+            </div>
+
+            <h1 className="text-3xl xl:text-4xl font-black leading-tight text-white">
+              {lang === 'bn'
+                ? 'সম্পূর্ণ ওয়েবসাইট, অর্ডার, স্টাফ ও পেমেন্ট নিয়ন্ত্রণ করুন এক জায়গা থেকে'
+                : 'Control Bookings, Staff Dispatch, Payments & Website Content'}
+            </h1>
+
+            <p className="text-sm text-slate-400 leading-relaxed max-w-lg">
+              {lang === 'bn'
+                ? 'গ্রাহকের রিয়েল-টাইম অর্ডার ট্র্যাকিং, টেকনিশিয়ান ডিসপ্যাচ ও উপস্থিতির সময় (ETA) নির্ধারণ, রিভিউ অনুমোদন এবং হোমপেজ হেডিং পরিবর্তনের পূর্ণ নিয়ন্ত্রণ প্যানেল।'
+                : 'Real-time order tracking, technician dispatch with ETA, review moderation, and live homepage content customization.'}
+            </p>
+
+            <div className="grid grid-cols-2 gap-3.5 pt-2">
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
+                <div className="flex items-center gap-2 text-sky-400 font-bold text-xs">
+                  <ClipboardList className="w-4 h-4" />
+                  <span>অর্ডার ও ডিসপ্যাচ</span>
+                </div>
+                <p className="text-[11px] text-slate-400">স্টাফ অ্যাসাইন ও ETA নিয়ন্ত্রণ</p>
+              </div>
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
+                <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
+                  <Users className="w-4 h-4" />
+                  <span>স্টাফ ভেরিফিকেশন</span>
+                </div>
+                <p className="text-[11px] text-slate-400">NID, অভিজ্ঞতা ও আবেদন যাচাই</p>
+              </div>
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
+                <div className="flex items-center gap-2 text-amber-400 font-bold text-xs">
+                  <CreditCard className="w-4 h-4" />
+                  <span>পেমেন্ট ও ইনভয়েস</span>
+                </div>
+                <p className="text-[11px] text-slate-400">বিকাশ/নগদ প্রুফ ও আয় হিসাব</p>
+              </div>
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
+                <div className="flex items-center gap-2 text-rose-400 font-bold text-xs">
+                  <CloudLightning className="w-4 h-4" />
+                  <span>রিয়েল-টাইম সিঙ্ক</span>
+                </div>
+                <p className="text-[11px] text-slate-400">Firebase ক্লাউড ডাটাবেস সিঙ্ক</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Security Footer */}
+          <div className="relative z-10 flex items-center justify-between text-xs text-slate-500 border-t border-slate-800/80 pt-5">
+            <span className="flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-emerald-500" />
+              <span>Protected Admin Gateway • One Call Service BD</span>
+            </span>
+            <span className="font-mono text-slate-600">v2.6 Secure</span>
+          </div>
+        </div>
+
+        {/* RIGHT FULL-SCREEN AUTH PANEL */}
+        <div className="lg:col-span-6 min-h-screen flex flex-col justify-center px-5 py-8 sm:px-10 md:px-16 relative z-10 bg-slate-900/50 backdrop-blur-xl">
+          <div className="w-full max-w-md mx-auto space-y-6">
+            {/* Mobile Top Header */}
+            <div className="flex lg:hidden items-center justify-between pb-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-white/10 p-1.5 border border-white/15">
+                  <img src="/assets/logo.svg" alt="Logo" className="w-full h-full object-contain" />
+                </div>
+                <span className="font-black text-base text-white">
+                  One Call <span className="text-brand-blue">Service</span>
+                </span>
+              </div>
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-300"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{lang === 'bn' ? 'হোম' : 'Home'}</span>
+              </Link>
+            </div>
+
+            <div className="space-y-2 text-center lg:text-left">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-wider">
+                <Lock className="w-3 h-3" />
+                <span>{lang === 'bn' ? 'গোপন অ্যাডমিন পোর্টাল' : 'Hidden Admin Portal'}</span>
+              </div>
+
+              <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                {lang === 'bn' ? 'অ্যাডমিন লগইন ও সাইন-আপ' : 'Admin Login & Sign Up'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                {lang === 'bn'
+                  ? 'অ্যাডমিন কন্ট্রোল প্যানেলে প্রবেশ করতে আপনার অ্যাকাউন্ট দিয়ে লগইন অথবা সাইন-আপ করুন।'
+                  : 'Sign in or register an authorized admin account to access the control panel.'}
+              </p>
+            </div>
 
           {/* Auth Mode Switcher: Login | Sign Up | Passkey */}
           <div className="grid grid-cols-3 gap-1 bg-slate-800/80 p-1 rounded-2xl border border-slate-700/70">
@@ -618,7 +727,7 @@ export default function AdminDashboard() {
                 setAdminAuthMode('login');
                 setAdminPasskeyError('');
               }}
-              className={`py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+              className={`py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
                 adminAuthMode === 'login'
                   ? 'bg-brand-blue text-white shadow'
                   : 'text-slate-400 hover:text-white'
@@ -633,7 +742,7 @@ export default function AdminDashboard() {
                 setAdminAuthMode('signup');
                 setAdminPasskeyError('');
               }}
-              className={`py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+              className={`py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
                 adminAuthMode === 'signup'
                   ? 'bg-emerald-600 text-white shadow'
                   : 'text-slate-400 hover:text-white'
@@ -648,7 +757,7 @@ export default function AdminDashboard() {
                 setAdminAuthMode('passkey');
                 setAdminPasskeyError('');
               }}
-              className={`py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+              className={`py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
                 adminAuthMode === 'passkey'
                   ? 'bg-rose-600 text-white shadow'
                   : 'text-slate-400 hover:text-white'
@@ -668,7 +777,7 @@ export default function AdminDashboard() {
 
           {/* TAB 1: ADMIN ACCOUNT LOGIN */}
           {adminAuthMode === 'login' && (
-            <form onSubmit={handleAdminAccountLogin} className="space-y-3.5">
+            <form onSubmit={handleAdminAccountLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1.5">
                   {lang === 'bn' ? 'ইউজারনেম / মোবাইল / ইমেইল' : 'Username / Phone / Email'}
@@ -721,7 +830,7 @@ export default function AdminDashboard() {
 
           {/* TAB 2: ADMIN ACCOUNT SIGN UP */}
           {adminAuthMode === 'signup' && (
-            <form onSubmit={handleAdminAccountSignup} className="space-y-3">
+            <form onSubmit={handleAdminAccountSignup} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">
                   {lang === 'bn' ? 'পূর্ণ নাম' : 'Full Name'}
@@ -734,7 +843,7 @@ export default function AdminDashboard() {
                     placeholder={lang === 'bn' ? 'যেমন: মোঃ তৌসিফ ইসলাম' : 'Your full name'}
                     value={adminSignupName}
                     onChange={(e) => setAdminSignupName(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                   />
                 </div>
               </div>
@@ -751,7 +860,7 @@ export default function AdminDashboard() {
                     placeholder="018xxxxxxxx বা email@example.com"
                     value={adminSignupId}
                     onChange={(e) => setAdminSignupId(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                   />
                 </div>
               </div>
@@ -768,7 +877,7 @@ export default function AdminDashboard() {
                     placeholder="••••••"
                     value={adminSignupPassword}
                     onChange={(e) => setAdminSignupPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                   />
                 </div>
               </div>
@@ -785,14 +894,14 @@ export default function AdminDashboard() {
                     placeholder={lang === 'bn' ? 'মাস্টার সিক্রেট কোড দিন' : 'Enter master secret key'}
                     value={adminSignupSecret}
                     onChange={(e) => setAdminSignupSecret(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-amber-500/40 text-xs text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-amber-500/40 text-xs sm:text-sm text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/50"
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-xl shadow-emerald-600/20 transition-all active:scale-[0.98]"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-xl shadow-emerald-600/20 transition-all active:scale-[0.98]"
               >
                 {lang === 'bn' ? 'অ্যাডমিন অ্যাকাউন্ট তৈরি ও প্রবেশ করুন' : 'Create Admin Account'}
               </button>
@@ -835,14 +944,15 @@ export default function AdminDashboard() {
             </form>
           )}
 
-          <div className="pt-2 border-t border-slate-800/80 text-center">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{lang === 'bn' ? 'মূল ওয়েবসাইটে ফিরে যান' : 'Back to Home'}</span>
-            </Link>
+            <div className="pt-4 border-t border-slate-800/80 text-center lg:text-left">
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{lang === 'bn' ? 'মূল ওয়েবসাইটে ফিরে যান' : 'Back to Home'}</span>
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -902,6 +1012,14 @@ export default function AdminDashboard() {
               <RefreshCw className="w-3.5 h-3.5" />
               {lang === 'bn' ? 'রিসেট' : 'Reset Demo'}
             </button>
+            <Link
+              to="/"
+              className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors"
+              title="ওয়েবসাইটে ফিরে যান"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'ওয়েবসাইট' : 'Website'}</span>
+            </Link>
             <button
               onClick={handleLockAdmin}
               className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors"
