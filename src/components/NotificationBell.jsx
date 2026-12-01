@@ -200,7 +200,16 @@ export default function NotificationBell({
                               <Clock className="w-3 h-3" />
                               {formatTime(n.createdAt)}
                             </span>
-                            {n.bookingId && (
+                            {(n.route || n.id?.startsWith('NTF-UPD-')) ? (
+                              <Link
+                                to={n.route || '/app-update'}
+                                onClick={() => setIsOpen(false)}
+                                className="text-[11px] font-bold text-emerald-600 hover:underline flex items-center gap-1"
+                              >
+                                <span>{lang === 'bn' ? 'আপডেট পেজে যান' : 'Open Update'}</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </Link>
+                            ) : n.bookingId ? (
                               <Link
                                 to={`/track/${n.bookingId}`}
                                 onClick={() => setIsOpen(false)}
@@ -209,7 +218,7 @@ export default function NotificationBell({
                                 <span>{lang === 'bn' ? 'বিস্তারিত / ট্র্যাক' : 'Track'}</span>
                                 <ArrowRight className="w-3 h-3" />
                               </Link>
-                            )}
+                            ) : null}
                           </div>
                         </div>
                       </div>

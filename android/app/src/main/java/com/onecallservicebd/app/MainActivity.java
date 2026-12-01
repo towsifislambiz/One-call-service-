@@ -29,6 +29,7 @@ public class MainActivity extends BridgeActivity {
         handleNotificationIntent(getIntent());
         requestNotificationPermissionIfNeeded();
         OcsBridgePlugin.startBackgroundMonitor(this);
+        MonitorWatchdogReceiver.scheduleNextWatchdog(this, 45000L);
     }
 
     @Override
@@ -41,28 +42,40 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        View rootView = findViewById(android.R.id.content);
+        if (rootView != null) {
+            ViewCompat.requestApplyInsets(rootView);
+        }
         OcsBridgePlugin.resumePendingApkInstall(this);
+        MonitorWatchdogReceiver.scheduleNextWatchdog(this, 45000L);
     }
 
     private void applySafeSystemBars() {
         Window window = getWindow();
-        WindowCompat.setDecorFitsSystemWindows(window, true);
+        WindowCompat.setDecorFitsSystemWindows(window, false);
         window.setStatusBarColor(Color.parseColor("#020617"));
         window.setNavigationBarColor(Color.parseColor("#FFFFFF"));
 
-        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(window, window.getDecorView());
+        View decorView = window.getDecorView();
+        decorView.setBackgroundColor(Color.parseColor("#020617"));
+
+        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(window, decorView);
         controller.setAppearanceLightStatusBars(false);
         controller.setAppearanceLightNavigationBars(true);
 
         View rootView = findViewById(android.R.id.content);
         if (rootView != null) {
+            rootView.setBackgroundColor(Color.parseColor("#020617"));
             ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
                 Insets bars = windowInsets.getInsets(
-                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                        WindowInsetsCompat.Type.systemBars()
+                                | WindowInsetsCompat.Type.displayCutout()
+                                | WindowInsetsCompat.Type.ime()
                 );
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return WindowInsetsCompat.CONSUMED;
             });
+            ViewCompat.requestApplyInsets(rootView);
         }
     }
 

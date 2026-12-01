@@ -35,7 +35,7 @@ export default function NativeAppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-gradient-to-br from-slate-950 via-brand-darkBlue to-sky-900 text-white rounded-b-[26px] shadow-lg shadow-slate-950/15 px-3.5 pt-3 pb-3.5 border-b border-white/10">
+    <header className="sticky top-0 z-40 w-full bg-gradient-to-br from-slate-950 via-brand-darkBlue to-sky-900 text-white rounded-b-[26px] shadow-lg shadow-slate-950/15 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3.5 border-b border-white/10">
       <div className="max-w-3xl mx-auto space-y-2.5">
         {/* Top App Bar Row: Brand (5-click secret admin gate) + Notifications Bell + Profile */}
         <div className="flex items-center justify-between gap-2">

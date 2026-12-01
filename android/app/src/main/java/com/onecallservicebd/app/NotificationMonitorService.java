@@ -8,7 +8,9 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.ServiceInfo;
+import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.ConnectivityManager;
@@ -23,30 +25,39 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.TimeZone;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class NotificationMonitorService extends Service {
     private static final String CHANNEL_BG_ID = "onecall_bg_monitor";
-    private static final String CHANNEL_ALERT_ID = "onecall_live_alerts";
+    private static final String CHANNEL_ALERT_ID = "onecall_messenger_alerts_v2";
     private static final int BG_NOTIF_ID = 1001;
-    private static final String KEY_LAST_SEEN_TS = "ocs_last_seen_ts";
-    private static final long POLL_INTERVAL_MS = 10000L; // 10 seconds
+    private static final int UPDATE_NOTIF_ID = 2099;
+    private static final String KEY_SEEN_IDS = "ocs_seen_notif_ids";
+    private static final String KEY_LAST_NOTIFIED_VERSION = "ocs_last_notified_ver";
+    private static final long POLL_INTERVAL_MS = 10000L; // 10 seconds while running
 
     private static final String FIRESTORE_NOTIF_URL =
             "https://firestore.googleapis.com/v1/projects/onecallservice/databases/(default)/documents/notifications?orderBy=createdAt%20desc&pageSize=25";
+    private static final String FIRESTORE_UPDATE_URL =
+            "https://firestore.googleapis.com/v1/projects/onecallservice/databases/(default)/documents/app_config/android_update";
 
     private Handler handler;
     private volatile boolean isRunning = false;
-    private final Set<String> deliveredIds = new HashSet<>();
 
     private final Runnable pollTask = new Runnable() {
         @Override
         public void run() {
             if (!isRunning) return;
-            new Thread(() -> checkFirestoreNotifications()).start();
+            new Thread(() -> pollAllNow(getApplicationContext())).start();
             handler.postDelayed(this, POLL_INTERVAL_MS);
         }
     };
@@ -54,7 +65,7 @@ public class NotificationMonitorService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        createNotificationChannels();
+        createNotificationChannels(this);
         handler = new Handler(Looper.getMainLooper());
 
         Notification bgNotification = buildBackgroundNotification();
@@ -67,18 +78,27 @@ public class NotificationMonitorService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        MonitorWatchdogReceiver.scheduleNextWatchdog(this, 45000L);
         if (!isRunning) {
             isRunning = true;
             handler.removeCallbacks(pollTask);
-            handler.postDelayed(pollTask, 2000L);
+            handler.postDelayed(pollTask, 1500L);
         }
         return START_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Re-schedule immediately so swiping the app out of Recent Apps keeps notifications alive like Messenger
+        MonitorWatchdogReceiver.scheduleNextWatchdog(getApplicationContext(), 2000L);
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override
     public void onDestroy() {
         isRunning = false;
         if (handler != null) handler.removeCallbacks(pollTask);
+        MonitorWatchdogReceiver.scheduleNextWatchdog(getApplicationContext(), 3000L);
         super.onDestroy();
     }
 
@@ -87,9 +107,9 @@ public class NotificationMonitorService extends Service {
         return null;
     }
 
-    private void createNotificationChannels() {
+    public static void createNotificationChannels(Context ctx) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
 
             NotificationChannel bgChannel = new NotificationChannel(
@@ -104,17 +124,21 @@ public class NotificationMonitorService extends Service {
             Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             AudioAttributes audioAttr = new AudioAttributes.Builder()
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
                     .build();
 
             NotificationChannel alertChannel = new NotificationChannel(
                     CHANNEL_ALERT_ID,
-                    "One Call Instant Alerts",
+                    "One Call Messenger Alerts",
                     NotificationManager.IMPORTANCE_HIGH
             );
-            alertChannel.setDescription("নতুন অর্ডার, স্টাফ অ্যাসাইন ও কাজের কনফার্মেশন নোটিফিকেশন");
+            alertChannel.setDescription("নতুন অর্ডার, স্টাফ অ্যাসাইন ও অ্যাপ আপডেটের মেসেঞ্জার-স্টাইল পপ-আপ অ্যালার্ট");
             alertChannel.enableVibration(true);
             alertChannel.setVibrationPattern(new long[]{0, 350, 150, 350});
+            alertChannel.enableLights(true);
+            alertChannel.setLightColor(Color.parseColor("#10B981"));
+            alertChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            alertChannel.setShowBadge(true);
             alertChannel.setSound(soundUri, audioAttr);
             nm.createNotificationChannel(alertChannel);
         }
@@ -132,16 +156,16 @@ public class NotificationMonitorService extends Service {
         return new NotificationCompat.Builder(this, CHANNEL_BG_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle("One Call Service লাইভ অ্যালার্ট চালু")
-                .setContentText("নতুন অর্ডার ও কাজের নোটিফিকেশন রিয়েল-টাইমে আসছে")
+                .setContentText("অর্ডার ও কাজের নোটিফিকেশন মেসেঞ্জারের মতো রিয়েল-টাইমে আসছে")
                 .setPriority(NotificationCompat.PRIORITY_MIN)
                 .setOngoing(true)
                 .setContentIntent(pi)
                 .build();
     }
 
-    private boolean isNetworkAvailable() {
+    private static boolean isNetworkAvailable(Context ctx) {
         try {
-            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm == null) return false;
             NetworkInfo active = cm.getActiveNetworkInfo();
             return active != null && active.isConnected();
@@ -150,19 +174,22 @@ public class NotificationMonitorService extends Service {
         }
     }
 
-    private void checkFirestoreNotifications() {
-        if (!isNetworkAvailable()) return;
+    public static synchronized void pollAllNow(Context ctx) {
+        if (ctx == null || !isNetworkAvailable(ctx)) return;
+        createNotificationChannels(ctx);
+        checkFirestoreNotifications(ctx);
+        checkRemoteAppUpdate(ctx);
+    }
 
+    private static String httpGet(String rawUrl) {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL(FIRESTORE_NOTIF_URL);
+            URL url = new URL(rawUrl);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(7000);
-            conn.setReadTimeout(7000);
-
-            int code = conn.getResponseCode();
-            if (code != 200) return;
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            if (conn.getResponseCode() != 200) return null;
 
             BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
             StringBuilder sb = new StringBuilder();
@@ -171,36 +198,55 @@ public class NotificationMonitorService extends Service {
                 sb.append(line);
             }
             reader.close();
+            return sb.toString();
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
 
-            JSONObject root = new JSONObject(sb.toString());
+    private static long parseIsoMillis(String iso) {
+        if (iso == null || iso.isEmpty()) return 0L;
+        String[] patterns = new String[]{
+                "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+                "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        };
+        for (String p : patterns) {
+            try {
+                SimpleDateFormat sdf = new SimpleDateFormat(p, Locale.US);
+                sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
+                return sdf.parse(iso).getTime();
+            } catch (Exception ignored) {}
+        }
+        return 0L;
+    }
+
+    private static void checkFirestoreNotifications(Context ctx) {
+        try {
+            String body = httpGet(FIRESTORE_NOTIF_URL);
+            if (body == null) return;
+
+            JSONObject root = new JSONObject(body);
             JSONArray docs = root.optJSONArray("documents");
             if (docs == null || docs.length() == 0) return;
 
-            SharedPreferences prefs = getSharedPreferences(OcsBridgePlugin.PREFS_NAME, Context.MODE_PRIVATE);
+            SharedPreferences prefs = ctx.getSharedPreferences(OcsBridgePlugin.PREFS_NAME, Context.MODE_PRIVATE);
             String myRole = prefs.getString(OcsBridgePlugin.KEY_ROLE, "user");
             String myPhone = prefs.getString(OcsBridgePlugin.KEY_PHONE, "");
-            String lastSeenIso = prefs.getString(KEY_LAST_SEEN_TS, "");
+            String seenRaw = prefs.getString(KEY_SEEN_IDS, "");
 
-            // First time boot: record newest timestamp so old historical messages don't flood
-            if (lastSeenIso.isEmpty()) {
-                String maxTs = "";
-                for (int i = 0; i < docs.length(); i++) {
-                    JSONObject fields = docs.getJSONObject(i).optJSONObject("fields");
-                    if (fields == null) continue;
-                    String createdAt = extractStr(fields, "createdAt");
-                    if (createdAt.compareTo(maxTs) > 0) {
-                        maxTs = createdAt;
-                    }
-                }
-                if (!maxTs.isEmpty()) {
-                    prefs.edit().putString(KEY_LAST_SEEN_TS, maxTs).apply();
-                }
-                return;
+            List<String> seenList = new ArrayList<>();
+            if (!seenRaw.isEmpty()) {
+                seenList.addAll(Arrays.asList(seenRaw.split(",")));
             }
+            Set<String> seenSet = new HashSet<>(seenList);
 
-            String newestSeen = lastSeenIso;
+            long nowMs = System.currentTimeMillis();
+            boolean updatedSeen = false;
 
-            for (int i = 0; i < docs.length(); i++) {
+            // Process oldest-to-newest from the fetched 25 so heads-up order is chronological
+            for (int i = docs.length() - 1; i >= 0; i--) {
                 JSONObject doc = docs.getJSONObject(i);
                 JSONObject fields = doc.optJSONObject("fields");
                 if (fields == null) continue;
@@ -212,22 +258,28 @@ public class NotificationMonitorService extends Service {
                     id = slash >= 0 ? name.substring(slash + 1) : String.valueOf(i);
                 }
 
+                String roleScopedKey = myRole + ":" + id;
+                if (seenSet.contains(roleScopedKey)) continue;
+
                 String createdAt = extractStr(fields, "createdAt");
-                if (createdAt.isEmpty() || createdAt.compareTo(lastSeenIso) <= 0) {
+                long createdMs = parseIsoMillis(createdAt);
+
+                // Ignore stale notifications older than 15 minutes on a fresh install/role switch
+                if (createdMs > 0 && (nowMs - createdMs) > 15 * 60 * 1000L) {
+                    seenSet.add(roleScopedKey);
+                    seenList.add(roleScopedKey);
+                    updatedSeen = true;
                     continue;
                 }
-                if (createdAt.compareTo(newestSeen) > 0) {
-                    newestSeen = createdAt;
-                }
-                if (deliveredIds.contains(id)) continue;
 
                 String targetRole = extractStr(fields, "targetRole").toLowerCase();
                 String targetPhone = extractStr(fields, "targetPhone");
                 String bookingId = extractStr(fields, "bookingId");
+                String customRoute = extractStr(fields, "route");
                 String title = extractStr(fields, "title");
                 String message = extractStr(fields, "message");
 
-                boolean matches = false;
+                boolean matches;
                 if ("admin".equals(myRole)) {
                     matches = "admin".equals(targetRole) || "all".equals(targetRole);
                 } else if ("staff".equals(myRole)) {
@@ -241,8 +293,6 @@ public class NotificationMonitorService extends Service {
                 }
 
                 if (matches && !title.isEmpty()) {
-                    deliveredIds.add(id);
-                    String customRoute = extractStr(fields, "route");
                     String route = "/";
                     if (!customRoute.isEmpty()) {
                         route = customRoute;
@@ -253,49 +303,106 @@ public class NotificationMonitorService extends Service {
                     } else if (!bookingId.isEmpty()) {
                         route = "/track/" + bookingId;
                     }
-                    showHeadsUpPopup(id.hashCode(), title, message, route);
+                    showHeadsUpPopup(ctx, id.hashCode(), title, message, route);
+                    seenSet.add(roleScopedKey);
+                    seenList.add(roleScopedKey);
+                    updatedSeen = true;
                 }
             }
 
-            if (newestSeen.compareTo(lastSeenIso) > 0) {
-                prefs.edit().putString(KEY_LAST_SEEN_TS, newestSeen).apply();
+            if (updatedSeen) {
+                while (seenList.size() > 120) {
+                    seenList.remove(0);
+                }
+                prefs.edit().putString(KEY_SEEN_IDS, android.text.TextUtils.join(",", seenList)).apply();
             }
-        } catch (Exception ignored) {
-        } finally {
-            if (conn != null) conn.disconnect();
-        }
+        } catch (Exception ignored) {}
     }
 
-    private String extractStr(JSONObject fields, String key) {
+    private static void checkRemoteAppUpdate(Context ctx) {
+        try {
+            String body = httpGet(FIRESTORE_UPDATE_URL);
+            if (body == null) return;
+            JSONObject doc = new JSONObject(body);
+            JSONObject fields = doc.optJSONObject("fields");
+            if (fields == null) return;
+
+            String latestVersion = extractStr(fields, "latestVersion");
+            if (latestVersion.isEmpty()) return;
+
+            PackageInfo pInfo = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            String installedVersion = pInfo.versionName != null ? pInfo.versionName : "1.0.0";
+
+            if (!isSemverGreater(latestVersion, installedVersion)) return;
+
+            SharedPreferences prefs = ctx.getSharedPreferences(OcsBridgePlugin.PREFS_NAME, Context.MODE_PRIVATE);
+            String alreadyNotified = prefs.getString(KEY_LAST_NOTIFIED_VERSION, "");
+            if (latestVersion.equals(alreadyNotified)) return;
+
+            prefs.edit().putString(KEY_LAST_NOTIFIED_VERSION, latestVersion).apply();
+            showHeadsUpPopup(
+                    ctx,
+                    UPDATE_NOTIF_ID,
+                    "🚀 নতুন অ্যাপ আপডেট (v" + latestVersion + ") এসেছে!",
+                    "১-ক্লিকে সরাসরি অ্যাপের ভেতর থেকে আপডেট ইনস্টল করতে ট্যাপ করুন।",
+                    "/app-update"
+            );
+        } catch (Exception ignored) {}
+    }
+
+    private static boolean isSemverGreater(String latest, String current) {
+        String[] a = latest.replaceFirst("^v", "").split("\\.");
+        String[] b = current.replaceFirst("^v", "").split("\\.");
+        int len = Math.max(a.length, b.length);
+        for (int i = 0; i < len; i++) {
+            int numA = 0;
+            int numB = 0;
+            try {
+                if (i < a.length) numA = Integer.parseInt(a[i].replaceAll("[^0-9]", ""));
+            } catch (Exception ignored) {}
+            try {
+                if (i < b.length) numB = Integer.parseInt(b[i].replaceAll("[^0-9]", ""));
+            } catch (Exception ignored) {}
+            if (numA > numB) return true;
+            if (numA < numB) return false;
+        }
+        return false;
+    }
+
+    private static String extractStr(JSONObject fields, String key) {
         JSONObject obj = fields.optJSONObject(key);
         if (obj == null) return "";
         if (obj.has("stringValue")) return obj.optString("stringValue", "");
         return "";
     }
 
-    private void showHeadsUpPopup(int notifId, String title, String message, String route) {
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+    public static void showHeadsUpPopup(Context ctx, int notifId, String title, String message, String route) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
-        Intent tapIntent = new Intent(this, MainActivity.class);
+        Intent tapIntent = new Intent(ctx, MainActivity.class);
         tapIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         tapIntent.putExtra("ocs_route", route);
 
         PendingIntent pi = PendingIntent.getActivity(
-                this,
+                ctx,
                 notifId,
                 tapIntent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
 
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ALERT_ID)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ALERT_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
+                .setColor(Color.parseColor("#0284C7"))
                 .setContentTitle(title)
                 .setContentText(message)
+                .setTicker(title)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
+                .setOnlyAlertOnce(false)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setContentIntent(pi);
 

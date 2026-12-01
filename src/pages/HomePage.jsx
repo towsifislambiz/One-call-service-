@@ -377,15 +377,37 @@ export default function HomePage() {
                 <span className="text-[10px] text-slate-400 font-semibold">লাইভ</span>
               </div>
               <div className="space-y-2">
-                {visibleNotifications.slice(0, 2).map((ntf) => (
-                  <div
-                    key={ntf.id}
-                    className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-xs space-y-0.5"
-                  >
-                    <p className="font-bold text-slate-900 leading-snug">{ntf.title}</p>
-                    <p className="text-[11px] text-slate-600 line-clamp-2">{ntf.message}</p>
-                  </div>
-                ))}
+                {visibleNotifications.slice(0, 2).map((ntf) => {
+                  const targetRoute = ntf.route
+                    ? ntf.route
+                    : ntf.id?.startsWith('NTF-UPD-')
+                    ? '/app-update'
+                    : ntf.bookingId
+                    ? `/track/${ntf.bookingId}`
+                    : null;
+                  return (
+                    <button
+                      key={ntf.id}
+                      type="button"
+                      onClick={() => {
+                        if (targetRoute) navigate(targetRoute);
+                      }}
+                      className={`w-full text-left p-2.5 rounded-2xl border border-slate-200/70 text-xs space-y-0.5 transition-colors ${
+                        targetRoute
+                          ? 'bg-sky-50/70 hover:bg-sky-100/70 cursor-pointer active:scale-[0.99]'
+                          : 'bg-slate-50 cursor-default'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold text-slate-900 leading-snug">{ntf.title}</p>
+                        {targetRoute && (
+                          <ChevronRight className="w-3.5 h-3.5 text-brand-blue shrink-0" />
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-600 line-clamp-2">{ntf.message}</p>
+                    </button>
+                  );
+                })}
               </div>
             </section>
           )}

@@ -15,7 +15,6 @@ const isNative = () => {
 export async function configureNativeStatusBar() {
   if (!isNative()) return;
   try {
-    await StatusBar.setOverlaysWebView({ overlay: false });
     await StatusBar.setBackgroundColor({ color: '#020617' });
     await StatusBar.setStyle({ style: Style.Dark });
   } catch {}
@@ -84,6 +83,7 @@ export async function triggerNativePopupNotification({
             title,
             body: message,
             smallIcon: 'ic_launcher',
+            channelId: 'onecall_messenger_alerts_v2',
             extra: { route },
             schedule: { at: new Date(Date.now() + 100) },
           },
