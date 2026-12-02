@@ -206,7 +206,7 @@ export default function NotificationBell({
                               <Clock className="w-3 h-3" />
                               {formatTime(n.createdAt)}
                             </span>
-                            {(n.route || n.id?.startsWith('NTF-UPD-')) ? (
+                            {(n.id?.startsWith('NTF-UPD-') || n.route === '/app-update') ? (
                               <Link
                                 to={n.route || '/app-update'}
                                 onClick={() => setIsOpen(false)}
@@ -215,13 +215,21 @@ export default function NotificationBell({
                                 <span>{lang === 'bn' ? 'আপডেট পেজে যান' : 'Open Update'}</span>
                                 <ArrowRight className="w-3 h-3" />
                               </Link>
-                            ) : n.bookingId ? (
+                            ) : (n.bookingId || n.route) ? (
                               <Link
-                                to={`/track/${n.bookingId}`}
+                                to={n.route || `/track/${n.bookingId}`}
                                 onClick={() => setIsOpen(false)}
                                 className="text-[11px] font-bold text-brand-blue hover:underline flex items-center gap-1"
                               >
-                                <span>{lang === 'bn' ? 'বিস্তারিত / ট্র্যাক' : 'Track'}</span>
+                                <span>
+                                  {n.type === 'promo'
+                                    ? (lang === 'bn' ? 'অফার দেখুন' : 'View Offer')
+                                    : n.route === '/staff'
+                                    ? (lang === 'bn' ? 'স্টাফ পোর্টাল' : 'Staff Portal')
+                                    : n.route === '/ocs-hq-portal-2026'
+                                    ? (lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Panel')
+                                    : (lang === 'bn' ? 'বিস্তারিত / ট্র্যাক' : 'Track')}
+                                </span>
                                 <ArrowRight className="w-3 h-3" />
                               </Link>
                             ) : null}
