@@ -61,8 +61,20 @@ export default function BookingTrackingPage() {
     (b) => b.id.toLowerCase() === targetId.toLowerCase()
   );
 
-  const assignedStaff = currentBooking
-    ? (currentBooking.assignedStaffDetails || staff.find((s) => s.id === currentBooking.assignedStaffId))
+  // Only show assigned staff details to the customer after Admin has approved the staff
+  const isStaffApprovedForBooking = Boolean(
+    currentBooking &&
+      currentBooking.staffApprovedByAdmin !== false &&
+      (currentBooking.assignedStaffDetails || currentBooking.assignedStaffId)
+  );
+  const liveAssignedMember =
+    currentBooking?.assignedStaffId && Array.isArray(staff)
+      ? staff.find((s) => s.id === currentBooking.assignedStaffId)
+      : null;
+  const assignedStaff = isStaffApprovedForBooking
+    ? liveAssignedMember
+      ? { ...(currentBooking.assignedStaffDetails || {}), ...liveAssignedMember }
+      : currentBooking.assignedStaffDetails
     : null;
 
   const handleSearch = (e) => {
@@ -309,15 +321,19 @@ export default function BookingTrackingPage() {
                 </div>
               );
             })() : (
-              <div className="bg-amber-50 rounded-3xl p-5 border border-amber-200 text-amber-900 text-xs flex items-center gap-3">
-                <Clock className="w-5 h-5 text-amber-600 shrink-0" />
-                <div>
-                  <strong>{lang === 'bn' ? 'টেকনিশিয়ান নির্ধারণ প্রক্রিয়াধীন:' : 'Technician assignment in progress:'}</strong>{' '}
-                  {lang === 'bn'
-                    ? 'আপনার ঠিকানার নিকটতম সার্ভিস পার্টনার খুব শীঘ্রই অ্যাসাইন করা হবে।'
-                    : 'The nearest certified service partner is being assigned.'}
+                <div className="bg-amber-50 rounded-3xl p-5 border border-amber-200 text-amber-900 text-xs flex items-center gap-3">
+                  <Clock className="w-5 h-5 text-amber-600 shrink-0" />
+                  <div>
+                    <strong>
+                      {currentBooking.staffApprovalStatus === 'pending_admin'
+                        ? (lang === 'bn' ? 'অ্যাডমিন স্টাফ অনুমোদন প্রক্রিয়াধীন:' : 'Admin staff approval in progress:')
+                        : (lang === 'bn' ? 'টেকনিশিয়ান নির্ধারণ প্রক্রিয়াধীন:' : 'Technician assignment in progress:')}
+                    </strong>{' '}
+                    {lang === 'bn'
+                      ? 'অ্যাডমিন স্টাফ অনুমোদন করার সাথে সাথেই আপনি এখানে টেকনিশিয়ানের ছবি, ফোন নম্বর ও বিস্তারিত দেখতে পাবেন।'
+                      : 'Once Admin approves the assigned partner, full staff details will appear here.'}
+                  </div>
                 </div>
-              </div>
             )}
 
             {/* Booking Details Breakdown */}

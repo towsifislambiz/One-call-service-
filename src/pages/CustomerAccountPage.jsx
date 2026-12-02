@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useService } from '../context/ServiceContext';
+import { useService, normalizePhoneKey } from '../context/ServiceContext';
 import {
   User,
   Phone,
@@ -47,6 +47,7 @@ import StaffRegistrationModal from '../components/StaffRegistrationModal';
 export default function CustomerAccountPage() {
   const {
     customerUser,
+    brandInfo,
     loginCustomer,
     updateCustomerProfile,
     loginStaffMember,
@@ -138,6 +139,17 @@ export default function CustomerAccountPage() {
 
   // Order Details Modal
   const [selectedOrderModal, setSelectedOrderModal] = useState(null);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setSelectedOrderModal(null);
+        setReviewingBooking(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Inline review modal state (from booking cards)
   const [reviewingBooking, setReviewingBooking] = useState(null);
@@ -315,20 +327,23 @@ export default function CustomerAccountPage() {
     }
   };
 
-  // Filter user's bookings strictly: NO FAKE / FALLBACK ORDERS
+  // Filter user's bookings strictly: NO FAKE / FALLBACK ORDERS (with normalized phone matching)
   const myBookings = useMemo(() => {
     if (!customerUser) return [];
-    const phone = customerUser.phone ? customerUser.phone.trim() : '';
+    const phone = normalizePhoneKey(customerUser.phone);
     const email = customerUser.email ? customerUser.email.trim().toLowerCase() : '';
+    const uid = customerUser.uid || customerUser.id || '';
     
     // Only the explicit demo tester accounts get the demo orders
     const isDemoTester = phone === '01869544724' || email === 'demo@onecallservice.com';
 
     return bookings.filter((b) => {
-      const bPhone = b.customerPhone ? b.customerPhone.trim() : '';
+      const bPhone = normalizePhoneKey(b.customerPhone);
       const bEmail = b.customerEmail ? b.customerEmail.trim().toLowerCase() : '';
+      const bCid = b.customerId || b.customerUid || '';
       if (phone && bPhone && phone === bPhone) return true;
       if (email && bEmail && email === bEmail) return true;
+      if (uid && bCid && uid === bCid) return true;
       if (isDemoTester && (bPhone === '01712345678' || ['OCS-8841', 'OCS-8840'].includes(b.id))) return true;
       return false;
     });
@@ -337,13 +352,15 @@ export default function CustomerAccountPage() {
   // Filter user's custom requests strictly
   const myCustomRequests = useMemo(() => {
     if (!customerUser) return [];
-    const phone = customerUser.phone ? customerUser.phone.trim() : '';
+    const phone = normalizePhoneKey(customerUser.phone);
     const email = customerUser.email ? customerUser.email.trim().toLowerCase() : '';
     const isDemoTester = phone === '01869544724';
 
     return customRequests.filter((r) => {
-      const rPhone = r.customerPhone ? r.customerPhone.trim() : '';
+      const rPhone = normalizePhoneKey(r.customerPhone);
+      const rEmail = r.customerEmail ? r.customerEmail.trim().toLowerCase() : '';
       if (phone && rPhone && phone === rPhone) return true;
+      if (email && rEmail && email === rEmail) return true;
       if (isDemoTester && r.id === 'REQ-101') return true;
       return false;
     });
@@ -1240,7 +1257,7 @@ export default function CustomerAccountPage() {
                 </div>
 
                 {/* Stat Counters & Logout */}
-                <div className="flex items-center justify-between sm:justify-end gap-3 pt-4 md:pt-0 border-t md:border-t-0 border-white/10">
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 pt-4 md:pt-0 border-t md:border-t-0 border-white/10">
                   <div className="bg-white/10 px-4 py-2 rounded-2xl border border-white/10 text-center flex-1 sm:flex-initial">
                     <span className="text-[10px] text-sky-200 block font-medium">
                       {lang === 'bn' ? 'মোট অর্ডার' : 'Total Orders'}
@@ -1276,7 +1293,7 @@ export default function CustomerAccountPage() {
             {/* ============================================================== */}
             {/* 2. QUICK UTILITY SHORTCUTS BAR                                 */}
             {/* ============================================================== */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
               <button
                 type="button"
                 onClick={() => openBookingModal(null)}
@@ -1295,8 +1312,12 @@ export default function CustomerAccountPage() {
                 </div>
               </button>
 
-              <Link
-                to={myBookings.length > 0 ? `/track/${myBookings[0].id}` : '/tracking'}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('bookings');
+                  if (myBookings.length > 0) setSelectedOrderModal(myBookings[0]);
+                }}
                 className="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500/50 hover:shadow-md transition-all text-left flex items-center gap-3 group active:scale-[0.98]"
               >
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
@@ -1304,13 +1325,13 @@ export default function CustomerAccountPage() {
                 </div>
                 <div>
                   <h4 className="font-bold text-xs text-slate-800">
-                    {lang === 'bn' ? 'সার্ভিস ট্র্যাকিং' : 'Track Service'}
+                    {lang === 'bn' ? 'অর্ডার ট্র্যাকিং' : 'Order Tracking'}
                   </h4>
                   <span className="text-[10px] text-slate-400">
-                    {lang === 'bn' ? 'লাইভ লোকেশন' : 'Live status'}
+                    {lang === 'bn' ? 'প্রতিটি অর্ডারের লাইভ অবস্থা' : 'Live per-order tracking'}
                   </span>
                 </div>
-              </Link>
+              </button>
 
               <button
                 type="button"
@@ -1353,7 +1374,7 @@ export default function CustomerAccountPage() {
                   setActiveTab('reviews');
                   setIsWritingReview(true);
                 }}
-                className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-300 hover:border-amber-500 hover:shadow-md transition-all text-left flex items-center gap-3 group active:scale-[0.98] col-span-2 sm:col-span-1"
+                className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-300 hover:border-amber-500 hover:shadow-md transition-all text-left flex items-center gap-3 group active:scale-[0.98] col-span-2 lg:col-span-1"
               >
                 <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-sm">
                   <Star className="w-5 h-5 fill-amber-200 text-white" />
@@ -1453,8 +1474,8 @@ export default function CustomerAccountPage() {
               <div className="space-y-4 animate-fade-in">
                 {/* Sub-filter if has bookings */}
                 {myBookings.length > 0 && (
-                  <div className="flex items-center justify-between gap-2 pb-1">
-                    <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                    <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
                       <button
                         type="button"
                         onClick={() => setBookingFilterStatus('all')}
@@ -1590,7 +1611,7 @@ export default function CustomerAccountPage() {
                             <div className="text-left sm:text-right">
                               <span className="text-lg font-black text-slate-900">৳{b.total}</span>
                               <span className="text-[11px] text-slate-400 block">
-                                {b.date} • {b.paymentMethod?.toUpperCase()}
+                                {b.date} • {String(b.paymentMethod || 'cod').toUpperCase()}
                               </span>
                             </div>
                           </div>
@@ -1606,26 +1627,69 @@ export default function CustomerAccountPage() {
                             </p>
                           </div>
 
-                          {/* ASSIGNED FIELD STAFF PROFILE CARD (REQUIREMENT #1 - A-B-C POLICY) */}
-                          {(b.assignedStaffDetails || b.assignedStaffId) && (() => {
-                            const staffMember =
-                              b.assignedStaffDetails || (staff && staff.find((s) => s.id === b.assignedStaffId));
+                          {/* Inline Compact Live Tracking Bar Inside Each Order Card */}
+                          {b.status !== 'cancelled' && (() => {
+                            const orderSteps = [
+                              { key: 'pending', labelBn: 'গৃহীত', labelEn: 'Received' },
+                              { key: 'assigned', labelBn: 'কর্মী নির্ধারিত', labelEn: 'Assigned' },
+                              { key: 'in_progress', labelBn: 'চলমান', labelEn: 'Working' },
+                              { key: 'completed', labelBn: 'সম্পন্ন', labelEn: 'Done' },
+                            ];
+                            const idx = Math.max(0, orderSteps.findIndex((s) => s.key === b.status));
+                            return (
+                              <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200/80">
+                                <div className="grid grid-cols-4 gap-1.5 text-center">
+                                  {orderSteps.map((st, sIdx) => {
+                                    const isDone = sIdx <= idx;
+                                    const isCurr = sIdx === idx && b.status !== 'completed';
+                                    return (
+                                      <div key={st.key} className="space-y-1">
+                                        <div
+                                          className={`h-1.5 rounded-full transition-all ${
+                                            isCurr
+                                              ? 'bg-brand-blue animate-pulse'
+                                              : isDone
+                                              ? 'bg-emerald-500'
+                                              : 'bg-slate-200'
+                                          }`}
+                                        />
+                                        <span
+                                          className={`block text-[10px] font-bold truncate ${
+                                            isDone ? 'text-slate-900' : 'text-slate-400'
+                                          }`}
+                                        >
+                                          {lang === 'bn' ? st.labelBn : st.labelEn}
+                                        </span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })()}
+
+                          {/* ASSIGNED FIELD STAFF PROFILE CARD (USER SEES STAFF DETAILS ONLY AFTER ADMIN APPROVAL) */}
+                          {(b.staffApprovedByAdmin !== false && (b.assignedStaffDetails || b.assignedStaffId)) ? (() => {
+                            const liveMember = b.assignedStaffId && staff ? staff.find((s) => s.id === b.assignedStaffId) : null;
+                            const staffMember = liveMember
+                              ? { ...(b.assignedStaffDetails || {}), ...liveMember }
+                              : b.assignedStaffDetails;
                             if (!staffMember) return null;
                             const eta = b.estimatedArrival || staffMember.estimatedArrival || '২০ - ৩০ মিনিট';
                             return (
                               <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-blue-50/60 to-indigo-50/50 border border-sky-300 shadow-xs space-y-3">
-                                <div className="flex items-center justify-between">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
                                   <div className="flex items-center gap-1.5 text-xs font-bold text-sky-950">
-                                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                                    <span>কাজের জন্য নির্ধারিত টেকনিশিয়ান / সার্ভিস কর্মী</span>
+                                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    <span>অ্যাডমিন অনুমোদিত টেকনিশিয়ান / কর্মী</span>
                                   </div>
                                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
-                                    ✓ ১০০% NID ভেরিফাইড
+                                    ✓ অনুমোদিত • NID ভেরিফাইড
                                   </span>
                                 </div>
 
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white/90 p-3 rounded-xl border border-sky-100 shadow-xs">
-                                  <div className="flex items-center gap-3">
+                                  <div className="flex items-center gap-3 min-w-0">
                                     {staffMember.photo ? (
                                       <img
                                         src={staffMember.photo}
@@ -1644,19 +1708,24 @@ export default function CustomerAccountPage() {
                                       <p className="text-xs text-brand-blue font-bold truncate">
                                         {staffMember.trade || staffMember.roleBn || staffMember.role || 'সার্ভিস স্পেশালিস্ট'}
                                       </p>
-                                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
                                         <span className="font-semibold bg-slate-100 px-2 py-0.5 rounded text-slate-700">
                                           💼 অভিজ্ঞতা: <strong>{staffMember.experience || '৪+ বছর প্রফেশনাল'}</strong>
                                         </span>
                                         <span className="text-amber-600 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
                                           ★ {staffMember.rating || 4.9}
                                         </span>
+                                        {(staffMember.coverageArea || staffMember.assignedArea) && (
+                                          <span className="bg-sky-50 text-sky-800 px-2 py-0.5 rounded border border-sky-200 font-medium">
+                                            📍 {getAreaName(staffMember.coverageArea || staffMember.assignedArea)}
+                                          </span>
+                                        )}
                                       </div>
                                     </div>
                                   </div>
 
                                   {/* Arrival ETA & Direct Call */}
-                                  <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-2 border-t sm:border-t-0 pt-2 sm:pt-0 border-sky-100 shrink-0">
+                                  <div className="flex flex-wrap sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-2 border-t sm:border-t-0 pt-2 sm:pt-0 border-sky-100 shrink-0">
                                     <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-900 font-bold text-xs border border-amber-300/60 shadow-2xs">
                                       <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
                                       <span>উপস্থিতি: <strong>{eta}</strong></span>
@@ -1674,7 +1743,14 @@ export default function CustomerAccountPage() {
                                 </div>
                               </div>
                             );
-                          })()}
+                          })() : b.staffApprovalStatus === 'pending_admin' ? (
+                            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2.5">
+                              <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>
+                                <strong>অ্যাডমিন স্টাফ অনুমোদন করছেন:</strong> অনুমোদনের সাথে সাথেই এখানে কর্মীর ছবি, নাম, মোবাইল নম্বর ও বিস্তারিত দেখতে পাবেন।
+                              </span>
+                            </div>
+                          ) : null}
 
                           {/* Online Payment Verification Status Badge */}
                           {b.paymentMethod !== 'cod' && (
@@ -1683,7 +1759,7 @@ export default function CustomerAccountPage() {
                               {b.paymentStatus === 'paid' ? (
                                 <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200 flex items-center gap-1">
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                  ✓ পেমেন্ট কনফার্মড ({b.paymentMethod?.toUpperCase()})
+                                  ✓ পেমেন্ট কনফার্মড ({String(b.paymentMethod || '').toUpperCase()})
                                 </span>
                               ) : (
                                 <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200 flex items-center gap-1">
@@ -1696,19 +1772,13 @@ export default function CustomerAccountPage() {
 
                           <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-2">
-                              <Link
-                                to={`/track/${b.id}`}
-                                className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs shadow-sm transition-colors"
-                              >
-                                {lang === 'bn' ? 'লাইভ ট্র্যাকিং' : 'Live Tracking'}
-                              </Link>
                               <button
                                 type="button"
                                 onClick={() => setSelectedOrderModal(b)}
-                                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                                className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-colors"
                               >
-                                <FileText className="w-3.5 h-3.5 text-slate-600" />
-                                <span>{lang === 'bn' ? 'অর্ডার বিস্তারিত' : 'Order Details'}</span>
+                                <MapPin className="w-3.5 h-3.5" />
+                                <span>{lang === 'bn' ? 'অর্ডার ট্র্যাকিং ও বিস্তারিত' : 'Track & Order Details'}</span>
                               </button>
                               {matchedSrv && (
                                 <button
@@ -2124,48 +2194,78 @@ export default function CustomerAccountPage() {
                     </p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-slate-400 uppercase font-bold text-[11px]">
-                          <th className="py-3 px-3">{lang === 'bn' ? 'বুকিং আইডি' : 'Booking ID'}</th>
-                          <th className="py-3 px-3">{lang === 'bn' ? 'সেবা' : 'Service'}</th>
-                          <th className="py-3 px-3">{lang === 'bn' ? 'তারিখ' : 'Date'}</th>
-                          <th className="py-3 px-3">{lang === 'bn' ? 'মাধ্যম' : 'Method'}</th>
-                          <th className="py-3 px-3">{lang === 'bn' ? 'স্ট্যাটাস' : 'Status'}</th>
-                          <th className="py-3 px-3 text-right">{lang === 'bn' ? 'পরিমাণ' : 'Amount'}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {myBookings.map((b) => (
-                          <tr key={b.id}>
-                            <td className="py-3 px-3 font-bold text-brand-blue font-mono">#{b.id}</td>
-                            <td className="py-3 px-3 font-semibold text-slate-800">{b.serviceName}</td>
-                            <td className="py-3 px-3 text-slate-500">{b.date}</td>
-                            <td className="py-3 px-3 uppercase font-bold text-slate-700">
-                              {b.paymentMethod}
-                            </td>
-                            <td className="py-3 px-3">
-                              <span
-                                className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                                  b.paymentStatus === 'paid'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : 'bg-amber-100 text-amber-800'
-                                }`}
-                              >
-                                {b.paymentStatus === 'paid'
-                                  ? (lang === 'bn' ? 'পরিশোধিত' : 'Paid')
-                                  : (lang === 'bn' ? 'বাকি (COD)' : 'Unpaid (COD)')}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-right font-black text-slate-900">
-                              ৳{b.total}
-                            </td>
+                  <>
+                    {/* Mobile Clean Cards (< 640px) */}
+                    <div className="sm:hidden space-y-2.5">
+                      {myBookings.map((b) => (
+                        <div key={b.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-brand-blue font-mono">#{b.id}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                                b.paymentStatus === 'paid'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {b.paymentStatus === 'paid'
+                                ? (lang === 'bn' ? 'পরিশোধিত' : 'Paid')
+                                : (lang === 'bn' ? 'বাকি (COD)' : 'Unpaid (COD)')}
+                            </span>
+                          </div>
+                          <p className="font-bold text-slate-800">{b.serviceName}</p>
+                          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/70">
+                            <span>{b.date} • {String(b.paymentMethod || 'cod').toUpperCase()}</span>
+                            <strong className="text-sm font-black text-slate-900">৳{b.total}</strong>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop/Tablet Table */}
+                    <div className="hidden sm:block overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-slate-400 uppercase font-bold text-[11px]">
+                            <th className="py-3 px-3">{lang === 'bn' ? 'বুকিং আইডি' : 'Booking ID'}</th>
+                            <th className="py-3 px-3">{lang === 'bn' ? 'সেবা' : 'Service'}</th>
+                            <th className="py-3 px-3">{lang === 'bn' ? 'তারিখ' : 'Date'}</th>
+                            <th className="py-3 px-3">{lang === 'bn' ? 'মাধ্যম' : 'Method'}</th>
+                            <th className="py-3 px-3">{lang === 'bn' ? 'স্ট্যাটাস' : 'Status'}</th>
+                            <th className="py-3 px-3 text-right">{lang === 'bn' ? 'পরিমাণ' : 'Amount'}</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {myBookings.map((b) => (
+                            <tr key={b.id}>
+                              <td className="py-3 px-3 font-bold text-brand-blue font-mono">#{b.id}</td>
+                              <td className="py-3 px-3 font-semibold text-slate-800">{b.serviceName}</td>
+                              <td className="py-3 px-3 text-slate-500">{b.date}</td>
+                              <td className="py-3 px-3 uppercase font-bold text-slate-700">
+                                {b.paymentMethod}
+                              </td>
+                              <td className="py-3 px-3">
+                                <span
+                                  className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                                    b.paymentStatus === 'paid'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-amber-100 text-amber-800'
+                                  }`}
+                                >
+                                  {b.paymentStatus === 'paid'
+                                    ? (lang === 'bn' ? 'পরিশোধিত' : 'Paid')
+                                    : (lang === 'bn' ? 'বাকি (COD)' : 'Unpaid (COD)')}
+                                </span>
+                              </td>
+                              <td className="py-3 px-3 text-right font-black text-slate-900">
+                                ৳{b.total}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
             )}
@@ -2470,17 +2570,52 @@ export default function CustomerAccountPage() {
           </div>
         )}
 
-        {/* ORDER DETAILS MODAL */}
-        {selectedOrderModal && (
+        {/* ORDER DETAILS & BUILT-IN LIVE TRACKING MODAL */}
+        {selectedOrderModal && (() => {
+          const liveOrder = bookings.find((bk) => bk.id === selectedOrderModal.id) || selectedOrderModal;
+          const trackingSteps = [
+            {
+              key: 'pending',
+              titleBn: 'বুকিং গৃহীত হয়েছে',
+              titleEn: 'Booking Received',
+              descBn: 'অর্ডারটি সিস্টেমে সফলভাবে গ্রহণ করা হয়েছে',
+              descEn: 'Order received and queued for dispatch',
+            },
+            {
+              key: 'assigned',
+              titleBn: 'কর্মী নির্ধারিত হয়েছে',
+              titleEn: 'Staff Assigned',
+              descBn: 'নিকটস্থ ভেরিফাইড টেকনিশিয়ান/রাইডার নির্ধারিত',
+              descEn: 'Verified specialist assigned to your order',
+            },
+            {
+              key: 'in_progress',
+              titleBn: 'কাজে নিয়োজিত (চলমান)',
+              titleEn: 'In Progress',
+              descBn: 'সার্ভিস কর্মী আপনার ঠিকানায় পৌঁছে কাজ করছেন',
+              descEn: 'Specialist working at your location',
+            },
+            {
+              key: 'completed',
+              titleBn: 'সেবা সম্পন্ন হয়েছে',
+              titleEn: 'Completed',
+              descBn: 'সার্ভিস সফলভাবে সম্পন্ন হয়েছে',
+              descEn: 'Service completed cleanly',
+            },
+          ];
+          const activeStepIdx = Math.max(0, trackingSteps.findIndex((s) => s.key === liveOrder.status));
+          const isCancelled = liveOrder.status === 'cancelled';
+
+          return (
           <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in">
-            <div className="bg-white rounded-3xl max-w-lg w-full my-auto shadow-2xl border border-slate-200 overflow-hidden animate-scale-up space-y-4 p-5 sm:p-6">
+            <div className="bg-white rounded-3xl max-w-lg w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 animate-scale-up space-y-4 p-5 sm:p-6">
               <div className="flex items-center justify-between border-b pb-3 border-slate-100">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-sm font-black text-brand-blue bg-sky-50 px-2.5 py-1 rounded-xl border border-sky-200">
-                    #{selectedOrderModal.id}
+                    #{liveOrder.id}
                   </span>
                   <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800">
-                    {getStatusLabel(selectedOrderModal.status)}
+                    {getStatusLabel(liveOrder.status)}
                   </span>
                 </div>
                 <button
@@ -2492,44 +2627,95 @@ export default function CustomerAccountPage() {
                 </button>
               </div>
 
+              {/* LIVE ORDER TRACKING TIMELINE RIGHT INSIDE ORDER DETAILS */}
+              <div className="bg-sky-50/60 border border-sky-200/80 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-[#062E5D] flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-[#0B4F9E]" />
+                    {lang === 'bn' ? 'লাইভ অর্ডার ট্র্যাকিং' : 'Live Order Tracking'}
+                  </span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    {lang === 'bn' ? 'রিয়েল-টাইম আপডেট' : 'Live Sync'}
+                  </span>
+                </div>
+
+                {isCancelled ? (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800">
+                    {lang === 'bn' ? 'এই অর্ডারটি বাতিল করা হয়েছে।' : 'This order has been cancelled.'}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {trackingSteps.map((step, sIdx) => {
+                      const isDone = sIdx <= activeStepIdx;
+                      const isCurr = sIdx === activeStepIdx && liveOrder.status !== 'completed';
+                      return (
+                        <div key={step.key} className="flex items-start gap-2.5">
+                          <div
+                            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-[11px] font-black border ${
+                              isCurr
+                                ? 'bg-brand-blue text-white border-brand-blue ring-4 ring-sky-200'
+                                : isDone
+                                ? 'bg-emerald-500 text-white border-emerald-500'
+                                : 'bg-white text-slate-400 border-slate-300'
+                            }`}
+                          >
+                            {isDone ? '✓' : sIdx + 1}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className={`text-xs font-bold ${isDone ? 'text-slate-900' : 'text-slate-400'}`}>
+                              {lang === 'bn' ? step.titleBn : step.titleEn}
+                            </p>
+                            <p className={`text-[11px] leading-snug ${isDone ? 'text-slate-600' : 'text-slate-400'}`}>
+                              {lang === 'bn' ? step.descBn : step.descEn}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* Service & Price Summary */}
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 text-xs">
                 <div className="flex justify-between items-start gap-2">
                   <span className="text-slate-500 font-medium">সার্ভিস:</span>
-                  <strong className="text-slate-900 font-bold text-right">{selectedOrderModal.serviceName}</strong>
+                  <strong className="text-slate-900 font-bold text-right">{liveOrder.serviceName}</strong>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 font-medium">তারিখ ও সময়সূচি:</span>
-                  <span className="font-semibold text-slate-800">{selectedOrderModal.date} ({getTimeSlotLabel(selectedOrderModal.timeSlot)})</span>
+                  <span className="font-semibold text-slate-800">{liveOrder.date} ({getTimeSlotLabel(liveOrder.timeSlot)})</span>
                 </div>
                 <div className="flex justify-between items-start gap-2">
                   <span className="text-slate-500 font-medium">ঠিকানা ও জোন:</span>
-                  <span className="font-semibold text-slate-800 text-right">{selectedOrderModal.customerAddress || selectedOrderModal.area}</span>
+                  <span className="font-semibold text-slate-800 text-right">{liveOrder.customerAddress || liveOrder.area}</span>
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t border-slate-200">
                   <span className="text-slate-500 font-medium">মোট বিল ও পেমেন্ট:</span>
                   <div className="text-right">
-                    <strong className="text-emerald-700 font-black text-sm">৳{selectedOrderModal.total}</strong>
-                    <span className="text-[10px] text-slate-500 block">({selectedOrderModal.paymentMethod?.toUpperCase()} - {selectedOrderModal.paymentStatus === 'paid' ? 'পরিশোধিত ✓' : 'কাজের পর পরিশোধ'})</span>
+                    <strong className="text-emerald-700 font-black text-sm">৳{liveOrder.total}</strong>
+                    <span className="text-[10px] text-slate-500 block">({String(liveOrder.paymentMethod || 'cod').toUpperCase()} - {liveOrder.paymentStatus === 'paid' ? 'পরিশোধিত ✓' : 'কাজের পর পরিশোধ'})</span>
                   </div>
                 </div>
               </div>
 
-              {/* ASSIGNED FIELD STAFF / TECHNICIAN PROFILE */}
-              {(selectedOrderModal.assignedStaffDetails || selectedOrderModal.assignedStaffId) ? (() => {
-                const staffMember =
-                  selectedOrderModal.assignedStaffDetails || (staff && staff.find((s) => s.id === selectedOrderModal.assignedStaffId));
+              {/* ASSIGNED FIELD STAFF / TECHNICIAN PROFILE (ONLY AFTER ADMIN APPROVAL) */}
+              {(liveOrder.staffApprovedByAdmin !== false && (liveOrder.assignedStaffDetails || liveOrder.assignedStaffId)) ? (() => {
+                const liveMember = liveOrder.assignedStaffId && staff ? staff.find((s) => s.id === liveOrder.assignedStaffId) : null;
+                const staffMember = liveMember
+                  ? { ...(liveOrder.assignedStaffDetails || {}), ...liveMember }
+                  : liveOrder.assignedStaffDetails;
                 if (!staffMember) return null;
-                const eta = selectedOrderModal.estimatedArrival || staffMember.estimatedArrival || '২০ - ৩০ মিনিট';
+                const eta = liveOrder.estimatedArrival || staffMember.estimatedArrival || '২০ - ৩০ মিনিট';
                 return (
                   <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-blue-50/60 to-indigo-50/50 border-2 border-sky-300 shadow-sm space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-sky-950">
                         <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                        <span>আপনার সেবায় নিয়োজিত কর্মী</span>
+                        <span>অ্যাডমিন অনুমোদিত কর্মী</span>
                       </div>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
-                        ✓ ১০০% NID ভেরিফাইড
+                        ✓ অনুমোদিত • NID ভেরিফাইড
                       </span>
                     </div>
 
@@ -2552,13 +2738,18 @@ export default function CustomerAccountPage() {
                         <p className="text-xs text-brand-blue font-bold truncate">
                           {staffMember.trade || staffMember.roleBn || staffMember.role || 'সার্ভিস স্পেশালিস্ট'}
                         </p>
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
                           <span className="font-semibold bg-slate-100 px-2 py-0.5 rounded text-slate-700">
                             💼 অভিজ্ঞতা: <strong>{staffMember.experience || '৪+ বছর প্রফেশনাল'}</strong>
                           </span>
                           <span className="text-amber-600 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
                             ★ {staffMember.rating || 4.9}
                           </span>
+                          {(staffMember.coverageArea || staffMember.assignedArea) && (
+                            <span className="bg-sky-50 text-sky-800 px-2 py-0.5 rounded border border-sky-200 font-medium">
+                              📍 {getAreaName(staffMember.coverageArea || staffMember.assignedArea)}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2584,35 +2775,39 @@ export default function CustomerAccountPage() {
                 <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 space-y-1">
                   <div className="font-bold flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-amber-600" />
-                    <span>কর্মী নির্ধারণ প্রক্রিয়াধীন রয়েছে</span>
+                    <span>
+                      {liveOrder.staffApprovalStatus === 'pending_admin'
+                        ? 'অ্যাডমিন স্টাফ অনুমোদন প্রক্রিয়াধীন রয়েছে'
+                        : 'কর্মী নির্ধারণ ও অ্যাডমিন অনুমোদন চলছে'}
+                    </span>
                   </div>
                   <p className="text-amber-800 text-[11px]">
-                    অ্যাডমিন টিম আপনার জন্য সবচেয়ে নিকটস্থ ভেরিফাইড টেকনিশিয়ান অ্যাসাইন করছেন। কর্মী নির্ধারিত হওয়ার সাথে সাথে এখানে তার ছবি, ফোন নম্বর, অভিজ্ঞতা ও পৌঁছানোর সময় দেখতে পাবেন।
+                    অ্যাডমিন টিম স্টাফ অনুমোদন ও অ্যাসাইন করার সাথে সাথেই আপনি এখানে তার ছবি, ফোন নম্বর, অভিজ্ঞতা ও পৌঁছানোর সময় দেখতে পাবেন।
                   </p>
                 </div>
               )}
 
               {/* Action Buttons */}
               <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-                <Link
-                  to={`/track/${selectedOrderModal.id}`}
-                  onClick={() => setSelectedOrderModal(null)}
-                  className="flex-1 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs text-center shadow transition-colors flex items-center justify-center gap-1.5"
+                <a
+                  href={`tel:${brandInfo.hotline}`}
+                  className="flex-1 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-brand-blue font-bold text-xs text-center border border-sky-200 transition-colors flex items-center justify-center gap-1.5"
                 >
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>লাইভ ট্র্যাকিং পেজ</span>
-                </Link>
+                  <PhoneCall className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'হেল্পলাইন কল' : 'Support Call'}</span>
+                </a>
                 <button
                   type="button"
                   onClick={() => setSelectedOrderModal(null)}
-                  className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
+                  className="px-6 py-2.5 rounded-xl bg-[#062E5D] hover:bg-[#0B4F9E] text-white font-bold text-xs transition-colors"
                 >
-                  বন্ধ করুন
+                  {lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
                 </button>
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* STAFF 3-STEP REGISTRATION MODAL */}
         <StaffRegistrationModal

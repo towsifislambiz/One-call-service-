@@ -23,12 +23,33 @@ import StaffRegistrationModal from '../../components/StaffRegistrationModal';
 import NotificationBell from '../../components/NotificationBell';
 
 export default function StaffDashboard() {
-  const { staff, bookings, updateBookingStatus, assignStaff, sendNotification, addToast, lang, t } = useService();
-  const [selectedStaffId, setSelectedStaffId] = useState(staff[0]?.id || 'staff-01');
+  const {
+    staff,
+    bookings,
+    customerUser,
+    updateBookingStatus,
+    requestStaffClaim,
+    normalizePhoneKey,
+    sendNotification,
+    addToast,
+    lang,
+  } = useService();
+  const matchedLoggedStaff =
+    customerUser?.role === 'staff'
+      ? staff.find(
+          (s) =>
+            s.id === customerUser.id ||
+            (customerUser.phone && normalizePhoneKey(s.phone) === normalizePhoneKey(customerUser.phone))
+        )
+      : null;
+  const [selectedStaffId, setSelectedStaffId] = useState(
+    matchedLoggedStaff?.id || staff[0]?.id || 'staff-01'
+  );
   const [isStaffRegisterOpen, setIsStaffRegisterOpen] = useState(false);
 
   const currentStaff =
     staff.find((s) => s.id === selectedStaffId) ||
+    matchedLoggedStaff ||
     staff[0] || {
       id: 'staff-01',
       name: 'মোঃ রফিকুল ইসলাম',
@@ -41,17 +62,20 @@ export default function StaffDashboard() {
   // Register this phone as a Staff receiver for background Android pocket alerts
   useEffect(() => {
     if (currentStaff?.phone) {
-      syncNativeDeviceRole('staff', currentStaff.phone);
+      syncNativeDeviceRole('staff', normalizePhoneKey(currentStaff.phone) || currentStaff.phone);
     }
-  }, [currentStaff?.phone]);
+  }, [currentStaff?.phone, normalizePhoneKey]);
 
-  // Jobs assigned to this staff member
+  // Jobs assigned & approved for this staff member
   const myJobs = bookings.filter((b) => b.assignedStaffId === currentStaff.id);
+  const pendingApprovalJobs = bookings.filter(
+    (b) => b.pendingStaffId === currentStaff.id && b.staffApprovalStatus === 'pending_admin' && b.status === 'pending'
+  );
   const activeJobs = myJobs.filter((b) => b.status === 'assigned' || b.status === 'in_progress');
   const completedJobs = myJobs.filter((b) => b.status === 'completed');
   const newJobAlerts = myJobs.filter((b) => b.status === 'assigned');
 
-  // Unassigned jobs that match staff category or are open
+  // Unassigned jobs available for claim (not yet claimed/assigned)
   const availableUnassignedJobs = bookings.filter(
     (b) => !b.assignedStaffId && b.status === 'pending'
   );
@@ -102,7 +126,7 @@ export default function StaffDashboard() {
   };
 
   const handleClaimJob = (bookingId) => {
-    assignStaff(bookingId, currentStaff.id);
+    requestStaffClaim(bookingId, currentStaff.id);
   };
 
   return (
@@ -140,14 +164,15 @@ export default function StaffDashboard() {
           </div>
 
           {/* Switch Staff Profile Mock & Live Notifications */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <NotificationBell
               role="staff"
-              buttonClassName="px-3 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-bold text-xs"
+              targetPhone={currentStaff?.phone}
+              buttonClassName="px-3 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-bold text-xs shrink-0"
               iconClassName="w-4 h-4 text-amber-300"
               label={lang === 'bn' ? 'অ্যালার্ট' : 'Alerts'}
             />
-            <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10 space-y-1">
+            <div className="bg-white/10 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-white/10 space-y-1 flex-1 md:flex-initial min-w-0">
             <label className="text-[11px] text-slate-300 block font-semibold">
               {lang === 'bn' ? 'স্টাফ অ্যাকাউন্ট পরিবর্তন:' : 'Switch Staff Account:'}
             </label>
@@ -412,42 +437,91 @@ export default function StaffDashboard() {
           )}
         </div>
 
+        {/* Pending Admin Approval Requests */}
+        {pendingApprovalJobs.length > 0 && (
+          <div className="bg-amber-50 border border-amber-300 rounded-3xl p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-black text-sm text-amber-900 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-amber-600" />
+                <span>অ্যাডমিন অনুমোদনের অপেক্ষায় ({pendingApprovalJobs.length})</span>
+              </h3>
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900">
+                অনুমোদন হলে কাজ শুরু করতে পারবেন
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {pendingApprovalJobs.map((pj) => (
+                <div key={pj.id} className="bg-white p-3.5 rounded-2xl border border-amber-200 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <span className="font-mono font-black text-brand-blue">#{pj.id}</span>
+                    <p className="font-bold text-slate-900 truncate">{pj.serviceName}</p>
+                    <span className="text-[11px] text-slate-500">{pj.customerAddress || pj.area}</span>
+                  </div>
+                  <span className="font-black text-slate-900 shrink-0">৳{pj.total}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Unassigned / Open Jobs Pool */}
         {availableUnassignedJobs.length > 0 && (
           <div className="space-y-4 pt-4 border-t border-slate-200">
             <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-500" />
               {lang === 'bn'
-                ? `খোলা কাজসমূহ — নিজে ক্লেইম করুন (${availableUnassignedJobs.length})`
+                ? `খোলা কাজসমূহ — অনুমোদনের জন্য আবেদন করুন (${availableUnassignedJobs.length})`
                 : `Open Available Jobs (${availableUnassignedJobs.length})`}
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {availableUnassignedJobs.map((openJob) => (
-                <div
-                  key={openJob.id}
-                  className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-brand-blue font-mono">#{openJob.id}</span>
-                    <span className="text-sm font-black text-slate-900">৳{openJob.total}</span>
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-sm">{openJob.serviceName}</h4>
-                    <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                      <MapPin className="w-3 h-3 text-slate-400" />
-                      {openJob.area}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => handleClaimJob(openJob.id)}
-                    className="w-full py-2 rounded-xl bg-slate-900 hover:bg-brand-blue text-white text-xs font-bold shadow transition-colors flex items-center justify-center gap-1.5"
+              {availableUnassignedJobs.map((openJob) => {
+                const alreadyRequestedByMe =
+                  openJob.pendingStaffId === currentStaff.id && openJob.staffApprovalStatus === 'pending_admin';
+                const claimedByAnother =
+                  openJob.pendingStaffId && openJob.pendingStaffId !== currentStaff.id && openJob.staffApprovalStatus === 'pending_admin';
+                return (
+                  <div
+                    key={openJob.id}
+                    className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3"
                   >
-                    <span>{lang === 'bn' ? 'কাজটি গ্রহণ করুন' : 'Claim Job'}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-brand-blue font-mono">#{openJob.id}</span>
+                      <span className="text-sm font-black text-slate-900">৳{openJob.total}</span>
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-slate-900 text-sm">{openJob.serviceName}</h4>
+                      <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                        <MapPin className="w-3 h-3 text-slate-400" />
+                        {openJob.area}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={alreadyRequestedByMe || claimedByAnother}
+                      onClick={() => handleClaimJob(openJob.id)}
+                      className={`w-full py-2 rounded-xl text-xs font-bold shadow transition-colors flex items-center justify-center gap-1.5 ${
+                        alreadyRequestedByMe
+                          ? 'bg-amber-100 text-amber-900 cursor-not-allowed'
+                          : claimedByAnother
+                          ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                          : 'bg-slate-900 hover:bg-brand-blue text-white'
+                      }`}
+                    >
+                      <span>
+                        {alreadyRequestedByMe
+                          ? '⏳ অ্যাডমিন অনুমোদনের অপেক্ষায়'
+                          : claimedByAnother
+                          ? 'অন্য স্টাফ আবেদন করেছেন'
+                          : lang === 'bn'
+                          ? 'কাজের জন্য আবেদন করুন (অ্যাডমিন অনুমোদন)'
+                          : 'Request Job (Admin Approval)'}
+                      </span>
+                      {!alreadyRequestedByMe && !claimedByAnother && <ArrowRight className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

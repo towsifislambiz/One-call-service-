@@ -45,7 +45,7 @@ public class NotificationMonitorService extends Service {
     private static final int UPDATE_NOTIF_ID = 2099;
     private static final String KEY_SEEN_IDS = "ocs_seen_notif_ids";
     private static final String KEY_LAST_NOTIFIED_VERSION = "ocs_last_notified_ver";
-    private static final long POLL_INTERVAL_MS = 10000L; // 10 seconds while running
+    private static final long POLL_INTERVAL_MS = 3000L; // 3 seconds for rapid real-time background alerts
 
     private static final String FIRESTORE_NOTIF_URL =
             "https://firestore.googleapis.com/v1/projects/onecallservice/databases/(default)/documents/notifications?orderBy=createdAt%20desc&pageSize=25";
@@ -282,16 +282,19 @@ public class NotificationMonitorService extends Service {
                 String title = extractStr(fields, "title");
                 String message = extractStr(fields, "message");
 
+                String normTargetPhone = normPhone(targetPhone);
+                String normMyPhone = normPhone(myPhone);
+
                 boolean matches;
                 if ("admin".equals(myRole)) {
                     matches = "admin".equals(targetRole) || "all".equals(targetRole);
                 } else if ("staff".equals(myRole)) {
                     boolean roleOk = "staff".equals(targetRole) || "all".equals(targetRole);
-                    boolean phoneOk = targetPhone.isEmpty() || myPhone.isEmpty() || targetPhone.equals(myPhone);
+                    boolean phoneOk = normTargetPhone.isEmpty() || (!normMyPhone.isEmpty() && normTargetPhone.equals(normMyPhone));
                     matches = roleOk && phoneOk;
                 } else {
                     boolean roleOk = "user".equals(targetRole) || "all".equals(targetRole);
-                    boolean phoneOk = targetPhone.isEmpty() || myPhone.isEmpty() || targetPhone.equals(myPhone);
+                    boolean phoneOk = normTargetPhone.isEmpty() || (!normMyPhone.isEmpty() && normTargetPhone.equals(normMyPhone));
                     matches = roleOk && phoneOk;
                 }
 
@@ -373,6 +376,15 @@ public class NotificationMonitorService extends Service {
             if (numA < numB) return false;
         }
         return false;
+    }
+
+    private static String normPhone(String p) {
+        if (p == null) return "";
+        String digits = p.replaceAll("[^\\d]", "");
+        if (digits.startsWith("8801") && digits.length() >= 13) {
+            return "0" + digits.substring(3);
+        }
+        return digits;
     }
 
     private static String extractStr(JSONObject fields, String key) {

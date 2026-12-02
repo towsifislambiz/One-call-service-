@@ -14,6 +14,7 @@ import {
 import BookingModal from './components/BookingModal';
 import CustomRequestModal from './components/CustomRequestModal';
 import InstantSearchModal from './components/InstantSearchModal';
+import AdminAccessModal from './components/AdminAccessModal';
 import ToastContainer from './components/ToastContainer';
 
 // Always scroll to top on every route / page change
@@ -141,6 +142,7 @@ function AppContent() {
       <BookingModal />
       <CustomRequestModal />
       <InstantSearchModal isOpen={isSearchModalOpen} onClose={closeSearchModal} />
+      <AdminAccessModal />
       <ToastContainer />
       <MobileBottomNav />
     </div>

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 export default function Footer() {
-  const { lang, t, getCategoryName, brandInfo, categories } = useService();
+  const { lang, t, getCategoryName, brandInfo, categories, openAdminControlModal } = useService();
   const isEn = lang === 'en';
   const navigate = useNavigate();
   const logoTapCountRef = useRef(0);
@@ -25,7 +25,7 @@ export default function Footer() {
     logoTapCountRef.current += 1;
     if (logoTapCountRef.current >= 5) {
       logoTapCountRef.current = 0;
-      navigate('/ocs-hq-portal-2026');
+      openAdminControlModal();
       return;
     }
     logoTapTimerRef.current = setTimeout(() => {
@@ -170,8 +170,8 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/track" className="text-slate-400 hover:text-white transition-colors">
-                  {t('nav.trackBooking')}
+                <Link to="/account" className="text-slate-400 hover:text-white transition-colors">
+                  {isEn ? 'Profile & Order Tracking' : 'অ্যাকাউন্ট ও অর্ডার ট্র্যাকিং'}
                 </Link>
               </li>
               <li>

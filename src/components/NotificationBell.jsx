@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useService } from '../context/ServiceContext';
+import { useService, normalizePhoneKey } from '../context/ServiceContext';
 import {
   Bell,
   X,
@@ -13,17 +13,20 @@ import {
   Clock,
 } from 'lucide-react';
 
-export function useFilteredNotifications(explicitRole = 'auto') {
-  const { notifications, customerUser } = useService();
+export function useFilteredNotifications(explicitRole = 'auto', explicitPhone = null) {
+  const { notifications, customerUser, isAdminSessionActive } = useService();
 
   const effectiveRole =
     explicitRole !== 'auto'
       ? explicitRole
+      : isAdminSessionActive
+      ? 'admin'
       : customerUser?.role === 'staff'
       ? 'staff'
       : 'user';
 
-  const effectivePhone = customerUser?.phone ? String(customerUser.phone).trim() : null;
+  const rawPhone = explicitPhone || customerUser?.phone || '';
+  const effectivePhone = normalizePhoneKey(rawPhone);
   const readerKey = effectiveRole === 'admin' ? 'admin' : effectivePhone || effectiveRole;
 
   const visibleNotifications = useMemo(() => {
@@ -31,13 +34,15 @@ export function useFilteredNotifications(explicitRole = 'auto') {
       if (effectiveRole === 'admin') {
         return n.targetRole === 'admin' || n.targetRole === 'all';
       }
+      const normTarget = normalizePhoneKey(n.targetPhone);
+      const hasTargetPhone = Boolean(normTarget);
       if (effectiveRole === 'staff') {
         const matchesRole = n.targetRole === 'staff' || n.targetRole === 'all';
-        const matchesPhone = !n.targetPhone || !effectivePhone || n.targetPhone === effectivePhone;
+        const matchesPhone = !hasTargetPhone || (effectivePhone && normTarget === effectivePhone);
         return matchesRole && matchesPhone;
       }
       const matchesRole = n.targetRole === 'user' || n.targetRole === 'all';
-      const matchesPhone = !n.targetPhone || !effectivePhone || n.targetPhone === effectivePhone;
+      const matchesPhone = !hasTargetPhone || (effectivePhone && normTarget === effectivePhone);
       return matchesRole && matchesPhone;
     });
   }, [notifications, effectiveRole, effectivePhone]);
@@ -56,13 +61,14 @@ export function useFilteredNotifications(explicitRole = 'auto') {
 
 export default function NotificationBell({
   role = 'auto',
+  targetPhone = null,
   buttonClassName = '',
   iconClassName = 'w-5 h-5',
   label = null,
 }) {
   const { lang, markNotificationRead, markAllNotificationsRead } = useService();
   const [isOpen, setIsOpen] = useState(false);
-  const { effectiveRole, readerKey, visibleNotifications, unreadCount } = useFilteredNotifications(role);
+  const { effectiveRole, readerKey, visibleNotifications, unreadCount } = useFilteredNotifications(role, targetPhone);
 
   const getTypeIcon = (type) => {
     if (type === 'staff_alert') return <Briefcase className="w-4 h-4 text-amber-600" />;

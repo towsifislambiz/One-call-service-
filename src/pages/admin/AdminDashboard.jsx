@@ -91,6 +91,8 @@ export default function AdminDashboard() {
     updateBookingStatus,
     assignStaff,
     bookAndAlertStaff,
+    approveOrderStaffClaim,
+    rejectOrderStaffClaim,
     updateBookingEta,
     confirmPayment,
     updateCustomRequestStatus,
@@ -117,16 +119,14 @@ export default function AdminDashboard() {
     appUpdateConfig,
     updateAppUpdateConfig,
     CURRENT_APP_VERSION,
+    isAdminSessionActive,
+    currentAdminProfile,
+    activateAdminSession,
+    logoutAdminSession,
   } = useService();
 
-  // Admin Security Verification State (session-scoped so 5-click always guards with Login/Sign Up when locked)
-  const [isAdminUnlocked, setIsAdminUnlocked] = useState(() => {
-    try {
-      return sessionStorage.getItem('ocs_admin_session_auth') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  // Admin Security Verification State (persisted via ServiceContext until explicit Log Out)
+  const isAdminUnlocked = isAdminSessionActive;
   const [adminAuthMode, setAdminAuthMode] = useState('login'); // 'login' | 'signup' | 'passkey'
   const [adminPasskey, setAdminPasskey] = useState('');
   const [adminPasskeyError, setAdminPasskeyError] = useState('');
@@ -141,14 +141,6 @@ export default function AdminDashboard() {
   const [adminSignupId, setAdminSignupId] = useState('');
   const [adminSignupPassword, setAdminSignupPassword] = useState('');
   const [adminSignupSecret, setAdminSignupSecret] = useState('');
-  const [currentAdminProfile, setCurrentAdminProfile] = useState(() => {
-    try {
-      const saved = sessionStorage.getItem('ocs_current_admin_profile');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
   const [cloudAdminAccounts, setCloudAdminAccounts] = useState([]);
 
   useEffect(() => {
@@ -459,19 +451,18 @@ export default function AdminDashboard() {
     { id: 'reports', label: lang === 'bn' ? 'আয়-ব্যয় অডিট' : 'Audit & Export', icon: FileText },
   ];
 
-  // Lock Admin Action
+  // Explicit Admin Log Out Action (stops admin real-time notifications & locks panel)
   const handleLockAdmin = () => {
-    try {
-      localStorage.removeItem('ocs_admin_unlocked');
-      sessionStorage.removeItem('ocs_admin_session_auth');
-      sessionStorage.removeItem('ocs_current_admin_profile');
-    } catch (e) {}
-    setIsAdminUnlocked(false);
+    logoutAdminSession();
     setAdminPasskey('');
     setAdminLoginPassword('');
     setAdminPasskeyError('');
-    syncNativeDeviceRole('user', customerUser?.phone || '');
-    addToast(lang === 'bn' ? 'অ্যাডমিন প্যানেল সুরক্ষিতভাবে লক করা হয়েছে।' : 'Admin panel locked.', 'info');
+    addToast(
+      lang === 'bn'
+        ? 'অ্যাডমিন প্যানেল থেকে লগআউট সম্পন্ন হয়েছে।'
+        : 'Logged out of Website Admin Control.',
+      'info'
+    );
   };
 
   // If NOT unlocked, render Hidden Admin Login / Sign Up Gateway Screen
@@ -479,14 +470,8 @@ export default function AdminDashboard() {
     const VALID_PASSKEYS = ['ONECALL@ADMIN2026', 'ADMIN@2026', 'COXSBZ2026', 'SUPERADMIN'];
 
     const unlockSession = (adminProfile = { name: 'Master Admin', identifier: 'admin@onecallservicebd.com' }) => {
-      try {
-        sessionStorage.setItem('ocs_admin_session_auth', 'true');
-        sessionStorage.setItem('ocs_current_admin_profile', JSON.stringify(adminProfile));
-      } catch (e) {}
-      setCurrentAdminProfile(adminProfile);
-      setIsAdminUnlocked(true);
+      activateAdminSession(adminProfile);
       setAdminPasskeyError('');
-      syncNativeDeviceRole('admin', 'admin');
     };
 
     const getStoredAdminAccounts = () => {
@@ -844,7 +829,7 @@ export default function AdminDashboard() {
         <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-white bg-gradient-to-r from-brand-blue to-emerald-600 px-2.5 py-0.5 rounded-full">
+              <span className="text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0 text-white bg-gradient-to-r from-brand-blue to-emerald-600 px-2.5 py-0.5 rounded-full">
                 Master Admin Control
               </span>
               <span className="text-xs text-slate-400 font-medium">onecallservicebd.com</span>
@@ -907,10 +892,10 @@ export default function AdminDashboard() {
             <button
               onClick={handleLockAdmin}
               className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors"
-              title="লক করে প্রস্থান করুন"
+              title={lang === 'bn' ? 'লগআউট করে অ্যাডমিন অ্যালার্ট বন্ধ করুন' : 'Log out of Admin'}
             >
               <Lock className="w-3.5 h-3.5" />
-              <span>{lang === 'bn' ? 'লক করুন' : 'Lock'}</span>
+              <span>{lang === 'bn' ? 'লগআউট' : 'Log Out'}</span>
             </button>
             <button
               onClick={() => setIsAddServiceOpen(true)}
@@ -1122,7 +1107,109 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* Mobile Cards View (< 768px) */}
+                <div className="md:hidden space-y-3">
+                  {filteredBookings.map((b) => {
+                    const liveMember = b.assignedStaffId ? staff.find((s) => s.id === b.assignedStaffId) : null;
+                    const staffMember = liveMember
+                      ? { ...(b.assignedStaffDetails || {}), ...liveMember }
+                      : b.assignedStaffDetails;
+                    return (
+                      <div key={b.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                          <div>
+                            <span className="font-black text-brand-blue font-mono">#{b.id}</span>
+                            <strong className="text-slate-900 block text-xs">{b.customerName}</strong>
+                            <span className="text-[11px] text-slate-500">{b.customerPhone}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="font-black text-sm text-slate-900 block">৳{b.total}</span>
+                            <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                              {b.paymentMethod} • {b.paymentStatus === 'paid' ? 'পরিশোধিত' : 'বাকি'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-slate-700 font-semibold">{b.serviceName} <span className="text-slate-400">({b.area})</span></div>
+                        {b.staffApprovalStatus === 'pending_admin' && b.pendingStaffId && !b.assignedStaffId ? (
+                          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5">
+                            <span className="text-[11px] font-black text-amber-900 block">
+                              🙋 {b.pendingStaffDetails?.name || 'স্টাফ'} কাজের অনুমোদন চেয়েছেন
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => approveOrderStaffClaim(b.id)}
+                                className="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600 text-white text-[11px] font-black"
+                              >
+                                ✓ অ্যাপ্রুভ করুন
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => rejectOrderStaffClaim(b.id)}
+                                className="py-1.5 px-2.5 rounded-lg bg-rose-100 text-rose-800 text-[11px] font-bold"
+                              >
+                                বাতিল
+                              </button>
+                            </div>
+                          </div>
+                        ) : b.assignedStaffId ? (
+                          <div className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-bold text-slate-900 block truncate">{staffMember?.name || 'নির্ধারিত স্টাফ'}</span>
+                              <span className="text-[10px] text-brand-blue">{staffMember?.phone}</span>
+                            </div>
+                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 shrink-0">
+                              অনুমোদিত ✓
+                            </span>
+                          </div>
+                        ) : (
+                          <select
+                            value=""
+                            onChange={(e) => { if (e.target.value) bookAndAlertStaff(b.id, e.target.value); }}
+                            className="w-full bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold px-2.5 py-2 rounded-xl"
+                          >
+                            <option value="">🚀 স্টাফ অ্যাপ্রুভ ও অ্যাসাইন করুন ▾</option>
+                            {staff.map((s) => (
+                              <option key={s.id} value={s.id}>{s.name} ({s.experience || '৪+ বছর'})</option>
+                            ))}
+                          </select>
+                        )}
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <select
+                            value={b.status}
+                            onChange={(e) => updateBookingStatus(b.id, e.target.value)}
+                            className="flex-1 text-xs font-bold px-2.5 py-1.5 rounded-xl border bg-white border-slate-200"
+                          >
+                            <option value="pending">পেন্ডিং</option>
+                            <option value="assigned">অ্যাসাইনড</option>
+                            <option value="in_progress">চলমান</option>
+                            <option value="completed">সম্পন্ন</option>
+                            <option value="cancelled">বাতিল</option>
+                          </select>
+                          {(b.paymentMethod === 'bkash' || b.paymentMethod === 'nagad' || b.paymentMethod === 'rocket' || b.paymentScreenshot || b.paymentSenderNumber) && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPaymentProofBooking(b)}
+                              className="px-2.5 py-1.5 rounded-xl bg-pink-50 text-pink-900 border border-pink-300 text-[11px] font-bold"
+                            >
+                              📷 প্রুফ
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedInvoiceBooking(b)}
+                            className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold"
+                          >
+                            ইনভয়েস
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop & Tablet Table */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase tracking-wider">
@@ -1185,9 +1272,12 @@ export default function AdminDashboard() {
                               )}
                             </div>
                           </td>
-                          <td className="py-3 px-2.5 min-w-[200px]">
+                          <td className="py-3 px-2.5 min-w-[215px]">
                             {b.assignedStaffId ? (() => {
-                              const staffMember = b.assignedStaffDetails || staff.find((s) => s.id === b.assignedStaffId);
+                              const liveMember = staff.find((s) => s.id === b.assignedStaffId);
+                              const staffMember = liveMember
+                                ? { ...(b.assignedStaffDetails || {}), ...liveMember }
+                                : b.assignedStaffDetails;
                               return (
                                 <div className="space-y-1.5 bg-slate-50/80 p-2 rounded-xl border border-slate-200">
                                   <div className="flex items-center gap-2">
@@ -1208,7 +1298,7 @@ export default function AdminDashboard() {
                                           {staffMember?.name || 'নির্ধারিত স্টাফ'}
                                         </strong>
                                         <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-200 shrink-0">
-                                          বুকড ✓
+                                          {b.staffApprovedByAdmin !== false ? 'অনুমোদিত ✓' : 'বুকড ✓'}
                                         </span>
                                       </div>
                                       <span className="text-[10px] text-brand-blue block truncate font-medium">
@@ -1253,7 +1343,32 @@ export default function AdminDashboard() {
                                   </select>
                                 </div>
                               );
-                            })() : (
+                            })() : b.staffApprovalStatus === 'pending_admin' && b.pendingStaffId ? (
+                              <div className="space-y-1.5 bg-amber-50 p-2 rounded-xl border border-amber-300">
+                                <span className="text-[10px] font-black text-amber-900 block">
+                                  🙋 {b.pendingStaffDetails?.name || 'স্টাফ'} কাজের অনুমোদন চেয়েছেন
+                                </span>
+                                <span className="text-[10px] text-amber-800 block font-mono">
+                                  📞 {b.pendingStaffDetails?.phone}
+                                </span>
+                                <div className="flex items-center gap-1 pt-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => approveOrderStaffClaim(b.id)}
+                                    className="flex-1 py-1 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black shadow-xs transition-colors"
+                                  >
+                                    ✓ অ্যাপ্রুভ করুন
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => rejectOrderStaffClaim(b.id)}
+                                    className="py-1 px-2 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-[10px] font-bold transition-colors"
+                                  >
+                                    বাতিল
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
                               <div className="space-y-1">
                                 <select
                                   value=""
@@ -1264,7 +1379,7 @@ export default function AdminDashboard() {
                                   }}
                                   className="w-full bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold px-2 py-1.5 rounded-lg focus:outline-none shadow-sm cursor-pointer transition-colors"
                                 >
-                                  <option value="">🚀 স্টাফ বুক ও অ্যালার্ট পাঠান ▾</option>
+                                  <option value="">🚀 স্টাফ অ্যাপ্রুভ ও অ্যাসাইন করুন ▾</option>
                                   {staff.map((s) => (
                                     <option key={s.id} value={s.id}>
                                       {s.name} ({(s.roleBn || s.role || s.trade || 'টেকনিশিয়ান')?.toString?.()?.split?.(' ')?.[0] || 'স্টাফ'} - {s.experience || '৪+ বছর'})
@@ -1272,7 +1387,7 @@ export default function AdminDashboard() {
                                   ))}
                                 </select>
                                 <span className="text-[10px] text-slate-400 block leading-tight">
-                                  সিলেক্ট করলেই স্টাফের কাছে কাজের অ্যালার্ট যাবে
+                                  অ্যাপ্রুভ করলে স্টাফ ও গ্রাহক উভয়েই ডিটেইলস দেখতে পাবেন
                                 </span>
                               </div>
                             )}
@@ -1380,11 +1495,67 @@ export default function AdminDashboard() {
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow shrink-0 flex items-center gap-1.5 self-start sm:self-auto"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ নতুন সার্ভিস তৈরি</span>
+                    <span>নতুন সার্ভিস তৈরি</span>
                   </button>
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* Mobile Cards View (< 768px) */}
+                <div className="md:hidden space-y-2.5">
+                  {services.map((srv) => {
+                    const isActive = srv.active !== false;
+                    return (
+                      <div
+                        key={srv.id}
+                        className={`p-3.5 rounded-2xl border border-slate-200 space-y-2 text-xs ${
+                          !isActive ? 'opacity-60 bg-slate-50' : 'bg-white'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <strong className="text-slate-900 block text-xs leading-snug">{srv.nameBn}</strong>
+                            <span className="text-[11px] text-slate-400 block truncate">{srv.name}</span>
+                          </div>
+                          <strong className="text-slate-900 font-black text-sm shrink-0">
+                            {srv.priceType === 'quote' ? 'কোটেশন' : `৳${srv.price}`}
+                          </strong>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                          <button
+                            type="button"
+                            onClick={() => toggleServiceActive(srv.id)}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 ${
+                              isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            <Power className="w-3 h-3" />
+                            {isActive ? 'সক্রিয়' : 'বন্ধ'}
+                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setFullEditingService(srv)}
+                              className="px-2.5 py-1 rounded-lg bg-sky-50 text-brand-blue font-bold text-xs flex items-center gap-1"
+                            >
+                              <Edit className="w-3 h-3" />
+                              <span>এডিট</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingServiceModal(srv)}
+                              className="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs flex items-center gap-1"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>ডিলিট</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop & Tablet Table */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase">

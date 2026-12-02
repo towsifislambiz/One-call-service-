@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useService } from '../context/ServiceContext';
+import { useService, normalizePhoneKey } from '../context/ServiceContext';
 import IconRenderer from '../components/IconRenderer';
 import { searchServices } from '../utils/searchEngine';
 import { isNativeAndroidApp } from '../utils/platform';
@@ -211,12 +211,17 @@ export default function HomePage() {
 
   const popularServices = services.slice(0, 6);
 
-  // Active ongoing order for Native App Home Banner
-  const activeAppBooking = bookings.find(
-    (b) =>
-      (!customerUser?.phone || b.customerPhone === customerUser.phone) &&
-      (b.status === 'assigned' || b.status === 'in_progress' || b.status === 'pending')
-  );
+  // Active ongoing order for Native App Home Banner (strictly matched to logged-in user)
+  const myNormPhone = normalizePhoneKey(customerUser?.phone);
+  const myNormEmail = customerUser?.email ? customerUser.email.trim().toLowerCase() : '';
+  const activeAppBooking = customerUser
+    ? bookings.find((b) => {
+        const matchesUser =
+          (myNormPhone && normalizePhoneKey(b.customerPhone) === myNormPhone) ||
+          (myNormEmail && b.customerEmail?.trim().toLowerCase() === myNormEmail);
+        return matchesUser && (b.status === 'assigned' || b.status === 'in_progress' || b.status === 'pending');
+      })
+    : null;
 
   // =========================================================================
   // DISTINCT NATIVE ANDROID APP HOME DESIGN (ONLY IN ANDROID APP)
@@ -244,8 +249,10 @@ export default function HomePage() {
                     {activeAppBooking.serviceName}
                   </h3>
                   <p className="text-[11px] text-sky-200 mt-0.5 truncate">
-                    {activeAppBooking.assignedStaffDetails
+                    {activeAppBooking.staffApprovedByAdmin !== false && activeAppBooking.assignedStaffDetails
                       ? `টেকনিশিয়ান: ${activeAppBooking.assignedStaffDetails.name} • ⏱️ ${activeAppBooking.estimatedArrival || activeAppBooking.assignedStaffDetails.estimatedArrival || '২০-৩০ মিনিট'}`
+                      : activeAppBooking.staffApprovalStatus === 'pending_admin'
+                      ? 'অ্যাডমিন স্টাফ অনুমোদন প্রক্রিয়াধীন...'
                       : 'নিকটতম টেকনিশিয়ান নির্ধারণ করা হচ্ছে...'}
                   </p>
                 </div>
@@ -295,14 +302,14 @@ export default function HomePage() {
             </a>
 
             <Link
-              to="/track"
+              to="/account"
               className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-xs flex flex-col items-center gap-1.5 text-center active:scale-95 transition-transform"
             >
               <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                 <ClipboardList className="w-5 h-5" />
               </div>
               <span className="text-[11px] font-bold text-slate-800 leading-tight">
-                {isEn ? 'Track' : 'ট্র্যাকিং'}
+                {isEn ? 'My Orders' : 'আমার অর্ডার'}
               </span>
             </Link>
 

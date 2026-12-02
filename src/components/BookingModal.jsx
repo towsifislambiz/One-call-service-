@@ -211,13 +211,20 @@ export default function BookingModal() {
   const handleApplyCoupon = (e) => {
     e.preventDefault();
     if (!couponCode.trim()) return;
-    const phoneOrId = customerPhone.trim() || customerUser?.phone || customerUser?.email;
+    const phoneOrId =
+      customerPhone.trim() ||
+      customerUser?.phone ||
+      customerUser?.email ||
+      customerUser?.uid ||
+      customerUser?.id;
     const res = validateCoupon(couponCode, subTotal, phoneOrId);
     if (res.valid) {
       setDiscountAmount(res.coupon.discount);
       setCouponApplied(true);
       setCouponMessage(`✓ অভিনন্দন! ৳${res.coupon.discount} টাকা ডিসকাউন্ট যুক্ত হয়েছে।`);
     } else {
+      setDiscountAmount(0);
+      setCouponApplied(false);
       setCouponMessage(res.message);
     }
   };
@@ -270,6 +277,24 @@ export default function BookingModal() {
       }
     }
 
+    // Re-validate coupon strictly per Account/User ID before final confirmation
+    if (couponApplied && couponCode.trim()) {
+      const phoneOrId =
+        customerPhone.trim() ||
+        customerUser?.phone ||
+        customerUser?.email ||
+        customerUser?.uid ||
+        customerUser?.id;
+      const recheck = validateCoupon(couponCode, subTotal, phoneOrId);
+      if (!recheck.valid) {
+        setDiscountAmount(0);
+        setCouponApplied(false);
+        setCouponMessage(recheck.message);
+        setPaymentError(recheck.message);
+        return;
+      }
+    }
+
     setIsSubmitting(true);
 
     let combinedNotes = notes.trim();
@@ -284,6 +309,8 @@ export default function BookingModal() {
     }
 
     const bookingPayload = {
+      customerId: customerUser?.uid || customerUser?.id || null,
+      customerEmail: customerUser?.email || null,
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
       customerAddress: customerAddress.trim(),
@@ -308,19 +335,29 @@ export default function BookingModal() {
     };
 
     setTimeout(() => {
-      const created = addNewBooking(bookingPayload);
-      setIsSubmitting(false);
-      setBookingSuccessData(created);
-
       try {
-        confetti({
-          particleCount: 80,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: ['#0284C7', '#10B981', '#38BDF8', '#F59E0B'],
-        });
+        const created = addNewBooking(bookingPayload);
+        const safeBooking =
+          created && typeof created.then !== 'function'
+            ? created
+            : { id: `OCS-${Math.floor(1000 + Math.random() * 9000)}`, ...bookingPayload };
+        setIsSubmitting(false);
+        setBookingSuccessData(safeBooking);
+
+        try {
+          confetti({
+            particleCount: 80,
+            spread: 70,
+            origin: { y: 0.6 },
+            colors: ['#0284C7', '#10B981', '#38BDF8', '#F59E0B'],
+          });
+        } catch (err) {
+          console.error(err);
+        }
       } catch (err) {
-        console.error(err);
+        console.error('Booking submit error:', err);
+        setIsSubmitting(false);
+        setPaymentError(isEn ? 'Could not complete booking. Please try again.' : 'বুকিং সম্পন্ন করতে সমস্যা হয়েছে, আবার চেষ্টা করুন।');
       }
     }, 500);
   };
@@ -331,9 +368,8 @@ export default function BookingModal() {
   };
 
   const handleViewTracking = () => {
-    const id = bookingSuccessData.id;
     handleCloseAndReset();
-    navigate(`/track/${id}`);
+    navigate('/account');
   };
 
   return (
@@ -448,7 +484,7 @@ export default function BookingModal() {
               <div className="flex justify-between border-b border-slate-200 pb-2">
                 <span className="text-slate-500">{isEn ? 'Time Slot:' : 'সময়:'}</span>
                 <span className="font-semibold text-slate-700 text-right">
-                  {bookingSuccessData.timeSlot}
+                  {getTimeSlotLabel(bookingSuccessData.timeSlot) || bookingSuccessData.timeSlot}
                 </span>
               </div>
               <div className="flex justify-between border-b border-slate-200 pb-2">
@@ -460,7 +496,7 @@ export default function BookingModal() {
               <div className="flex justify-between pt-1 font-bold text-slate-900">
                 <span>{isEn ? 'Total Payable:' : 'সর্বমোট বিল:'}</span>
                 <span className="text-brand-blue text-base font-black">
-                  ৳{bookingSuccessData.total} ({bookingSuccessData.paymentMethod.toUpperCase()})
+                  ৳{bookingSuccessData.total ?? 0} ({String(bookingSuccessData.paymentMethod || 'cod').toUpperCase()})
                 </span>
               </div>
             </div>
@@ -470,7 +506,7 @@ export default function BookingModal() {
                 onClick={handleViewTracking}
                 className="w-full sm:w-auto px-6 py-3 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-sm shadow-md transition-all"
               >
-                {t('bookingModal.trackNowBtn')}
+                {isEn ? 'View Order & Tracking in Profile' : 'প্রোফাইলে অর্ডার ও ট্র্যাকিং দেখুন'}
               </button>
               <button
                 onClick={handleCloseAndReset}

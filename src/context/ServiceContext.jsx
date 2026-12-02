@@ -65,6 +65,12 @@ export const DEFAULT_SITE_HEADINGS = {
   promoBanner: '🎉 নতুন গ্রাহকদের জন্য প্রথম অর্ডারে ৫০ টাকা ছাড়! প্রমো কোড: ONECALL50',
 };
 
+export function normalizePhoneKey(p) {
+  const digits = String(p || '').replace(/[^\d]/g, '');
+  if (digits.startsWith('8801') && digits.length >= 13) return '0' + digits.slice(3);
+  return digits;
+}
+
 function loadStorage(key, fallback) {
   try {
     const saved = localStorage.getItem(STORAGE_PREFIX + key);
@@ -179,6 +185,7 @@ export function ServiceProvider({ children }) {
       try {
         localStorage.setItem(STORAGE_PREFIX + 'site_headings', JSON.stringify(updated));
       } catch (e) {}
+      syncDocument('site_config', 'headings', updated);
       return updated;
     });
     if (newHeadings.promoBanner) {
@@ -195,6 +202,57 @@ export function ServiceProvider({ children }) {
     addToast('হেডিং ও সাইট কনটেন্ট সফলভাবে আপডেট করা হয়েছে!', 'success');
   };
   const [customerUser, setCustomerUser] = useState(() => loadStorage('customer_user', null));
+
+  // Persistent Website Admin Control Session (stays logged in & keeps real-time admin alerts alive until explicit Log Out)
+  const [isAdminSessionActive, setIsAdminSessionActive] = useState(() => {
+    try {
+      return (
+        localStorage.getItem('ocs_admin_session_auth') === 'true' ||
+        sessionStorage.getItem('ocs_admin_session_auth') === 'true'
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [currentAdminProfile, setCurrentAdminProfile] = useState(() => {
+    try {
+      const saved =
+        localStorage.getItem('ocs_current_admin_profile') ||
+        sessionStorage.getItem('ocs_current_admin_profile');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isAdminControlModalOpen, setIsAdminControlModalOpen] = useState(false);
+
+  const openAdminControlModal = () => setIsAdminControlModalOpen(true);
+  const closeAdminControlModal = () => setIsAdminControlModalOpen(false);
+
+  const activateAdminSession = (adminProfile = { name: 'Master Admin', identifier: 'admin@onecallservicebd.com' }) => {
+    try {
+      localStorage.setItem('ocs_admin_session_auth', 'true');
+      localStorage.setItem('ocs_current_admin_profile', JSON.stringify(adminProfile));
+      sessionStorage.setItem('ocs_admin_session_auth', 'true');
+      sessionStorage.setItem('ocs_current_admin_profile', JSON.stringify(adminProfile));
+    } catch {}
+    setCurrentAdminProfile(adminProfile);
+    setIsAdminSessionActive(true);
+    syncNativeDeviceRole('admin', 'admin');
+  };
+
+  const logoutAdminSession = () => {
+    try {
+      localStorage.removeItem('ocs_admin_unlocked');
+      localStorage.removeItem('ocs_admin_session_auth');
+      localStorage.removeItem('ocs_current_admin_profile');
+      sessionStorage.removeItem('ocs_admin_session_auth');
+      sessionStorage.removeItem('ocs_current_admin_profile');
+    } catch {}
+    setCurrentAdminProfile(null);
+    setIsAdminSessionActive(false);
+    syncNativeDeviceRole(customerUser?.role === 'staff' ? 'staff' : 'user', customerUser?.phone || '');
+  };
 
   // Remote App Update Configuration (synced via Firestore app_config/android_update)
   const [appUpdateConfig, setAppUpdateConfig] = useState(() =>
@@ -393,20 +451,29 @@ export function ServiceProvider({ children }) {
   };
 
   const seenNotifIdsRef = useRef(new Set((notifications || []).map((n) => n.id)));
-  const notifBootTimeRef = useRef(new Date().toISOString());
+  const isInitialNotifSnapRef = useRef(true);
+  const notifBootMsRef = useRef(Date.now());
+  const isAdminSessionActiveRef = useRef(isAdminSessionActive);
 
-  // Sync device role when customer/staff logs in
   useEffect(() => {
+    isAdminSessionActiveRef.current = isAdminSessionActive;
+  }, [isAdminSessionActive]);
+
+  // Sync device role for real-time notifications: keep 'admin' active until explicit Admin Log Out
+  useEffect(() => {
+    if (isAdminSessionActive) {
+      syncNativeDeviceRole('admin', 'admin');
+      return;
+    }
     if (customerUser?.phone || customerUser?.role) {
       const saved = getSavedDeviceRole();
-      // Preserve 'admin' if already registered as admin on this device unless explicitly logging in as staff
       if (saved.role === 'admin' && customerUser?.role !== 'staff') return;
-      syncNativeDeviceRole(customerUser.role || 'user', customerUser.phone || '');
+      syncNativeDeviceRole(customerUser.role || 'user', normalizePhoneKey(customerUser.phone) || '');
     }
-  }, [customerUser]);
+  }, [isAdminSessionActive, customerUser]);
 
   // -------------------------------------------------------------
-  // FIREBASE REAL-TIME CLOUD LISTENERS & SEEDING
+  // FIREBASE REAL-TIME CLOUD LISTENERS & SEEDING (< 1s Live Sync)
   // -------------------------------------------------------------
   useEffect(() => {
     if (!isFirebaseReady) {
@@ -418,13 +485,17 @@ export function ServiceProvider({ children }) {
     seedCollectionIfEmpty('bookings', INITIAL_BOOKINGS);
     seedCollectionIfEmpty('services', ALL_SERVICES);
     seedCollectionIfEmpty('staff', INITIAL_STAFF);
+    seedCollectionIfEmpty('coupons', INITIAL_COUPONS);
 
-    // Live Snapshot: Bookings
+    // Live Snapshot: Bookings (sorted newest first)
     const unsubBookings = subscribeToCollection(
       'bookings',
       (liveBookings) => {
-        if (liveBookings && liveBookings.length > 0) {
-          setBookings(liveBookings);
+        if (Array.isArray(liveBookings) && liveBookings.length > 0) {
+          const sorted = [...liveBookings].sort(
+            (a, b) => new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0)
+          );
+          setBookings(sorted);
           setFirebaseStatus('connected');
           setLastSyncTime(new Date().toLocaleTimeString('bn-BD'));
         }
@@ -432,81 +503,151 @@ export function ServiceProvider({ children }) {
       () => setFirebaseStatus('offline')
     );
 
-    // Live Snapshot: Custom Requests
+    // Live Snapshot: Custom Requests (sorted newest first)
     const unsubCustom = subscribeToCollection('customRequests', (liveReqs) => {
-      if (liveReqs && liveReqs.length > 0) {
-        setCustomRequests(liveReqs);
+      if (Array.isArray(liveReqs) && liveReqs.length > 0) {
+        const sorted = [...liveReqs].sort(
+          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        );
+        setCustomRequests(sorted);
         setFirebaseStatus('connected');
       }
     });
 
     // Live Snapshot: Services Catalog
     const unsubServices = subscribeToCollection('services', (liveServices) => {
-      if (liveServices && liveServices.length > 0) {
+      if (Array.isArray(liveServices) && liveServices.length > 0) {
         setServices(liveServices);
       }
     });
 
     // Live Snapshot: Staff Members
     const unsubStaff = subscribeToCollection('staff', (liveStaff) => {
-      if (liveStaff && liveStaff.length > 0) {
+      if (Array.isArray(liveStaff) && liveStaff.length > 0) {
         setStaff(liveStaff);
       }
     });
 
-    // Live Snapshot: Staff Applications
+    // Live Snapshot: Staff Applications (sorted newest first)
     const unsubStaffApps = subscribeToCollection('staff_applications', (liveApps) => {
-      if (liveApps && liveApps.length > 0) {
-        setStaffApplications(liveApps);
+      if (Array.isArray(liveApps) && liveApps.length > 0) {
+        const sorted = [...liveApps].sort(
+          (a, b) => new Date(b.appliedAt || b.createdAt || 0) - new Date(a.appliedAt || a.createdAt || 0)
+        );
+        setStaffApplications(sorted);
+      }
+    });
+
+    // Live Snapshot: Coupons (real-time coupon add/edit/toggle across devices)
+    const unsubCoupons = subscribeToCollection('coupons', (liveCoupons) => {
+      if (Array.isArray(liveCoupons) && liveCoupons.length > 0) {
+        setCoupons(liveCoupons);
+      }
+    });
+
+    // Live Snapshot: Customer Reviews (FIFO max 3)
+    const unsubReviews = subscribeToCollection('reviews', (liveRevs) => {
+      if (Array.isArray(liveRevs) && liveRevs.length > 0) {
+        const sorted = [...liveRevs]
+          .sort((a, b) => new Date(b.approvedAt || b.date || 0) - new Date(a.approvedAt || a.date || 0))
+          .slice(0, 3);
+        setReviews(sorted);
       }
     });
 
     // Live Snapshot: Pending Customer Reviews
     const unsubPendingReviews = subscribeToCollection('pendingReviews', (livePending) => {
-      if (Array.isArray(livePending) && livePending.length > 0) {
+      if (Array.isArray(livePending)) {
+        const now = Date.now();
         setPendingReviews((prev) => {
           const map = new Map();
           livePending.forEach((item) => map.set(item.id, item));
+          // Keep optimistic local items created in last 8s until Firestore confirms
           prev.forEach((item) => {
-            if (!map.has(item.id)) map.set(item.id, item);
+            const age = now - (item.createdAt ? Date.parse(item.createdAt) : 0);
+            if (!map.has(item.id) && age >= 0 && age < 8000) {
+              map.set(item.id, item);
+            }
           });
-          return Array.from(map.values());
+          return Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+          );
         });
       }
     });
 
-    // Live Snapshot: Unified Notifications (Admin / Staff / User)
+    // Live Snapshot: Area Charges & Site Headings
+    const unsubAreas = subscribeToCollection('areas', (liveAreas) => {
+      if (Array.isArray(liveAreas) && liveAreas.length > 0) {
+        setDhakaAreas((prev) =>
+          prev.map((a) => {
+            const override = liveAreas.find((la) => la.id === a.id);
+            return override ? { ...a, ...override } : a;
+          })
+        );
+      }
+    });
+
+    const unsubSiteConfig = subscribeToCollection('site_config', (docs) => {
+      if (!Array.isArray(docs)) return;
+      const headingsDoc = docs.find((d) => d.id === 'headings');
+      if (headingsDoc) {
+        const cleanHeadings = { ...DEFAULT_SITE_HEADINGS, ...headingsDoc };
+        setSiteHeadings(cleanHeadings);
+        if (cleanHeadings.promoBanner) setPromoBanner(cleanHeadings.promoBanner);
+        setBrandInfo((prevB) => ({
+          ...prevB,
+          hotline: cleanHeadings.hotline || prevB.hotline,
+          promoBanner: cleanHeadings.promoBanner || prevB.promoBanner,
+        }));
+      }
+    });
+
+    // Live Snapshot: Unified Notifications (Admin / Staff / User) - Real-time < 1s
     const unsubNotifications = subscribeToCollection('notifications', (liveNotifs) => {
-      if (Array.isArray(liveNotifs) && liveNotifs.length > 0) {
-        const { role: deviceRole, phone: devicePhone } = getSavedDeviceRole();
+      if (Array.isArray(liveNotifs)) {
+        const { role: savedRole, phone: devicePhone } = getSavedDeviceRole();
+        const deviceRole = isAdminSessionActiveRef.current ? 'admin' : savedRole;
+        const normDevicePhone = normalizePhoneKey(devicePhone);
+        const isInitialSnap = isInitialNotifSnapRef.current;
 
         liveNotifs.forEach((n) => {
           if (!n?.id || seenNotifIdsRef.current.has(n.id)) return;
           seenNotifIdsRef.current.add(n.id);
 
-          // Only pop up notifications created after app started
-          if (!n.createdAt || n.createdAt <= notifBootTimeRef.current) return;
+          const createdMs = n.createdAt ? Date.parse(n.createdAt) : 0;
+          // On the very first Firestore snapshot at startup, ignore stale pre-existing docs
+          if (isInitialSnap && (!createdMs || createdMs < notifBootMsRef.current - 15000)) {
+            return;
+          }
 
           const targetRole = String(n.targetRole || 'all').toLowerCase();
-          const targetPhone = n.targetPhone ? String(n.targetPhone).trim() : '';
+          const normTargetPhone = normalizePhoneKey(n.targetPhone);
+          const hasTargetPhone = Boolean(normTargetPhone);
           let matches = false;
           if (deviceRole === 'admin') {
             matches = targetRole === 'admin' || targetRole === 'all';
           } else if (deviceRole === 'staff') {
-            matches = (targetRole === 'staff' || targetRole === 'all') && (!targetPhone || !devicePhone || targetPhone === devicePhone);
+            matches =
+              (targetRole === 'staff' || targetRole === 'all') &&
+              (!hasTargetPhone || (normDevicePhone && normTargetPhone === normDevicePhone));
           } else {
-            matches = (targetRole === 'user' || targetRole === 'all') && (!targetPhone || !devicePhone || targetPhone === devicePhone);
+            matches =
+              (targetRole === 'user' || targetRole === 'all') &&
+              (!hasTargetPhone || (normDevicePhone && normTargetPhone === normDevicePhone));
           }
 
           if (matches && n.title) {
             const route =
-              targetRole === 'admin'
+              n.route
+                ? n.route
+                : targetRole === 'admin'
                 ? '/ocs-hq-portal-2026'
                 : targetRole === 'staff'
                 ? '/staff'
                 : n.bookingId
                 ? `/track/${n.bookingId}`
-                : '/';
+                : '/account';
 
             triggerNativePopupNotification({
               id: n.id,
@@ -518,16 +659,24 @@ export function ServiceProvider({ children }) {
           }
         });
 
-        setNotifications((prev) => {
-          const map = new Map();
-          liveNotifs.forEach((item) => map.set(item.id, item));
-          prev.forEach((item) => {
-            if (!map.has(item.id)) map.set(item.id, item);
+        isInitialNotifSnapRef.current = false;
+
+        if (liveNotifs.length > 0) {
+          const now = Date.now();
+          setNotifications((prev) => {
+            const map = new Map();
+            liveNotifs.forEach((item) => map.set(item.id, item));
+            prev.forEach((item) => {
+              const age = now - (item.createdAt ? Date.parse(item.createdAt) : 0);
+              if (!map.has(item.id) && age >= 0 && age < 8000) {
+                map.set(item.id, item);
+              }
+            });
+            return Array.from(map.values()).sort(
+              (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+            );
           });
-          return Array.from(map.values()).sort(
-            (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-          );
-        });
+        }
       }
     });
 
@@ -590,7 +739,11 @@ export function ServiceProvider({ children }) {
       unsubServices();
       unsubStaff();
       unsubStaffApps();
+      unsubCoupons();
+      unsubReviews();
       unsubPendingReviews();
+      unsubAreas();
+      unsubSiteConfig();
       unsubNotifications();
       unsubAppConfig();
       unsubAuth();
@@ -757,16 +910,16 @@ export function ServiceProvider({ children }) {
 
   // Staff Member Direct Login
   const loginStaffMember = (phone, password = '') => {
-    const cleanPhone = phone.trim();
-    const matchedStaff = staff.find((s) => s.phone === cleanPhone);
+    const cleanPhone = normalizePhoneKey(phone);
+    const matchedStaff = staff.find((s) => normalizePhoneKey(s.phone) === cleanPhone);
     const matchedApp = staffApplications.find(
-      (a) => a.phone === cleanPhone && (a.status === 'approved' || a.status === 'pending')
+      (a) => normalizePhoneKey(a.phone) === cleanPhone && (a.status === 'approved' || a.status === 'pending')
     );
 
     const name = matchedStaff?.name || matchedApp?.fullName || 'রফিকুল ইসলাম';
     const profile = {
       id: matchedStaff?.id || matchedApp?.id || 'staff-01',
-      phone: cleanPhone || '01812345678',
+      phone: matchedStaff?.phone || matchedApp?.phone || cleanPhone || '01812345678',
       name: name,
       role: 'staff',
       trade: matchedStaff?.role || matchedApp?.trade || 'এসি ও রেফ্রিজারেশন টেকনিশিয়ান',
@@ -804,16 +957,19 @@ export function ServiceProvider({ children }) {
     targetRole = 'all',
     targetPhone = null,
     bookingId = null,
+    route = null,
     title = '',
     message = '',
     type = 'system',
     silent = false,
   }) => {
+    const normalizedPhone = targetPhone ? normalizePhoneKey(targetPhone) || String(targetPhone).trim() : null;
     const newNotif = {
       id: `NTF-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 89)}`,
       targetRole,
-      targetPhone: targetPhone ? String(targetPhone).trim() : null,
+      targetPhone: normalizedPhone,
       bookingId,
+      ...(route ? { route } : {}),
       title,
       message,
       type,
@@ -875,14 +1031,29 @@ export function ServiceProvider({ children }) {
   };
 
   // New Booking Creation
-  const addNewBooking = async (bookingData) => {
+  const addNewBooking = (bookingData) => {
     const newId = `OCS-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const bookingCustomerId =
+      bookingData.customerId ||
+      customerUser?.uid ||
+      customerUser?.id ||
+      customerUser?.email ||
+      normalizePhoneKey(bookingData.customerPhone) ||
+      null;
+    const bookingCustomerEmail =
+      bookingData.customerEmail || customerUser?.email || null;
+
     const newBooking = {
       id: newId,
       status: 'pending',
       assignedStaffId: null,
+      staffApprovedByAdmin: false,
+      staffApprovalStatus: null,
       createdAt: new Date().toISOString(),
       ...bookingData,
+      customerId: bookingCustomerId,
+      customerEmail: bookingCustomerEmail,
     };
 
     // 1. Local state update
@@ -890,6 +1061,74 @@ export function ServiceProvider({ children }) {
 
     // 2. Real-time Firebase Cloud push
     syncDocument('bookings', newId, newBooking);
+
+    // 2b. Record 1-time coupon usage against User ID + Phone + Email
+    const appliedCode = (bookingData.couponCode || bookingData.appliedCoupon || '')
+      .trim()
+      .toUpperCase();
+    if (appliedCode) {
+      const idKeys = [
+        bookingCustomerId,
+        bookingCustomerEmail?.toLowerCase(),
+        customerUser?.uid,
+        customerUser?.id,
+        customerUser?.email?.toLowerCase(),
+        normalizePhoneKey(customerUser?.phone),
+        normalizePhoneKey(bookingData.customerPhone),
+      ]
+        .map((k) => String(k || '').trim().toLowerCase())
+        .filter(Boolean);
+
+      try {
+        const rawLedger = localStorage.getItem(STORAGE_PREFIX + 'coupon_ledger');
+        const ledger = rawLedger ? JSON.parse(rawLedger) : {};
+        idKeys.forEach((k) => {
+          const prevList = Array.isArray(ledger[k]) ? ledger[k] : [];
+          if (!prevList.includes(appliedCode)) {
+            ledger[k] = [...prevList, appliedCode];
+          }
+        });
+        localStorage.setItem(STORAGE_PREFIX + 'coupon_ledger', JSON.stringify(ledger));
+      } catch {}
+
+      if (customerUser) {
+        const nextUsed = Array.from(
+          new Set([
+            ...(Array.isArray(customerUser.usedCoupons)
+              ? customerUser.usedCoupons.map((c) => String(c).toUpperCase())
+              : []),
+            appliedCode,
+          ])
+        );
+        const updatedProfile = {
+          ...customerUser,
+          phone: customerUser.phone || bookingData.customerPhone || '',
+          usedCoupons: nextUsed,
+        };
+        setCustomerUser(updatedProfile);
+        try {
+          localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(updatedProfile));
+        } catch {}
+        const userDocId = customerUser.uid || customerUser.id;
+        if (userDocId) {
+          syncDocument('users', userDocId, {
+            usedCoupons: nextUsed,
+            ...(updatedProfile.phone ? { phone: updatedProfile.phone } : {}),
+          });
+        }
+      }
+    } else if (customerUser && !customerUser.phone && bookingData.customerPhone) {
+      // Ensure Google/Email-signed-in users also bind their phone so live order notifications reach them
+      const updatedProfile = { ...customerUser, phone: bookingData.customerPhone };
+      setCustomerUser(updatedProfile);
+      try {
+        localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(updatedProfile));
+      } catch {}
+      const userDocId = customerUser.uid || customerUser.id;
+      if (userDocId) {
+        syncDocument('users', userDocId, { phone: bookingData.customerPhone });
+      }
+    }
 
     // Notify Admin & Customer
     sendNotification({
@@ -905,6 +1144,7 @@ export function ServiceProvider({ children }) {
         targetRole: 'user',
         targetPhone: bookingData.customerPhone,
         bookingId: newId,
+        route: '/account',
         title: `🎉 বুকিং কনফার্ম হয়েছে (#${newId})`,
         message: `আপনার "${bookingData.serviceName || 'সার্ভিস'}" অর্ডারটি গৃহীত হয়েছে। দ্রুত টেকনিশিয়ান নির্ধারণ করা হচ্ছে।`,
         type: 'order',
@@ -912,14 +1152,23 @@ export function ServiceProvider({ children }) {
       });
     }
 
-    // Auto-remember customer profile
+    // Auto-remember customer profile & sync native notification target phone immediately
     if (!customerUser && bookingData.customerPhone) {
-      setCustomerUser({
+      const guestProfile = {
         phone: bookingData.customerPhone,
         name: bookingData.customerName,
         address: bookingData.customerAddress,
         loggedInAt: new Date().toISOString(),
-      });
+      };
+      setCustomerUser(guestProfile);
+      try {
+        localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(guestProfile));
+      } catch {}
+      if (!isAdminSessionActive) {
+        syncNativeDeviceRole('user', normalizePhoneKey(bookingData.customerPhone));
+      }
+    } else if (!isAdminSessionActive && customerUser?.role !== 'staff' && bookingData.customerPhone) {
+      syncNativeDeviceRole('user', normalizePhoneKey(bookingData.customerPhone));
     }
 
     addToast(`আপনার সার্ভিস বুকিং সফল হয়েছে! ট্র্যাকিং আইডি: ${newId}`, 'success');
@@ -960,7 +1209,7 @@ export function ServiceProvider({ children }) {
     addToast(`বুকিং #${bookingId} স্ট্যাটাস পরিবর্তন: ${statusBangla[status] || status}`, 'info');
   };
 
-  // Assign Staff & Book Staff with Alert (A-B-C Workflow Policy)
+  // Assign Staff & Approve for Customer (A-B-C Workflow Policy — User sees Staff Details only after Admin Approval)
   const bookAndAlertStaff = (bookingId, staffId, customEta = null) => {
     const assignedMember = staff.find((s) => s.id === staffId);
     if (!assignedMember) return;
@@ -973,8 +1222,11 @@ export function ServiceProvider({ children }) {
       name: assignedMember.name,
       phone: assignedMember.phone,
       trade: assignedMember.roleBn || assignedMember.role || assignedMember.trade || 'সার্ভিস টেকনিশিয়ান',
+      roleBn: assignedMember.roleBn || assignedMember.trade || assignedMember.role || 'সার্ভিস টেকনিশিয়ান',
       experience: assignedMember.experience || '৪+ বছর প্রফেশনাল অভিজ্ঞতা',
       rating: assignedMember.rating || 4.9,
+      completedJobs: assignedMember.completedJobs || 0,
+      assignedArea: assignedMember.coverageArea || assignedMember.assignedArea || 'কক্সবাজার',
       photo: assignedMember.photo || null,
       estimatedArrival: arrivalTime,
       nidVerified: true,
@@ -983,6 +1235,11 @@ export function ServiceProvider({ children }) {
     const patch = {
       assignedStaffId: staffId,
       assignedStaffDetails: staffDetails,
+      pendingStaffId: null,
+      pendingStaffDetails: null,
+      staffApprovedByAdmin: true,
+      staffApprovalStatus: 'approved',
+      staffApprovedAt: new Date().toISOString(),
       estimatedArrival: arrivalTime,
       status: 'assigned',
       staffAlert: {
@@ -997,34 +1254,116 @@ export function ServiceProvider({ children }) {
     );
     syncDocument('bookings', bookingId, patch);
 
-    // Notify Assigned Staff
+    // Notify Assigned Staff (< 1s Live Push)
     sendNotification({
       targetRole: 'staff',
       targetPhone: assignedMember.phone,
       bookingId,
+      route: '/staff',
       title: `🔔 নতুন কাজের অ্যালার্ট (#${bookingId})`,
-      message: `${targetBooking?.customerAddress || 'নির্ধারিত এলাকা'} — "${targetBooking?.serviceName || 'সার্ভিস'}" কাজটি আপনাকে দেওয়া হয়েছে (উপস্থিতি: ${arrivalTime})।`,
+      message: `${targetBooking?.customerAddress || 'নির্ধারিত এলাকা'} — "${targetBooking?.serviceName || 'সার্ভিস'}" কাজটি অ্যাডমিন কর্তৃক আপনাকে অনুমোদন ও প্রদান করা হয়েছে (উপস্থিতি: ${arrivalTime})।`,
       type: 'staff_alert',
       silent: true,
     });
 
-    // Notify Customer
+    // Notify Customer with Approved Staff Info (< 1s Live Push)
     if (targetBooking?.customerPhone) {
       sendNotification({
         targetRole: 'user',
         targetPhone: targetBooking.customerPhone,
         bookingId,
-        title: `🛵 টেকনিশিয়ান নির্ধারিত হয়েছেন (#${bookingId})`,
-        message: `${assignedMember.name} (${staffDetails.experience}) আপনার সেবার জন্য রওনা দিচ্ছেন। আনুমানিক সময়: ${arrivalTime}।`,
+        route: '/account',
+        title: `✅ স্টাফ অনুমোদিত ও নির্ধারিত (#${bookingId})`,
+        message: `অ্যাডমিন ${assignedMember.name} (${staffDetails.phone}) কে অনুমোদন করেছেন। অভিজ্ঞতা: ${staffDetails.experience}, উপস্থিতি: ${arrivalTime}। প্রোফাইলে বিস্তারিত দেখুন!`,
         type: 'order',
         silent: true,
       });
     }
 
     addToast(
-      `স্টাফ "${assignedMember.name}"-কে বুক করা হয়েছে এবং আনুমানিক সময় (${arrivalTime}) নির্ধারণ করা হয়েছে!`,
+      `স্টাফ "${assignedMember.name}"-কে অনুমোদন ও বুক করা হয়েছে (${arrivalTime})! গ্রাহক এখন স্টাফের বিস্তারিত দেখতে পাবেন।`,
       'success'
     );
+  };
+
+  // Staff claims an open job -> waits for Admin Approval before user can see staff details
+  const requestStaffClaim = (bookingId, staffId) => {
+    const member = staff.find((s) => s.id === staffId);
+    if (!member) return;
+    const targetBooking = bookings.find((b) => b.id === bookingId);
+
+    const pendingDetails = {
+      id: member.id,
+      name: member.name,
+      phone: member.phone,
+      trade: member.roleBn || member.role || member.trade || 'সার্ভিস টেকনিশিয়ান',
+      experience: member.experience || '৪+ বছর প্রফেশনাল অভিজ্ঞতা',
+      rating: member.rating || 4.9,
+      completedJobs: member.completedJobs || 0,
+      assignedArea: member.coverageArea || member.assignedArea || 'কক্সবাজার',
+      photo: member.photo || null,
+      estimatedArrival: member.estimatedArrival || '২০ - ৩০ মিনিট',
+      nidVerified: true,
+    };
+
+    const patch = {
+      pendingStaffId: staffId,
+      pendingStaffDetails: pendingDetails,
+      staffApprovedByAdmin: false,
+      staffApprovalStatus: 'pending_admin',
+    };
+
+    setBookings((prev) =>
+      prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
+    );
+    syncDocument('bookings', bookingId, patch);
+
+    sendNotification({
+      targetRole: 'admin',
+      bookingId,
+      route: '/ocs-hq-portal-2026',
+      title: `🙋 স্টাফ কাজের অনুমোদন চেয়েছেন (#${bookingId})`,
+      message: `${member.name} (${member.phone}) "${targetBooking?.serviceName || 'সার্ভিস'}" অর্ডারটি নিতে চান। অনুমোদন করুন।`,
+      type: 'staff_alert',
+      silent: true,
+    });
+
+    addToast('কাজটির জন্য অ্যাডমিনের কাছে অনুমোদন অনুরোধ পাঠানো হয়েছে!', 'info');
+  };
+
+  const approveOrderStaffClaim = (bookingId) => {
+    const target = bookings.find((b) => b.id === bookingId);
+    const staffId = target?.pendingStaffId || target?.assignedStaffId;
+    if (!staffId) return;
+    bookAndAlertStaff(bookingId, staffId, target?.estimatedArrival || null);
+  };
+
+  const rejectOrderStaffClaim = (bookingId) => {
+    const target = bookings.find((b) => b.id === bookingId);
+    const pendingStaffPhone = target?.pendingStaffDetails?.phone;
+    const patch = {
+      pendingStaffId: null,
+      pendingStaffDetails: null,
+      staffApprovedByAdmin: false,
+      staffApprovalStatus: null,
+    };
+    setBookings((prev) =>
+      prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
+    );
+    syncDocument('bookings', bookingId, patch);
+    if (pendingStaffPhone) {
+      sendNotification({
+        targetRole: 'staff',
+        targetPhone: pendingStaffPhone,
+        bookingId,
+        route: '/staff',
+        title: `ℹ️ জব আবেদন বাতিল (#${bookingId})`,
+        message: `অ্যাডমিন #${bookingId} অর্ডারের জন্য আপনার আবেদনটি বাতিল করেছেন।`,
+        type: 'staff_alert',
+        silent: true,
+      });
+    }
+    addToast(`অর্ডার #${bookingId}-এর স্টাফ আবেদন বাতিল করা হয়েছে।`, 'info');
   };
 
   const assignStaff = (bookingId, staffId, customEta = null) => {
@@ -1032,6 +1371,10 @@ export function ServiceProvider({ children }) {
       const patch = {
         assignedStaffId: null,
         assignedStaffDetails: null,
+        pendingStaffId: null,
+        pendingStaffDetails: null,
+        staffApprovedByAdmin: false,
+        staffApprovalStatus: null,
         status: 'pending',
       };
       setBookings((prev) =>
@@ -1117,24 +1460,67 @@ export function ServiceProvider({ children }) {
     // Sync to Cloud
     syncDocument('customRequests', newId, newReq);
 
+    if (!customerUser && reqData.customerPhone) {
+      setCustomerUser({
+        phone: reqData.customerPhone,
+        name: reqData.customerName || 'সম্মানিত গ্রাহক',
+        address: reqData.customerAddress || '',
+        loggedInAt: new Date().toISOString(),
+      });
+    } else if (!isAdminSessionActive && customerUser?.role !== 'staff' && reqData.customerPhone) {
+      syncNativeDeviceRole('user', normalizePhoneKey(reqData.customerPhone));
+    }
+
     sendNotification({
       targetRole: 'admin',
+      route: '/ocs-hq-portal-2026',
       title: `✨ নতুন স্পেশাল রিকুয়েস্ট (#${newId})`,
-      message: `${reqData.customerName || 'গ্রাহক'}: ${reqData.title || reqData.description || 'কাস্টম সেবা রিকুয়েস্ট'}`,
+      message: `${reqData.customerName || 'গ্রাহক'} (${reqData.customerPhone || ''}): ${reqData.title || reqData.description || 'কাস্টম সেবা রিকুয়েস্ট'}`,
       type: 'order',
       silent: true,
     });
+
+    if (reqData.customerPhone) {
+      sendNotification({
+        targetRole: 'user',
+        targetPhone: reqData.customerPhone,
+        route: '/account',
+        title: `✨ স্পেশাল রিকুয়েস্ট গৃহীত (#${newId})`,
+        message: 'আপনার স্পেশাল সার্ভিস অনুরোধটি অ্যাডমিনের কাছে পৌঁছেছে। দ্রুত যোগাযোগ করা হবে।',
+        type: 'order',
+        silent: true,
+      });
+    }
 
     addToast(`আপনার স্পেশাল রিকুয়েস্ট সফলভাবে গৃহীত হয়েছে! রিকুয়েস্ট আইডি: ${newId}`, 'success');
     return newReq;
   };
 
   const updateCustomRequestStatus = (reqId, status, extra = {}) => {
+    const targetReq = customRequests.find((r) => r.id === reqId);
     const patch = { status, ...extra };
     setCustomRequests((prev) =>
       prev.map((r) => (r.id === reqId ? { ...r, ...patch } : r))
     );
     syncDocument('customRequests', reqId, patch);
+    if (targetReq?.customerPhone) {
+      const labelMap = {
+        pending: 'পর্যালোচনাধীন',
+        approved: 'অনুমোদিত',
+        in_progress: 'চলমান',
+        completed: 'সম্পন্ন',
+        cancelled: 'বাতিল',
+      };
+      sendNotification({
+        targetRole: 'user',
+        targetPhone: targetReq.customerPhone,
+        route: '/account',
+        title: `✨ কাস্টম রিকুয়েস্ট আপডেট (#${reqId})`,
+        message: `আপনার স্পেশাল রিকুয়েস্টের স্ট্যাটাস এখন: ${labelMap[status] || status}`,
+        type: 'order',
+        silent: true,
+      });
+    }
     addToast(`কাস্টম রিকুয়েস্ট #${reqId} আপডেট করা হয়েছে।`, 'info');
   };
 
@@ -1219,79 +1605,176 @@ export function ServiceProvider({ children }) {
     const app = staffApplications.find((a) => a.id === appId);
     if (!app) return;
 
+    const approvedAt = new Date().toISOString();
     setStaffApplications((prev) =>
-      prev.map((a) => (a.id === appId ? { ...a, status: 'approved' } : a))
+      prev.map((a) => (a.id === appId ? { ...a, status: 'approved', approvedAt } : a))
     );
-    syncDocument('staff_applications', appId, { status: 'approved' });
+    syncDocument('staff_applications', appId, { status: 'approved', approvedAt });
 
     const matchedTrade = STAFF_TRADES.find((t) => t.id === app.trade);
-    const newStaff = {
-      id: `staff-${Math.floor(10 + Math.random() * 90)}`,
-      name: app.fullName,
-      phone: app.phone,
-      trade: matchedTrade?.labelBn || app.trade,
-      role: app.trade,
-      roleBn: matchedTrade?.labelBn || app.trade,
-      experience: app.experience || '৩+ বছর প্রফেশনাল অভিজ্ঞতা',
-      photo: app.profilePhotoUrl || null,
-      assignedArea: app.workArea || 'kolatoli',
-      completedJobs: 0,
-      rating: 5.0,
-      status: 'available',
-      totalEarnings: 0,
-      nid: app.staffNidNumber,
-      nidVerified: true,
-      guardian: app.guardian,
-    };
-    setStaff((prev) => [...prev, newStaff]);
+    const existingStaff = staff.find((s) => normalizePhoneKey(s.phone) === normalizePhoneKey(app.phone));
+    const newStaff = existingStaff
+      ? {
+          ...existingStaff,
+          name: app.fullName || existingStaff.name,
+          trade: matchedTrade?.labelBn || app.trade || existingStaff.trade,
+          role: app.trade || existingStaff.role,
+          roleBn: matchedTrade?.labelBn || app.trade || existingStaff.roleBn,
+          experience: app.experience || existingStaff.experience || '৩+ বছর প্রফেশনাল অভিজ্ঞতা',
+          photo: app.profilePhotoUrl || existingStaff.photo || null,
+          assignedArea: app.workArea || existingStaff.assignedArea || 'kolatoli',
+          coverageArea: app.workArea || existingStaff.coverageArea || 'kolatoli',
+          nidVerified: true,
+          approvedAt,
+        }
+      : {
+          id: `staff-${Date.now().toString().slice(-6)}`,
+          name: app.fullName,
+          phone: app.phone,
+          trade: matchedTrade?.labelBn || app.trade,
+          role: app.trade,
+          roleBn: matchedTrade?.labelBn || app.trade,
+          experience: app.experience || '৩+ বছর প্রফেশনাল অভিজ্ঞতা',
+          photo: app.profilePhotoUrl || null,
+          assignedArea: app.workArea || 'kolatoli',
+          coverageArea: app.workArea || 'kolatoli',
+          completedJobs: 0,
+          rating: 5.0,
+          status: 'available',
+          totalEarnings: 0,
+          nid: app.staffNidNumber,
+          nidVerified: true,
+          guardian: app.guardian,
+          approvedAt,
+        };
+
+    setStaff((prev) => {
+      if (existingStaff) {
+        return prev.map((s) => (s.id === existingStaff.id ? newStaff : s));
+      }
+      return [...prev, newStaff];
+    });
     syncDocument('staff', newStaff.id, newStaff);
+
+    if (app.phone) {
+      sendNotification({
+        targetRole: 'staff',
+        targetPhone: app.phone,
+        route: '/staff',
+        title: '🎉 অভিনন্দন! স্টাফ আবেদন অনুমোদিত হয়েছে',
+        message: `${app.fullName}, অ্যাডমিন আপনার স্টাফ আবেদন অনুমোদন করেছেন। এখন থেকে আপনি কাজ পেতে পারবেন!`,
+        type: 'staff_alert',
+        silent: true,
+      });
+    }
 
     addToast(`স্টাফ আবেদন #${appId} অনুমোদন করা হয়েছে এবং কর্মী তালিকায় যুক্ত হয়েছে!`, 'success');
   };
 
   const rejectStaffApplication = (appId, reason = '') => {
+    const app = staffApplications.find((a) => a.id === appId);
     setStaffApplications((prev) =>
       prev.map((a) => (a.id === appId ? { ...a, status: 'rejected', rejectReason: reason } : a))
     );
     syncDocument('staff_applications', appId, { status: 'rejected', rejectReason: reason });
+    if (app?.phone) {
+      sendNotification({
+        targetRole: 'staff',
+        targetPhone: app.phone,
+        route: '/staff',
+        title: `ℹ️ স্টাফ আবেদন স্ট্যাটাস (#${appId})`,
+        message: `আপনার আবেদনটি অনুমোদিত হয়নি। কারণ: ${reason || 'তথ্য অসম্পূর্ণ'}`,
+        type: 'staff_alert',
+        silent: true,
+      });
+    }
     addToast(`স্টাফ আবেদন #${appId} বাতিল করা হয়েছে।`, 'info');
   };
 
   // Area Management
   const updateAreaFee = (areaId, fee, eta) => {
+    const nextFee = Number(fee);
     setDhakaAreas((prev) =>
-      prev.map((a) =>
-        a.id === areaId ? { ...a, fee: Number(fee), eta: eta || a.eta } : a
-      )
+      prev.map((a) => {
+        if (a.id !== areaId) return a;
+        const updated = { ...a, fee: nextFee, eta: eta || a.eta };
+        syncDocument('areas', areaId, { id: areaId, fee: nextFee, eta: updated.eta });
+        return updated;
+      })
     );
     addToast('এলাকা চার্জ ও সময়সীমা আপডেট করা হয়েছে!', 'success');
   };
 
-  // Coupon Management
+  // Coupon Management (Strict 1-time lifetime use per Account/User ID)
   const validateCoupon = (code, subtotal = 0, userPhoneOrId = null) => {
     const clean = code.trim().toUpperCase();
     const found = coupons.find((c) => c.code.toUpperCase() === clean && c.active);
     if (!found) return { valid: false, message: 'দুঃখিত, কুপন কোডটি সঠিক নয় বা মেয়াদোত্তীর্ণ।' };
 
-    // Lifetime 1-time use rule per account / user ID
-    const targetUser = userPhoneOrId || customerUser?.phone || customerUser?.email || customerUser?.id;
-    if (targetUser) {
-      const alreadyUsedInBookings = bookings.some((b) => {
-        const matchesUser = b.customerPhone === targetUser || b.customerId === targetUser;
-        const matchesCoupon =
-          (b.couponCode && b.couponCode.toUpperCase() === clean) ||
-          (b.appliedCoupon && b.appliedCoupon.toUpperCase() === clean);
-        return matchesUser && matchesCoupon;
-      });
-      const alreadyUsedInProfile =
-        Array.isArray(customerUser?.usedCoupons) && customerUser.usedCoupons.includes(clean);
+    const normPhone = normalizePhoneKey;
 
-      if (alreadyUsedInBookings || alreadyUsedInProfile) {
-        return {
-          valid: false,
-          message: `এই কুপন কোডটি (${clean}) আপনি ইতিমধ্যে একবার ব্যবহার করেছেন। এই কুপনটি প্রতি অ্যাকাউন্টে শুধুমাত্র একবার ব্যবহারযোগ্য (লাইফটাইম লিমিট ১ বার)।`,
-        };
+    const identityKeys = new Set(
+      [
+        userPhoneOrId,
+        normPhone(userPhoneOrId),
+        customerUser?.uid,
+        customerUser?.id,
+        customerUser?.email,
+        customerUser?.phone,
+        normPhone(customerUser?.phone),
+      ]
+        .map((k) => String(k || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+
+    if (identityKeys.size === 0) {
+      return {
+        valid: false,
+        message: 'কুপন ব্যবহার করতে প্রথমে আপনার মোবাইল নম্বর দিন অথবা অ্যাকাউন্টে লগইন করুন।',
+      };
+    }
+
+    // 1. Check all existing orders across any matching identifier for this User ID
+    const alreadyUsedInBookings = bookings.some((b) => {
+      const orderKeys = [
+        b.customerId,
+        b.customerUid,
+        b.customerEmail,
+        b.customerPhone,
+        normPhone(b.customerPhone),
+      ]
+        .map((k) => String(k || '').trim().toLowerCase())
+        .filter(Boolean);
+      const matchesUser = orderKeys.some((k) => identityKeys.has(k));
+      const orderCoupon = String(b.couponCode || b.appliedCoupon || '').trim().toUpperCase();
+      return matchesUser && orderCoupon === clean;
+    });
+
+    // 2. Check customer profile record (synced from Firestore users collection)
+    const alreadyUsedInProfile =
+      Array.isArray(customerUser?.usedCoupons) &&
+      customerUser.usedCoupons.map((c) => String(c).toUpperCase()).includes(clean);
+
+    // 3. Check persistent device coupon ledger keyed by all User IDs
+    let alreadyUsedInLedger = false;
+    try {
+      const rawLedger = localStorage.getItem(STORAGE_PREFIX + 'coupon_ledger');
+      if (rawLedger) {
+        const ledger = JSON.parse(rawLedger);
+        for (const k of identityKeys) {
+          if (Array.isArray(ledger[k]) && ledger[k].includes(clean)) {
+            alreadyUsedInLedger = true;
+            break;
+          }
+        }
       }
+    } catch {}
+
+    if (alreadyUsedInBookings || alreadyUsedInProfile || alreadyUsedInLedger) {
+      return {
+        valid: false,
+        message: `এই আইডি থেকে "${clean}" কুপনটি একবার ব্যবহার করা হয়ে গেছে। একটি আইডি থেকে প্রতিটি কুপন মাত্র ১ বার ব্যবহার করা যায়।`,
+      };
     }
 
     if (subtotal < (found.minOrder || 0)) {
@@ -1537,6 +2020,13 @@ export function ServiceProvider({ children }) {
         openSearchModal,
         closeSearchModal,
         customerUser,
+        isAdminSessionActive,
+        currentAdminProfile,
+        activateAdminSession,
+        logoutAdminSession,
+        isAdminControlModalOpen,
+        openAdminControlModal,
+        closeAdminControlModal,
         loginCustomer,
         updateCustomerProfile,
         loginStaffMember,
@@ -1563,6 +2053,10 @@ export function ServiceProvider({ children }) {
         updateBookingStatus,
         assignStaff,
         bookAndAlertStaff,
+        requestStaffClaim,
+        approveOrderStaffClaim,
+        rejectOrderStaffClaim,
+        normalizePhoneKey,
         updateBookingEta,
         confirmPayment,
         addCustomRequest,

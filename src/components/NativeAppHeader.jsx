@@ -13,6 +13,7 @@ export default function NativeAppHeader() {
     setSelectedArea,
     dhakaAreas,
     openSearchModal,
+    openAdminControlModal,
     customerUser,
   } = useService();
 
@@ -26,7 +27,7 @@ export default function NativeAppHeader() {
     if (logoTapCountRef.current >= 5) {
       e.preventDefault();
       logoTapCountRef.current = 0;
-      navigate('/ocs-hq-portal-2026');
+      openAdminControlModal();
       return;
     }
     logoTapTimerRef.current = setTimeout(() => {
