@@ -145,15 +145,15 @@ export default function InstantSearchModal({ isOpen, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-2 sm:p-4 md:p-6 bg-slate-950/80 backdrop-blur-md animate-fade-in overflow-y-auto">
-      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-4 sm:my-8 flex flex-col max-h-[92vh] animate-slide-up">
+    <div className="fixed inset-0 z-50 flex items-stretch sm:items-start justify-center p-0 sm:p-4 md:p-6 bg-slate-950/80 backdrop-blur-md animate-fade-in overflow-hidden sm:overflow-y-auto">
+      <div className="relative w-full sm:max-w-3xl bg-white rounded-none sm:rounded-3xl shadow-2xl border-0 sm:border border-slate-200 overflow-hidden my-0 sm:my-6 flex flex-col h-full sm:h-auto max-h-full sm:max-h-[88vh] animate-slide-up">
         {/* Search Input Header Bar */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center gap-3 bg-slate-50/70 shrink-0">
-          <div className="w-10 h-10 rounded-2xl bg-brand-ice flex items-center justify-center text-brand-blue shrink-0 shadow-sm">
-            <Search className="w-5 h-5" />
+        <div className="px-3.5 py-3 sm:p-5 border-b border-slate-100 flex items-center gap-2.5 sm:gap-3 bg-slate-50/90 shrink-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-brand-ice flex items-center justify-center text-brand-blue shrink-0 shadow-xs">
+            <Search className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
 
-          <div className="flex-1 relative">
+          <div className="flex-1 min-w-0 relative">
             <input
               ref={inputRef}
               type="text"
@@ -162,7 +162,11 @@ export default function InstantSearchModal({ isOpen, onClose }) {
                 setQuery(e.target.value);
                 setSelectedIndex(0);
               }}
-              placeholder={t('searchModal.inputPlaceholder')}
+              placeholder={
+                isEn
+                  ? 'Search services (AC, Bike, Medicine)...'
+                  : 'সার্ভিস খুঁজুন (এসি, বাইক, ওষুধ)...'
+              }
               className="w-full bg-transparent text-slate-900 font-bold text-sm sm:text-base focus:outline-none placeholder:text-slate-400 placeholder:font-normal"
             />
           </div>
@@ -222,7 +226,7 @@ export default function InstantSearchModal({ isOpen, onClose }) {
         )}
 
         {/* Content Body: Scrollable Results or Suggestions */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
           {query.trim() ? (
             /* ACTIVE SEARCH RESULTS */
             <div className="space-y-4">
@@ -444,8 +448,8 @@ export default function InstantSearchModal({ isOpen, onClose }) {
           )}
         </div>
 
-        {/* Footer shortcuts info */}
-        <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+        {/* Footer shortcuts info (Desktop only so mobile keyboard gets full room) */}
+        <div className="hidden sm:flex px-5 py-3 bg-slate-50 border-t border-slate-100 items-center justify-between text-[11px] text-slate-400 shrink-0">
           <div className="flex items-center gap-3">
             <span>{isEn ? 'Esc = Close' : 'Esc = বন্ধ'}</span>
             <span>•</span>

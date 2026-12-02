@@ -82,11 +82,11 @@ export default function BookingTrackingPage() {
   const currentStepIndex = currentBooking ? getStepIndex(currentBooking.status) : 0;
 
   return (
-    <div className="min-h-screen bg-slate-50/70 py-10 px-4 sm:px-6">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <div className="min-h-screen bg-slate-50 py-4 sm:py-10 px-3 sm:px-6 pb-24">
+      <div className="max-w-4xl mx-auto space-y-5 sm:space-y-6">
         {/* Top Header & Search Bar */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-sm border border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
             <div>
               <Link
                 to="/"
@@ -125,7 +125,7 @@ export default function BookingTrackingPage() {
             </div>
             <button
               type="submit"
-              className="px-6 py-3 rounded-2xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-sm shadow transition-all"
+              className="px-4 sm:px-6 py-3 rounded-2xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs sm:text-sm shadow transition-all shrink-0"
             >
               {t('tracking.button', 'ট্র্যাক করুন')}
             </button>

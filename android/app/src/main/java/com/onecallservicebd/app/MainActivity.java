@@ -3,11 +3,18 @@ package com.onecallservicebd.app;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowManager;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -56,6 +63,14 @@ public class MainActivity extends BridgeActivity {
         window.setStatusBarColor(Color.parseColor("#020617"));
         window.setNavigationBarColor(Color.parseColor("#FFFFFF"));
 
+        // On Android 11+ (API 30+), use ADJUST_NOTHING so WindowInsetsCompat.Type.ime()
+        // alone resizes the WebView to the exact top of the keyboard with zero black gap.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        } else {
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+
         View decorView = window.getDecorView();
         decorView.setBackgroundColor(Color.parseColor("#020617"));
 
@@ -65,14 +80,40 @@ public class MainActivity extends BridgeActivity {
 
         View rootView = findViewById(android.R.id.content);
         if (rootView != null) {
-            rootView.setBackgroundColor(Color.parseColor("#020617"));
+            rootView.setBackground(new Drawable() {
+                private final Paint paint = new Paint();
+
+                @Override
+                public void draw(Canvas canvas) {
+                    Rect b = getBounds();
+                    int midY = b.height() / 2;
+                    paint.setColor(Color.parseColor("#020617"));
+                    canvas.drawRect(b.left, b.top, b.right, midY, paint);
+                    paint.setColor(Color.WHITE);
+                    canvas.drawRect(b.left, midY, b.right, b.bottom, paint);
+                }
+
+                @Override
+                public void setAlpha(int alpha) {}
+
+                @Override
+                public void setColorFilter(ColorFilter colorFilter) {}
+
+                @Override
+                public int getOpacity() {
+                    return PixelFormat.OPAQUE;
+                }
+            });
             ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
-                Insets bars = windowInsets.getInsets(
-                        WindowInsetsCompat.Type.systemBars()
-                                | WindowInsetsCompat.Type.displayCutout()
-                                | WindowInsetsCompat.Type.ime()
+                Insets sysBars = windowInsets.getInsets(
+                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                 );
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                int bottomInset = sysBars.bottom;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+                    bottomInset = Math.max(sysBars.bottom, ime.bottom);
+                }
+                v.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomInset);
                 return WindowInsetsCompat.CONSUMED;
             });
             ViewCompat.requestApplyInsets(rootView);

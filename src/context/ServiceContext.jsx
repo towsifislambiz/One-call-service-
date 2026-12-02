@@ -53,14 +53,14 @@ const ServiceContext = createContext();
 const STORAGE_PREFIX = 'ocs_v2_';
 
 export const DEFAULT_SITE_HEADINGS = {
-  heroHeading1: 'এক কলেই সমাধান',
+  heroHeading1: 'এক কলেই সমাধান!',
   heroHeading2: 'যেকোনো মেরামত, যেকোনো ডেলিভারি',
-  heroSubHeading: 'এসি, ফ্রিজ, বাইক-কার মেরামত থেকে শুরু করে জরুরি ওষুধ, কাঁচাবাজার, হোম শিফটিং বা যেকোনো বৈধ পার্সেল ডেলিভারি—এক কলেই দক্ষ টেকনিশিয়ান পৌঁছে যাবে আপনার দোরগোড়ায়।',
-  heroTrustBadge: 'বাংলাদেশের অল-ইন-ওয়ান অন-ডিমান্ড প্ল্যাটফর্ম',
-  categoriesTitle: '১১টি প্রধান সার্ভিস ক্যাটাগরি',
-  categoriesSubtitle: 'যেকোনো ক্যাটাগরিতে ক্লিক করে নির্দিষ্ট সেবা বুকিং করুন অথবা সরাসরি আমাদের কল দিন',
-  emergencyTitle: 'হঠাৎ বিপদে পড়লে? এক কলেই টিম রেডি!',
-  emergencySubtitle: 'মধ্যরাতে জরুরি প্রেসক্রিপশন ওষুধ, মাঝরাস্তায় বাইক/গাড়ির চাকা পাংচার কিংবা ঘরের মেইন সুইচের শর্ট সার্কিট—দেরি না করে সরাসরি আমাদের জরুরি হটলাইনে কল দিন।',
+  heroSubHeading: 'ঘর মেরামত, ডেলিভারি, গাড়ি ও ভ্রমণ—সব সেবা এক জায়গায়।',
+  heroTrustBadge: 'কক্সবাজারের অল-ইন-ওয়ান অন-ডিমান্ড প্ল্যাটফর্ম',
+  categoriesTitle: 'আমাদের সেবাসমূহ',
+  categoriesSubtitle: 'প্রয়োজনীয় ক্যাটাগরি বেছে সহজেই বুক করুন',
+  emergencyTitle: 'হঠাৎ জরুরি প্রয়োজনে এক কলেই সমাধান',
+  emergencySubtitle: 'মধ্যরাতে জরুরি ওষুধ, রোডসাইড হেল্প বা ইলেকট্রিক সমস্যায় যেকোনো সময় কল করুন।',
   hotline: '01869544724',
   promoBanner: '🎉 নতুন গ্রাহকদের জন্য প্রথম অর্ডারে ৫০ টাকা ছাড়! প্রমো কোড: ONECALL50',
 };
@@ -152,9 +152,17 @@ export function ServiceProvider({ children }) {
     loadStorage('promo_banner', BRAND_INFO.promoBanner)
   );
 
-  const [siteHeadings, setSiteHeadings] = useState(() =>
-    loadStorage('site_headings', DEFAULT_SITE_HEADINGS)
-  );
+  const [siteHeadings, setSiteHeadings] = useState(() => {
+    const saved = loadStorage('site_headings', DEFAULT_SITE_HEADINGS);
+    if (saved?.heroSubHeading?.startsWith('এসি, ফ্রিজ, বাইক-কার মেরামত')) {
+      return {
+        ...saved,
+        ...DEFAULT_SITE_HEADINGS,
+        hotline: saved.hotline || DEFAULT_SITE_HEADINGS.hotline,
+      };
+    }
+    return saved;
+  });
 
   const [brandInfo, setBrandInfo] = useState(() => {
     const saved = loadStorage('site_headings', DEFAULT_SITE_HEADINGS);

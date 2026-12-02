@@ -236,11 +236,11 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-2xl w-full my-auto shadow-2xl border border-slate-200 overflow-hidden animate-scale-up relative">
+    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-5">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-scale-up relative">
         
         {/* Top Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-950 text-white p-6 sm:p-7 relative overflow-hidden">
+        <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-950 text-white p-4 sm:p-7 relative overflow-hidden shrink-0">
           {/* Subtle background glow */}
           <div className="absolute -top-12 -right-12 w-48 h-48 bg-amber-500/15 rounded-full blur-2xl pointer-events-none" />
 
@@ -277,42 +277,42 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
           {/* Stepped Progress Bar (Steps 1-3) */}
           {currentStep <= 3 && (
             <div className="mt-6 space-y-2.5 relative z-10">
-              <div className="grid grid-cols-3 gap-2 text-center text-xs font-bold">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-center text-[10px] sm:text-xs font-bold">
                 <div
-                  className={`py-1 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+                  className={`py-1 px-1.5 sm:px-2 rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
                     currentStep >= 1 ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'text-slate-400'
                   }`}
                 >
-                  <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[10px] font-black">
+                  <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[10px] font-black shrink-0">
                     ১
                   </span>
-                  <span className="whitespace-nowrap">{lang === 'bn' ? 'ব্যক্তিগত ও ট্রেড' : 'Personal'}</span>
+                  <span className="truncate">{lang === 'bn' ? 'ব্যক্তিগত ও ট্রেড' : 'Personal'}</span>
                 </div>
 
                 <div
-                  className={`py-1 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+                  className={`py-1 px-1.5 sm:px-2 rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
                     currentStep >= 2 ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'text-slate-400'
                   }`}
                 >
-                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${
+                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
                     currentStep >= 2 ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-300'
                   }`}>
                     ২
                   </span>
-                  <span className="whitespace-nowrap">{lang === 'bn' ? 'স্টাফ এনআইডি' : 'Staff NID'}</span>
+                  <span className="truncate">{lang === 'bn' ? 'স্টাফ এনআইডি' : 'Staff NID'}</span>
                 </div>
 
                 <div
-                  className={`py-1 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+                  className={`py-1 px-1.5 sm:px-2 rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
                     currentStep >= 3 ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'text-slate-400'
                   }`}
                 >
-                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${
+                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
                     currentStep >= 3 ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-300'
                   }`}>
                     ৩
                   </span>
-                  <span className="whitespace-nowrap">{lang === 'bn' ? 'অভিভাবকের তথ্য' : 'Guardian'}</span>
+                  <span className="truncate">{lang === 'bn' ? 'অভিভাবকের তথ্য' : 'Guardian'}</span>
                 </div>
               </div>
 
@@ -327,7 +327,7 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 sm:p-8 max-h-[75vh] overflow-y-auto">
+        <div className="p-4 sm:p-8 flex-1 min-h-0 overflow-y-auto">
           {errorMsg && (
             <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 animate-slide-up">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />

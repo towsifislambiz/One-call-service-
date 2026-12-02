@@ -194,7 +194,7 @@ export default function Footer() {
             </h4>
             <div className="flex items-start gap-2.5 text-xs text-slate-400">
               <MapPin className="w-4 h-4 text-brand-blue shrink-0 mt-0.5" />
-              <span>{isEn ? 'House #24, Road #10, Sector #11, Uttara, Dhaka-1230' : brandInfo.address}</span>
+              <span>{isEn ? "Kolatoli Hotel-Motel Zone, Cox's Bazar-4700" : brandInfo.address}</span>
             </div>
             <div className="flex items-center gap-2.5 text-xs text-slate-400">
               <Mail className="w-4 h-4 text-emerald-400 shrink-0" />

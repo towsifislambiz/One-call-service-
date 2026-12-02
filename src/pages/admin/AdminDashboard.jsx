@@ -724,8 +724,8 @@ export default function AdminDashboard() {
         </div>
 
         {/* RIGHT FULL-SCREEN AUTH PANEL */}
-        <div className="lg:col-span-6 min-h-screen flex flex-col justify-center px-5 py-8 sm:px-10 md:px-16 relative z-10 bg-slate-900/50 backdrop-blur-xl">
-          <div className="w-full max-w-md mx-auto space-y-6">
+        <div className="lg:col-span-6 min-h-[100dvh] flex flex-col justify-start sm:justify-center px-4 sm:px-10 md:px-16 py-6 sm:py-8 relative z-10 bg-slate-900/50 backdrop-blur-xl overflow-y-auto">
+          <div className="w-full max-w-md mx-auto space-y-4 sm:space-y-6 pb-6">
             {/* Mobile Top Header */}
             <div className="flex lg:hidden items-center justify-between pb-2">
               <div className="flex items-center gap-2.5">

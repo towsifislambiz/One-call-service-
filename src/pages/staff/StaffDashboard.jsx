@@ -106,10 +106,10 @@ export default function StaffDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/70 pb-20 pt-6 px-4 sm:px-6">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <div className="min-h-screen bg-slate-50 pb-24 pt-3 sm:pt-6 px-3 sm:px-6">
+      <div className="max-w-4xl mx-auto space-y-5 sm:space-y-6">
         {/* Portal Header & Staff Selector */}
-        <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 rounded-3xl p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
           <div className="flex items-center gap-4">
             {currentStaff.photo ? (
               <img

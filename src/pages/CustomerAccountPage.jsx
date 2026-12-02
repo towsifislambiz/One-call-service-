@@ -461,13 +461,13 @@ export default function CustomerAccountPage() {
   }, [myPendingReviews, myApprovedReviews]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-sky-50/20 to-slate-100 py-8 sm:py-12 px-4 sm:px-6 pb-28">
+    <div className="min-h-screen bg-slate-50 py-3 sm:py-10 px-3 sm:px-6 pb-24">
       <div className={`${customerUser ? 'max-w-4xl' : 'max-w-6xl'} mx-auto`}>
         {!customerUser ? (
           /* ============================================================== */
           /* DUAL-COLUMN HIGH-CONVERTING AUTHENTICATION SHOWCASE            */
           /* ============================================================== */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start animate-fade-in max-w-xl mx-auto lg:max-w-none">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-start animate-fade-in max-w-xl mx-auto lg:max-w-none">
             {/* ----------------------------------------------------------- */}
             {/* LEFT COLUMN: BRAND VALUE PROPOSITION (DESKTOP & LAPTOP ONLY)  */}
             {/* ----------------------------------------------------------- */}
@@ -602,11 +602,11 @@ export default function CustomerAccountPage() {
             {/* ----------------------------------------------------------- */}
             {/* RIGHT COLUMN: MODERN AUTH CONTAINER (CUSTOMER & STAFF HUB)  */}
             {/* ----------------------------------------------------------- */}
-            <div className="w-full lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200/80 relative overflow-hidden flex flex-col space-y-5">
+            <div className="w-full lg:col-span-7 bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-md sm:shadow-2xl border border-slate-200/90 relative overflow-hidden flex flex-col space-y-4 sm:space-y-5">
               {/* Top decorative gradient line */}
-              <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-brand-blue via-emerald-500 to-amber-500" />
+              <div className="absolute top-0 left-0 right-0 h-1.5 sm:h-2 bg-gradient-to-r from-brand-blue via-emerald-500 to-amber-500" />
 
-              <div className="space-y-6">
+              <div className="space-y-4 sm:space-y-6">
                 {/* Error Banner */}
                 {authError && (
                   <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 animate-slide-up">

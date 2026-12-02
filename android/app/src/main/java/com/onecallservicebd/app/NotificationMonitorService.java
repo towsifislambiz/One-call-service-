@@ -10,6 +10,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
@@ -154,7 +156,8 @@ public class NotificationMonitorService extends Service {
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_BG_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_onecall)
+                .setColor(Color.parseColor("#0284C7"))
                 .setContentTitle("One Call Service লাইভ অ্যালার্ট চালু")
                 .setContentText("অর্ডার ও কাজের নোটিফিকেশন মেসেঞ্জারের মতো রিয়েল-টাইমে আসছে")
                 .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -303,7 +306,10 @@ public class NotificationMonitorService extends Service {
                     } else if (!bookingId.isEmpty()) {
                         route = "/track/" + bookingId;
                     }
-                    showHeadsUpPopup(ctx, id.hashCode(), title, message, route);
+                    int popupId = (id.startsWith("NTF-UPD-") || "/app-update".equals(route))
+                            ? UPDATE_NOTIF_ID
+                            : id.hashCode();
+                    showHeadsUpPopup(ctx, popupId, title, message, route);
                     seenSet.add(roleScopedKey);
                     seenList.add(roleScopedKey);
                     updatedSeen = true;
@@ -391,8 +397,13 @@ public class NotificationMonitorService extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
 
+        Bitmap largeIcon = null;
+        try {
+            largeIcon = BitmapFactory.decodeResource(ctx.getResources(), R.mipmap.ic_launcher);
+        } catch (Exception ignored) {}
+
         NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ALERT_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_onecall)
                 .setColor(Color.parseColor("#0284C7"))
                 .setContentTitle(title)
                 .setContentText(message)
@@ -405,6 +416,10 @@ public class NotificationMonitorService extends Service {
                 .setOnlyAlertOnce(false)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setContentIntent(pi);
+
+        if (largeIcon != null) {
+            builder.setLargeIcon(largeIcon);
+        }
 
         nm.notify(notifId, builder.build());
     }

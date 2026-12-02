@@ -113,7 +113,7 @@ function AppContent() {
   }, [pathname, navigate, isUpdatePage, hasAppUpdate, appUpdateConfig?.forceUpdate]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 font-sans selection:bg-brand-blue selection:text-white">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-slate-50 font-sans selection:bg-brand-blue selection:text-white">
       <ScrollToTop />
       {!isStandaloneScreen && (isNativeApp ? <NativeAppHeader /> : <Navbar />)}
       <main className={`flex-1 ${isStandaloneScreen ? '' : 'pb-24 md:pb-0'}`}>

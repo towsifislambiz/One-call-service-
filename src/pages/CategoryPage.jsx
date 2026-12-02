@@ -704,92 +704,81 @@ export default function CategoryPage() {
   });
 
   const activeSubObj = currentSubCategories?.find((sub) => sub.id === selectedSubCategory) || null;
+  const isRepairCat = currentCategory.id === 'home-repair' || currentCategory.id === 'vehicle-repair';
 
   return (
-    <div className="min-h-screen bg-slate-50/70 pb-20">
-      {/* Category Header Hero */}
-      <div
-        className="relative bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white pt-8 pb-14 px-4 sm:px-6 border-b"
-        style={{
-          borderBottomColor: currentCategory.color || '#0284C7',
-          borderBottomWidth: '4px',
-        }}
-      >
-        <div className="max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 pb-24">
+      {/* Compact Category Header */}
+      <div className="bg-gradient-to-br from-[#062E5D] via-[#093A73] to-slate-900 text-white border-b-4" style={{ borderBottomColor: currentCategory.color || '#0284C7' }}>
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-3.5">
           {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-xs text-slate-300">
-            <Link to="/" className="hover:text-white flex items-center gap-1.5 font-bold transition-colors">
+          <div className="flex items-center gap-2 text-xs text-sky-200">
+            <Link to="/" className="hover:text-white flex items-center gap-1.5 font-bold transition-colors shrink-0">
               <ArrowLeft className="w-3.5 h-3.5" />
               {lang === 'bn' ? 'হোম পেজে ফিরুন' : 'Back to Home'}
             </Link>
-            <span className="text-slate-600">/</span>
-            <span className="text-white font-bold">{getCategoryName(currentCategory)}</span>
+            <span className="text-sky-400/50">/</span>
+            <span className="text-white font-bold truncate">{getCategoryName(currentCategory)}</span>
           </div>
 
-          {/* Category Info */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="flex items-start gap-4">
+          {/* Category Title & Quick Actions */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               <div
-                className="w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 shadow-xl border border-white/20"
+                className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-md border border-white/20"
                 style={{
                   backgroundColor: currentCategory.color || '#0284C7',
                   color: '#FFFFFF',
                 }}
               >
-                <IconRenderer name={currentCategory.iconName} className="w-8 h-8" />
+                <IconRenderer name={currentCategory.iconName} className="w-6 h-6 sm:w-7 sm:h-7" />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5 min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-2xl sm:text-3xl font-black">{getCategoryName(currentCategory)}</h1>
+                  <h1 className="text-lg sm:text-2xl font-black leading-snug">{getCategoryName(currentCategory)}</h1>
                   {currentCategory.badge && (
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/20 text-white border border-white/20">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-white border border-white/20 shrink-0">
                       {currentCategory.badge}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-sky-300 uppercase tracking-widest font-black">
-                  {lang === 'bn' ? currentCategory.name : currentCategory.nameBn}
-                </p>
-                <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
+                <p className="text-xs sm:text-sm text-sky-100/90 max-w-xl line-clamp-2 leading-relaxed">
                   {getCategoryTagline(currentCategory)}
                 </p>
               </div>
             </div>
 
             {/* Quick Actions */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 shrink-0">
               <a
                 href={`tel:${brandInfo.hotline}`}
-                className="px-5 py-3 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 font-black text-xs flex items-center gap-2 shadow-lg transition-all active:scale-95"
+                className="px-3.5 sm:px-4 py-2 rounded-xl bg-white text-[#062E5D] hover:bg-sky-50 font-black text-xs flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
               >
-                <PhoneCall className="w-4 h-4 text-brand-blue animate-bounce" />
+                <PhoneCall className="w-3.5 h-3.5 text-[#0B4F9E]" />
                 <span>{brandInfo.hotline}</span>
               </a>
               <button
                 onClick={openCustomModal}
-                className="px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs flex items-center gap-2 shadow-lg glow-emerald transition-all"
+                className="px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
               >
-                <Sparkles className="w-4 h-4" />
+                <Sparkles className="w-3.5 h-3.5" />
                 <span>{t('nav.customRequest', 'কাস্টম রিকুয়েস্ট')}</span>
               </button>
             </div>
           </div>
 
           {/* Quick Categories Pills Horizontal Carousel */}
-          <div className="pt-4 border-t border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar py-2">
-            <span className="text-xs text-slate-400 shrink-0 font-bold mr-1">
-              {lang === 'bn' ? 'অন্যান্য ক্যাটাগরি:' : 'Other Categories:'}
-            </span>
+          <div className="pt-2.5 border-t border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar">
             {categories.map((c) => {
               const isActive = c.id === currentCategory.id;
               return (
                 <Link
                   key={c.id}
                   to={`/category/${c.id}`}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
                     isActive
-                      ? 'bg-white text-slate-900 shadow-md font-black scale-105'
-                      : 'bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white'
+                      ? 'bg-white text-[#062E5D] shadow-xs font-black'
+                      : 'bg-white/10 text-sky-100 hover:bg-white/20 hover:text-white'
                   }`}
                 >
                   <IconRenderer name={c.iconName} className="w-3.5 h-3.5" />
@@ -801,302 +790,179 @@ export default function CategoryPage() {
         </div>
       </div>
 
-      {/* Main Content Area */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-        {/* SUB-CATEGORY & VEHICLE SELECTION SHOWCASE */}
-        {currentSubCategories && currentSubCategories.length > 0 && (
-          <div className="mb-10 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-brand-blue bg-sky-50 border border-sky-200/80 px-3 py-1 rounded-full inline-block">
-                  {isVehicleRental
-                    ? lang === 'bn'
-                      ? 'যানবাহন পছন্দ করুন • ৫টি অপশন'
-                      : 'CHOOSE VEHICLE • 5 OPTIONS'
-                    : lang === 'bn'
-                    ? 'উপ-ক্যাটাগরি ও সার্ভিস টাইপ'
-                    : 'SUB-CATEGORIES'}
-                </span>
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1 tracking-tight">
-                  {isVehicleRental
-                    ? lang === 'bn'
-                      ? 'কোন গাড়িটি প্রয়োজন? আইকনে ক্লিক করে বিস্তারিত দেখুন'
-                      : 'Select a Vehicle to View Specs, Rates & Instant Booking'
-                    : lang === 'bn'
-                    ? 'কোন সেবাটি প্রয়োজন? নির্দিষ্ট সেবায় ক্লিক করুন'
-                    : 'Select a Service to View Details & Packages'}
-                </h2>
-              </div>
-
-              {selectedSubCategory && (
-                <button
-                  onClick={() => setSelectedSubCategory(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-200/80 hover:bg-slate-300 text-slate-800 text-xs font-black self-start sm:self-auto transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
-                >
-                  <span>{isVehicleRental ? (lang === 'bn' ? 'সব গাড়ি দেখুন ↺' : 'Show All Vehicles ↺') : (lang === 'bn' ? 'সব সেবা দেখুন ↺' : 'Show All ↺')}</span>
-                </button>
-              )}
+      {/* Main Content Area: BOOKABLE SERVICE CARDS FIRST! */}
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6">
+        {/* Sub-category Filter Chips + Local Search */}
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base sm:text-xl font-black text-slate-900">
+                {lang === 'bn'
+                  ? `সকল সেবা ও প্যাকেজ (${filteredServices.length}টি)`
+                  : `Available Services & Packages (${filteredServices.length})`}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {lang === 'bn'
+                  ? 'সরাসরি সেবা পছন্দ করে "বুক করুন" বাটনে ক্লিক করুন'
+                  : 'Pick any service package below and click Book Now'}
+              </p>
             </div>
 
-            {/* Sub-Category / Vehicle Cards Grid */}
-            <div
-              className={`grid gap-2.5 sm:gap-4 ${
-                isVehicleRental || currentSubCategories.length === 5
-                  ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1'
-                  : currentSubCategories.length === 4
-                  ? 'grid-cols-2 sm:grid-cols-2 md:grid-cols-4'
-                  : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-3'
-              }`}
-            >
-              {currentSubCategories.map((sub, index) => {
-                const isSelected = selectedSubCategory === sub.id;
-                const isOddLast = (isVehicleRental || currentSubCategories.length === 5) && index === currentSubCategories.length - 1;
-
-                return (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    onClick={() => {
-                      // Toggle active state or select
-                      setSelectedSubCategory(isSelected ? null : sub.id);
-                    }}
-                    className={`relative p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border text-center transition-all duration-300 flex flex-col justify-between items-center group active:scale-95 ${
-                      isSelected
-                        ? `bg-white border-2 border-brand-blue shadow-xl ring-4 ${sub.activeRing || 'ring-sky-400/30'} -translate-y-1`
-                        : 'bg-white hover:bg-slate-50/90 border-slate-200/90 shadow-xs sm:shadow-sm hover:shadow-md hover:-translate-y-0.5'
-                    }`}
-                  >
-                    {/* Selected Badge */}
-                    {isSelected && (
-                      <span className="absolute -top-2.5 right-3 bg-brand-blue text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow flex items-center gap-1 animate-scale-up">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                        <span>{lang === 'bn' ? 'নির্বাচিত' : 'Selected'}</span>
-                      </span>
-                    )}
-
-                    {/* Number Badge (1, 2, 3, 4, 5 for vehicle rental) */}
-                    {sub.number && (
-                      <span
-                        className={`absolute top-2.5 left-2.5 w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center ${
-                          isSelected ? 'bg-brand-blue text-white' : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        {sub.number}
-                      </span>
-                    )}
-
-                    <div className={`flex ${isOddLast ? 'flex-row sm:flex-col' : 'flex-col'} items-center gap-2.5 sm:gap-1 w-full justify-between`}>
-                      {/* Vehicle / Subcategory Icon */}
-                      <div
-                        className={`w-14 h-14 sm:w-18 sm:h-18 rounded-2xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110 shadow-md shrink-0 ${
-                          isSelected
-                            ? `bg-gradient-to-tr ${sub.color || 'from-brand-blue to-emerald-600'} text-white shadow-lg`
-                            : `${sub.bgColor || 'bg-slate-100'} ${sub.textColor || 'text-slate-800'}`
-                        }`}
-                      >
-                        {renderSubcategoryIcon(
-                          sub.iconType || sub.id,
-                          `w-8 h-8 sm:w-10 sm:h-10 ${isSelected ? 'text-white' : sub.textColor || 'text-slate-800'}`
-                        )}
-                      </div>
-
-                      {/* Names & Tagline */}
-                      <div className={`space-y-0.5 flex-1 ${isOddLast ? 'text-left sm:text-center pl-1 sm:pl-0' : 'text-center mt-2 w-full'}`}>
-                        <h4
-                          className={`font-black text-sm sm:text-base leading-snug tracking-tight ${
-                            isSelected ? 'text-brand-darkBlue font-black' : 'text-slate-900'
-                          }`}
-                        >
-                          {lang === 'bn' ? sub.nameBn : sub.nameEn}
-                        </h4>
-                        <p className="text-[11px] text-slate-500 font-medium line-clamp-1">
-                          {sub.tagline}
-                        </p>
-                      </div>
-
-                      {/* Tap to view label */}
-                      <div className={`${isOddLast ? 'sm:w-full sm:mt-3 sm:pt-2 sm:border-t sm:border-slate-100' : 'w-full mt-3 pt-2 border-t border-slate-100'} flex items-center justify-center gap-1 text-[11px] font-bold shrink-0`}>
-                        <span className={isSelected ? 'text-brand-blue' : 'text-slate-400 group-hover:text-slate-700'}>
-                          {isSelected
-                            ? lang === 'bn'
-                              ? 'বিস্তারিত নিচে দেখুন ↓'
-                              : 'Details Below ↓'
-                            : lang === 'bn'
-                            ? 'বিস্তারিত দেখুন →'
-                            : 'View Details →'}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
+            {/* Local Search Input */}
+            <div className="relative w-full sm:w-72">
+              <input
+                type="text"
+                placeholder={lang === 'bn' ? 'এই ক্যাটাগরিতে খুঁজুন...' : 'Search in this category...'}
+                value={localSearch}
+                onChange={(e) => setLocalSearch(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-white text-slate-800 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-blue/30 shadow-xs"
+              />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             </div>
-
-            {/* EXPANDED DETAILS CARD ON CLICK (Requirement: "icon e click kore bistarito dekabe") */}
-            {selectedSubCategory && activeSubObj && (
-              <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-2xl border border-slate-800 relative overflow-hidden animate-fade-in mt-6">
-                {/* Background glow accent */}
-                <div className="absolute top-0 right-0 w-80 h-80 bg-sky-500/15 rounded-full blur-3xl pointer-events-none"></div>
-
-                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                  {/* Left: Icon, Title & Detailed Specs */}
-                  <div className="flex items-start gap-4 sm:gap-5">
-                    <div
-                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr ${
-                        activeSubObj.color || 'from-brand-blue to-emerald-600'
-                      } text-white flex items-center justify-center shrink-0 shadow-xl border border-white/20`}
-                    >
-                      {renderSubcategoryIcon(activeSubObj.iconType || activeSubObj.id, 'w-9 h-9 sm:w-11 sm:h-11 text-white')}
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-black uppercase px-3 py-0.5 rounded-full bg-white/20 text-white tracking-wider border border-white/10">
-                          {activeSubObj.number ? `অপশন #${activeSubObj.number}` : 'সিলেক্টেড সার্ভিস'}
-                        </span>
-                        <h3 className="text-xl sm:text-2xl font-black text-white">
-                          {lang === 'bn' ? activeSubObj.nameBn : activeSubObj.nameEn}
-                        </h3>
-                      </div>
-
-                      <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-                        {activeSubObj.specs || activeSubObj.tagline}
-                      </p>
-
-                      {/* Feature specs pills */}
-                      <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
-                        {activeSubObj.capacity && (
-                          <span className="px-3 py-1 rounded-xl bg-white/10 text-slate-200 border border-white/10 flex items-center gap-1.5 font-bold">
-                            👥 ধারণক্ষমতা: {activeSubObj.capacity}
-                          </span>
-                        )}
-                        {activeSubObj.eta && (
-                          <span className="px-3 py-1 rounded-xl bg-white/10 text-emerald-300 border border-white/10 flex items-center gap-1.5 font-bold">
-                            ⏱️ উপস্থিতি: {activeSubObj.eta}
-                          </span>
-                        )}
-                        {activeSubObj.fareType && (
-                          <span className="px-3 py-1 rounded-xl bg-white/10 text-amber-300 border border-white/10 flex items-center gap-1.5 font-bold">
-                            💰 ভাড়া: {activeSubObj.fareType}
-                          </span>
-                        )}
-                        <span className="px-3 py-1 rounded-xl bg-white/10 text-sky-300 border border-white/10 flex items-center gap-1.5 font-bold">
-                          {isVehicleRental
-                            ? '🛡️ ১০০% ভেরিফাইড ড্রাইভার ও লাইসেন্স'
-                            : '🛡️ ১০০% ভেরিফাইড টেকনিশিয়ান ও সার্ভিস ওয়ারেন্টি'}
-                        </span>
-                        <span className="px-3 py-1 rounded-xl bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 font-bold">
-                          {isVehicleRental ? '📍 কক্সবাজার ও মেরিন ড্রাইভ' : '📍 কক্সবাজার জোন ও অন-সাইট সার্ভিস'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right: Instant Booking & Helpline Buttons */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 pt-2 lg:pt-0">
-                    <button
-                      onClick={() => {
-                        const matched =
-                          categoryServices.find((s) => s.id === activeSubObj.serviceId) ||
-                          categoryServices.find((s) => s.subCategory === activeSubObj.id) ||
-                          categoryServices[0];
-                        openBookingModal(matched);
-                      }}
-                      className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs sm:text-sm shadow-xl glow-emerald flex items-center justify-center gap-2 transition-all active:scale-95"
-                    >
-                      <Sparkles className="w-4 h-4 text-amber-300" />
-                      <span>{isVehicleRental ? (lang === 'bn' ? 'সরাসরি এই গাড়ি বুক করুন' : 'Book This Vehicle Now') : (lang === 'bn' ? 'সরাসরি এই সেবা বুক করুন' : 'Book This Service Now')}</span>
-                    </button>
-                    <a
-                      href={`tel:${brandInfo.hotline}`}
-                      className="px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-95"
-                    >
-                      <PhoneCall className="w-4 h-4 text-emerald-400" />
-                      <span>{brandInfo.hotline}</span>
-                    </a>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
-        )}
 
-        {/* Filter and Search Bar */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 mb-8">
-          {/* Filter Pills */}
+          {/* Subcategory Quick Chips + Price Filters */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
             <button
+              type="button"
               onClick={() => {
                 setPriceFilter('all');
                 setSelectedSubCategory(null);
               }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                 priceFilter === 'all' && !selectedSubCategory
-                  ? 'bg-brand-blue text-white shadow-md'
+                  ? 'bg-[#0B4F9E] text-white shadow-xs'
                   : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
               }`}
             >
-              {lang === 'bn' ? `সকল প্যাকেজ (${categoryServices.length})` : `All Packages (${categoryServices.length})`}
+              {lang === 'bn' ? `সবগুলো (${categoryServices.length})` : `All (${categoryServices.length})`}
             </button>
+
+            {currentSubCategories?.map((sub) => {
+              const isSelected = selectedSubCategory === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setSelectedSubCategory(isSelected ? null : sub.id)}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                    isSelected
+                      ? 'bg-[#062E5D] text-white shadow-xs ring-2 ring-sky-300'
+                      : 'bg-white text-slate-700 hover:bg-sky-50 border border-slate-200'
+                  }`}
+                >
+                  {renderSubcategoryIcon(
+                    sub.iconType || sub.id,
+                    `w-3.5 h-3.5 ${isSelected ? 'text-emerald-300' : 'text-[#0B4F9E]'}`
+                  )}
+                  <span>{lang === 'bn' ? sub.nameBn : sub.nameEn}</span>
+                </button>
+              );
+            })}
+
             <button
-              onClick={() => setPriceFilter('fixed')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              type="button"
+              onClick={() => setPriceFilter(priceFilter === 'fixed' ? 'all' : 'fixed')}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                 priceFilter === 'fixed'
-                  ? 'bg-brand-blue text-white shadow-md'
-                  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
               }`}
             >
               {lang === 'bn' ? 'ফিক্সড রেট' : 'Fixed Rate'}
             </button>
+
             <button
-              onClick={() => setPriceFilter('quote')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              type="button"
+              onClick={() => setPriceFilter(priceFilter === 'quote' ? 'all' : 'quote')}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                 priceFilter === 'quote'
-                  ? 'bg-brand-blue text-white shadow-md'
-                  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
               }`}
             >
-              {lang === 'bn' ? 'কোটেশন সাপেক্ষ' : 'Custom Quote'}
+              {lang === 'bn' ? 'কোটেশন সাপেক্ষ' : 'Quote'}
             </button>
-          </div>
-
-          {/* Local Search Input */}
-          <div className="relative w-full md:w-80">
-            <input
-              type="text"
-              placeholder={lang === 'bn' ? 'এই ক্যাটাগরিতে খুঁজুন...' : 'Search in this category...'}
-              value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 bg-white text-slate-800 text-xs rounded-2xl border border-slate-200/90 focus:outline-none focus:ring-2 focus:ring-brand-blue/30 shadow-sm"
-            />
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           </div>
         </div>
 
-        {/* Services Grid */}
-        {filteredServices.length === 0 ? (
-          <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 space-y-4 shadow-sm">
-            <p className="text-sm text-slate-500">
-              {lang === 'bn'
-                ? 'আপনার অনুসন্ধানের সাথে কোনো নির্দিষ্ট সার্ভিস বা প্যাকেজ মিল পাওয়া যায়নি।'
-                : 'No services found matching your search in this category.'}
-            </p>
+        {/* Optional Selected Subcategory Compact Highlight (only when user clicks a chip) */}
+        {selectedSubCategory && activeSubObj && (
+          <div className="bg-sky-50/90 border border-sky-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div
+                className={`w-10 h-10 rounded-xl bg-gradient-to-tr ${
+                  activeSubObj.color || 'from-brand-blue to-emerald-600'
+                } text-white flex items-center justify-center shrink-0 shadow-xs`}
+              >
+                {renderSubcategoryIcon(activeSubObj.iconType || activeSubObj.id, 'w-5 h-5 text-white')}
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-black text-sm text-[#062E5D]">
+                    {lang === 'bn' ? activeSubObj.nameBn : activeSubObj.nameEn}
+                  </h3>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-emerald-700 border border-emerald-200">
+                    {isVehicleRental
+                      ? 'ভেরিফাইড ড্রাইভার'
+                      : isRepairCat
+                      ? 'ভেরিফাইড টেকনিশিয়ান'
+                      : 'ভেরিফাইড সার্ভিস ও রাইডার'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 leading-snug">
+                  {activeSubObj.specs || activeSubObj.tagline}
+                </p>
+              </div>
+            </div>
             <button
-              onClick={openCustomModal}
-              className="px-6 py-3 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-md hover:bg-emerald-700"
+              type="button"
+              onClick={() => setSelectedSubCategory(null)}
+              className="text-xs font-bold text-[#0B4F9E] hover:underline shrink-0 self-start sm:self-center"
             >
-              {lang === 'bn' ? 'আপনার চাহিদা অনুযায়ী কাস্টম রিকুয়েস্ট জমা দিন' : 'Submit a Custom Request'}
+              {lang === 'bn' ? 'ফিল্টার সরান ✕' : 'Clear Filter ✕'}
             </button>
           </div>
+        )}
+
+        {/* Services Grid (Shown Directly at the Top!) */}
+        {filteredServices.length === 0 ? (
+          <div className="bg-white rounded-3xl p-10 text-center border border-slate-200 space-y-4 shadow-xs">
+            <p className="text-sm text-slate-500">
+              {lang === 'bn'
+                ? 'এই ফিল্টারে কোনো নির্দিষ্ট সার্ভিস প্যাকেজ পাওয়া যায়নি।'
+                : 'No services found matching your filter in this category.'}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {selectedSubCategory && (
+                <button
+                  onClick={() => {
+                    setSelectedSubCategory(null);
+                    setPriceFilter('all');
+                    setLocalSearch('');
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs"
+                >
+                  {lang === 'bn' ? 'সবগুলো দেখুন' : 'Show All Packages'}
+                </button>
+              )}
+              <button
+                onClick={openCustomModal}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs shadow-sm hover:bg-emerald-700"
+              >
+                {lang === 'bn' ? 'কাস্টম রিকুয়েস্ট জমা দিন' : 'Submit a Custom Request'}
+              </button>
+            </div>
+          </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {filteredServices.map((service) => {
               const isQuote = service.priceType === 'quote';
 
               return (
                 <div
                   key={service.id}
-                  className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-2xl hover:border-brand-blue/50 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group"
+                  className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs hover:shadow-md hover:border-brand-blue/50 transition-all duration-200 flex flex-col justify-between group"
                 >
                   <div>
                     {/* Badge and Rating */}
@@ -1116,16 +982,16 @@ export default function CategoryPage() {
                       {getServiceName(service)}
                     </h3>
                     <p className="text-xs text-slate-400 mt-0.5 uppercase tracking-wider font-semibold">
-                      {lang === 'bn' ? service.name : service.name}
+                      {service.name}
                     </p>
 
                     {/* Description */}
-                    <p className="text-xs text-slate-600 mt-3 leading-relaxed">
+                    <p className="text-xs text-slate-600 mt-2.5 leading-relaxed">
                       {getServiceDesc(service)}
                     </p>
 
                     {/* Meta info */}
-                    <div className="flex items-center gap-4 mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500">
+                    <div className="flex items-center gap-3 mt-3.5 pt-3 border-t border-slate-100 text-xs text-slate-500">
                       <span className="flex items-center gap-1 text-amber-500 font-bold">
                         <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                         {service.rating || '4.9'} ({service.reviewCount || 100}+)
@@ -1139,7 +1005,7 @@ export default function CategoryPage() {
                   </div>
 
                   {/* Pricing and Action */}
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                  <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between">
                     <div>
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">
                         {lang === 'bn' ? 'সার্ভিস ফি' : 'Service Fee'}
@@ -1162,7 +1028,7 @@ export default function CategoryPage() {
                       </a>
                       <button
                         onClick={() => openBookingModal(service)}
-                        className="px-5 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs shadow-md glow-blue transition-all active:scale-95"
+                        className="px-5 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white font-bold text-xs shadow-sm transition-all active:scale-95"
                       >
                         {lang === 'bn' ? 'বুক করুন' : 'Book Now'}
                       </button>
@@ -1175,20 +1041,20 @@ export default function CategoryPage() {
         )}
 
         {/* Can't find service callout */}
-        <div className="mt-14 p-8 sm:p-10 rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-700 to-slate-900 text-white shadow-xl glow-emerald flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="space-y-2 text-center md:text-left">
-            <h3 className="text-xl sm:text-2xl font-black">
+        <div className="mt-8 p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-700 to-slate-900 text-white shadow-lg flex flex-col md:flex-row items-center justify-between gap-5">
+          <div className="space-y-1.5 text-center md:text-left">
+            <h3 className="text-lg sm:text-xl font-black">
               {lang === 'bn' ? 'এই তালিকায় আপনার কাঙ্ক্ষিত সেবাটি নেই?' : "Can't find the exact service you need?"}
             </h3>
             <p className="text-xs sm:text-sm text-emerald-100 max-w-xl">
               {lang === 'bn'
-                ? 'সমস্যা নেই! আমাদের জানান আপনি ঠিক কী চান। আমাদের বিশেষ দল আপনার চাহিদা অনুযায়ী কাজ সম্পন্ন করে দেবে।'
-                : 'No worries! Tell us what you need and our dedicated on-call team will take care of it tailored to your requirements.'}
+                ? 'সমস্যা নেই! আমাদের জানান আপনি ঠিক কী চান। আমাদের টিম আপনার চাহিদা অনুযায়ী কাজ সম্পন্ন করে দেবে।'
+                : 'No worries! Tell us what you need and our dedicated on-call team will take care of it.'}
             </p>
           </div>
           <button
             onClick={openCustomModal}
-            className="px-6 py-3.5 rounded-2xl bg-white text-emerald-900 hover:bg-emerald-50 font-black text-xs shadow-lg shrink-0 flex items-center gap-2"
+            className="px-6 py-3 rounded-2xl bg-white text-emerald-900 hover:bg-emerald-50 font-black text-xs shadow-md shrink-0 flex items-center gap-2"
           >
             <Sparkles className="w-4 h-4 text-emerald-600" />
             <span>{lang === 'bn' ? 'কাস্টম রিকুয়েস্ট সাবমিট করুন' : 'Submit Custom Request'}</span>

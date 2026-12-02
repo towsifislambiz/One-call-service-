@@ -880,7 +880,7 @@ export const CATEGORY_TAGLINES_EN = {
   'food-delivery': 'Any restaurant food, cakes, bakery or home-cooked meals at doorstep',
   'emergency-delivery': 'Emergency medicines, first aid, baby care & urgent supplies express',
   'parcel-courier': 'Point-to-point courier, gifts & confidential document drop service',
-  'anything-delivery': 'Any legal product bought, picked up & delivered anywhere in Dhaka',
+  'anything-delivery': "Any legal product bought, picked up & delivered anywhere in Cox's Bazar",
   'personal-assistance': 'Utility bill pay, office paper submissions & queue assistance',
   'moving-services': 'Home or office relocation, pickup vans, covered trucks & labor support',
   'vehicle-rental': 'CNG, bike, private cars, SUVs & airport transfer rentals',
@@ -914,7 +914,7 @@ export const SERVICE_DESCRIPTIONS_EN = {
   'groc-baby-cosmetics': 'Infant formula milk, diapers, baby skincare, and trusted personal care cosmetics delivered.',
 
   // 4. Food Delivery
-  'food-restaurant-pick': 'Hot food delivery from your favorite Old Dhaka or local specialty restaurants at your doorstep.',
+  'food-restaurant-pick': 'Hot food delivery from your favorite coastal or local specialty restaurants at your doorstep.',
   'food-homemade-tiffin': 'Daily fresh homemade lunch and dinner delivery from home kitchens to offices and hostels.',
   'food-cake-bakery': 'Birthday cakes, pastries, sweets, and bakery boxes safely delivered on schedule.',
 
@@ -922,7 +922,7 @@ export const SERVICE_DESCRIPTIONS_EN = {
   'emerg-medicine-express': '24/7 urgent prescription medicines, medical devices, and insulin delivered in 20-40 mins.',
   'emerg-first-aid': 'First aid kits, antiseptic, nebulizers, glucose strips, and essential medical supplies express.',
   'emerg-baby-care': 'Late-night or emergency baby formula, diapers, and infant care essentials delivered rapidly.',
-  'emerg-document-key': 'Urgent delivery of forgotten office keys, passport, visa files, or wallets across Dhaka.',
+  'emerg-document-key': "Urgent delivery of forgotten office keys, passport, visa files, or wallets across Cox's Bazar.",
 
   // 6. Parcel & Courier
   'parcel-point-to-point': 'Direct point-to-point courier for documents, parcels, and packages delivered by dedicated rider.',
@@ -930,7 +930,7 @@ export const SERVICE_DESCRIPTIONS_EN = {
   'parcel-business-b2b': 'E-commerce and commercial daily parcel pickup, cash on delivery (COD), and instant payouts.',
 
   // 7. Anything Delivery
-  'any-custom-delivery': 'Buy, pick up, and deliver any legal item from anywhere in Dhaka on demand.',
+  'any-custom-delivery': "Buy, pick up, and deliver any legal item from anywhere in Cox's Bazar on demand.",
   'any-electronics-clothes': 'Pick up laptops, phones from service centers, or tailored clothes delivered to your home.',
 
   // 8. Personal Assistance
@@ -946,9 +946,9 @@ export const SERVICE_DESCRIPTIONS_EN = {
   // 10. Vehicle Rental
   'rent-private-car-hourly': 'Sedan AC car (Axio/Premio/Allion) rental with professional driver for family or corporate trips.',
   'rent-cng-booking': 'Advance confirmed CNG auto rickshaw trip reservation without street bargaining.',
-  'rent-bike-hourly': 'Hourly or daily motorcycle rental with rider to beat Dhaka traffic quickly.',
+  'rent-bike-hourly': 'Hourly or daily motorcycle rental with rider for quick travel across city and Marine Drive.',
   'rent-jeep-hiace': 'AC Jeep, Prado, Pajero SUV, and 11-seat Hiace microbus rental for family tours or office groups.',
-  'rent-airport-drop': '24/7 on-time airport pickup from Hazrat Shahjalal International Airport or drop-off.',
+  'rent-airport-drop': "24/7 on-time pickup and drop-off for Cox's Bazar Airport and major bus terminals.",
 
   // 11. Travel & Tourism
   'travel-hotel-booking': 'Verified hotel and resort bookings in Cox\'s Bazar, Sylhet, and Sajek with corporate discounts.',

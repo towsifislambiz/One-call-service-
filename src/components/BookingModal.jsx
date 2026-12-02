@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Search,
   RotateCcw,
+  ArrowLeft,
   ArrowRight,
   ChevronRight,
   AlertCircle,
@@ -52,8 +53,9 @@ export default function BookingModal() {
 
   const navigate = useNavigate();
 
-  // Selected service state
-  const [modalStep, setModalStep] = useState('select'); // 'select' | 'form'
+  // Selected service state ('select' | 'details' | 'confirm')
+  const [modalStep, setModalStep] = useState('select');
+  const [detailsError, setDetailsError] = useState('');
   const [serviceSearch, setServiceSearch] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('all');
   const [selectedServiceId, setSelectedServiceId] = useState('');
@@ -93,9 +95,11 @@ export default function BookingModal() {
 
   useEffect(() => {
     if (isBookingModalOpen) {
+      setDetailsError('');
+      setPaymentError('');
       if (activeBookingService) {
         setSelectedServiceId(activeBookingService.id);
-        setModalStep('form');
+        setModalStep('details');
       } else {
         setModalStep('select');
       }
@@ -218,12 +222,31 @@ export default function BookingModal() {
     }
   };
 
+  const handleProceedToConfirm = () => {
+    setDetailsError('');
+    if (!customerName.trim() || !customerPhone.trim() || !customerAddress.trim()) {
+      setDetailsError(
+        isEn
+          ? 'Please enter your name, mobile number, and full address to continue.'
+          : 'পরবর্তী ধাপে যেতে আপনার নাম, মোবাইল নম্বর এবং সম্পূর্ণ ঠিকানা পূরণ করুন।'
+      );
+      return;
+    }
+    setModalStep('confirm');
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     setPaymentError('');
+    setDetailsError('');
 
     if (!customerName.trim() || !customerPhone.trim() || !customerAddress.trim()) {
-      alert('দয়া করে আপনার নাম, মোবাইল নম্বর এবং সম্পূর্ণ ঠিকানা পূরণ করুন।');
+      setModalStep('details');
+      setDetailsError(
+        isEn
+          ? 'Please enter your name, mobile number, and full address.'
+          : 'দয়া করে আপনার নাম, মোবাইল নম্বর এবং সম্পূর্ণ ঠিকানা পূরণ করুন।'
+      );
       return;
     }
 
@@ -314,37 +337,86 @@ export default function BookingModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/75 backdrop-blur-sm animate-fade-in overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto max-h-[94vh] flex flex-col">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-brand-blue via-brand-darkBlue to-sky-800 p-4 sm:p-5 text-white flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center backdrop-blur-sm">
-              <Sparkles className="w-5 h-5 text-emerald-300" />
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/75 backdrop-blur-sm animate-fade-in">
+      <div className="relative w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden max-h-[92dvh] sm:max-h-[92vh] flex flex-col">
+        {/* Header + Stepper */}
+        <div className="bg-gradient-to-r from-[#062E5D] via-brand-darkBlue to-[#0B4F9E] p-4 sm:p-5 text-white shrink-0 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5 text-emerald-300" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-black text-sm sm:text-lg leading-snug truncate">
+                  {bookingSuccessData
+                    ? (isEn ? 'Booking Confirmed!' : 'বুকিং সফল হয়েছে!')
+                    : modalStep === 'select'
+                    ? (isEn ? 'Step 1: Select Service' : 'ধাপ ১: সেবা নির্বাচন করুন')
+                    : modalStep === 'details'
+                    ? (isEn ? 'Step 2: Location, Address & Time' : 'ধাপ ২: ঠিকানা ও সময় দিন')
+                    : (isEn ? 'Step 3: Price & Confirm Booking' : 'ধাপ ৩: মূল্য ও কনফার্ম বুকিং')}
+                </h3>
+                <p className="text-[11px] sm:text-xs text-sky-100 truncate">
+                  {bookingSuccessData
+                    ? (isEn ? 'Our support team will contact you shortly' : 'আমাদের প্রতিনিধি দ্রুত যোগাযোগ করবেন')
+                    : (isEn ? 'Quick 3-step booking in Cox\'s Bazar' : 'সহজ ৩ ধাপে দ্রুত বুকিং সম্পন্ন করুন')}
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-black text-base sm:text-lg leading-snug">
-                {bookingSuccessData
-                  ? (isEn ? 'Booking Confirmed!' : 'বুকিং সফল হয়েছে!')
-                  : modalStep === 'select'
-                  ? (isEn ? 'Choose a Service to Book' : 'কাঙ্ক্ষিত সেবাটি নির্বাচন করুন')
-                  : (isEn ? 'Service Booking Form' : 'সার্ভিস বুকিং ফর্ম')}
-              </h3>
-              <p className="text-[11px] sm:text-xs text-sky-100">
-                {bookingSuccessData
-                  ? (isEn ? 'Our support team will contact you shortly' : 'আমাদের প্রতিনিধি দ্রুত যোগাযোগ করবেন')
-                  : modalStep === 'select'
-                  ? (isEn ? 'Choose from 39+ trusted on-demand services in Cox\'s Bazar' : 'কক্সবাজারে আপনার প্রয়োজনীয় সার্ভিসটি বেছে নিয়ে বুক করুন')
-                  : (isEn ? 'Confirm your booking details below' : 'সহজ ২ ধাপে আপনার কাঙ্ক্ষিত সার্ভিসটি কনফার্ম করুন')}
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={handleCloseAndReset}
+              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <button
-            onClick={handleCloseAndReset}
-            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+
+          {!bookingSuccessData && (
+            <div className="grid grid-cols-3 gap-1.5 text-[10px] sm:text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setModalStep('select')}
+                className={`py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition-all truncate ${
+                  modalStep === 'select'
+                    ? 'bg-white text-[#062E5D] shadow-xs'
+                    : 'bg-emerald-500/30 text-emerald-100 hover:bg-emerald-500/40'
+                }`}
+              >
+                <span>{isEn ? '1. Service' : '১. সেবা'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (currentService) setModalStep('details');
+                }}
+                className={`py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition-all truncate ${
+                  modalStep === 'details'
+                    ? 'bg-white text-[#062E5D] shadow-xs'
+                    : modalStep === 'confirm'
+                    ? 'bg-emerald-500/30 text-emerald-100 hover:bg-emerald-500/40'
+                    : 'bg-white/10 text-sky-200/70'
+                }`}
+              >
+                <span>{isEn ? '2. Details' : '২. ঠিকানা ও সময়'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (customerName.trim() && customerPhone.trim() && customerAddress.trim()) {
+                    setModalStep('confirm');
+                  }
+                }}
+                className={`py-1.5 px-2 rounded-xl flex items-center justify-center gap-1 transition-all truncate ${
+                  modalStep === 'confirm'
+                    ? 'bg-white text-[#062E5D] shadow-xs'
+                    : 'bg-white/10 text-sky-200/70'
+                }`}
+              >
+                <span>{isEn ? '3. Confirm' : '৩. মূল্য ও কনফার্ম'}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {bookingSuccessData ? (
@@ -410,7 +482,7 @@ export default function BookingModal() {
           </div>
         ) : modalStep === 'select' ? (
           /* STEP 1: SERVICE SELECTION GRID VIEW */
-          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto max-h-[calc(92vh-75px)] animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0 animate-fade-in">
             {/* Search Bar */}
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
@@ -462,7 +534,8 @@ export default function BookingModal() {
                   key={srv.id}
                   onClick={() => {
                     setSelectedServiceId(srv.id);
-                    setModalStep('form');
+                    setDetailsError('');
+                    setModalStep('details');
                   }}
                   className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between group active:scale-[0.98] ${
                     selectedServiceId === srv.id
@@ -501,35 +574,38 @@ export default function BookingModal() {
               ))}
             </div>
           </div>
-        ) : (
-          /* STEP 2: BOOKING FORM VIEW */
-          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto max-h-[calc(92vh-75px)] animate-fade-in">
-            {/* Top Selected Service Highlight with Change Service Button */}
-            <div className="bg-gradient-to-r from-sky-50 via-teal-50/20 to-emerald-50/30 p-4 rounded-2xl border-2 border-sky-300 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
-              <div className="space-y-1">
-                <span className="text-[10px] font-black text-brand-blue uppercase tracking-wider flex items-center gap-1">
+        ) : modalStep === 'details' ? (
+          /* STEP 2: LOCATION, ADDRESS & PREFERRED TIME */
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0 animate-fade-in">
+            {/* Compact Selected Service Bar */}
+            <div className="bg-sky-50/80 p-3.5 rounded-2xl border border-sky-200 flex items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <span className="text-[10px] font-black text-[#0B4F9E] uppercase tracking-wider flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{isEn ? 'Selected Service:' : '✓ নির্বাচিত সেবা:'}</span>
+                  <span>{isEn ? 'Selected Service' : 'নির্বাচিত সেবা'}</span>
                 </span>
-                <h4 className="font-black text-slate-900 text-sm sm:text-base">
+                <h4 className="font-bold text-slate-900 text-xs sm:text-sm truncate">
                   {currentService ? getServiceName(currentService) : (isEn ? 'Service Selected' : 'সার্ভিস নির্ধারিত')}
                 </h4>
-                <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-                  {currentService ? getServiceDesc(currentService) : ''}
-                </p>
-                <span className="text-sm font-black text-brand-darkBlue block pt-0.5">
-                  {isQuotePrice ? t('brand.quote') : `মূল্য: ৳${basePrice}`} {currentService?.unit ? `(${getUnitLabel(currentService.unit)})` : ''}
+                <span className="text-xs font-black text-[#062E5D] block">
+                  {isQuotePrice ? t('brand.quote') : `মূল্য: ৳${basePrice}`}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setModalStep('select')}
-                className="px-4 py-2.5 rounded-xl bg-white hover:bg-brand-blue hover:text-white border-2 border-brand-blue text-brand-blue font-black text-xs transition-all shadow-sm flex items-center justify-center gap-1.5 shrink-0 active:scale-95"
+                className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#0B4F9E] hover:text-white border border-sky-300 text-[#0B4F9E] font-bold text-[11px] transition-all shrink-0"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{isEn ? 'Change Service ▾' : 'অন্য সেবা বেছে নিন ▾'}</span>
+                {isEn ? 'Change' : 'পরিবর্তন'}
               </button>
             </div>
+
+            {detailsError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+                <span>{detailsError}</span>
+              </div>
+            )}
 
             {/* Context-Aware Rental Options */}
             {isVehicleRental && (
@@ -746,6 +822,49 @@ export default function BookingModal() {
               />
             </div>
 
+            {/* Step 2 Navigation Buttons */}
+            <div className="flex items-center gap-2.5 pt-2 pb-1">
+              <button
+                type="button"
+                onClick={() => setModalStep('select')}
+                className="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>{isEn ? 'Back' : 'পেছনে'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleProceedToConfirm}
+                className="flex-1 py-3 px-4 rounded-xl bg-[#0B4F9E] hover:bg-[#062E5D] text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-1.5 transition-all active:scale-95"
+              >
+                <span>{isEn ? 'Next: Estimated Price & Confirm' : 'পরবর্তী ধাপ: মূল্য দেখুন'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* STEP 3: ESTIMATED PRICE, PAYMENT & CONFIRM BOOKING */
+          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0 animate-fade-in">
+            {/* Booking Summary Snapshot */}
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1.5 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">{isEn ? 'Service:' : 'সেবা:'}</span>
+                <strong className="text-slate-900 text-right">{currentService ? getServiceName(currentService) : ''}</strong>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">{isEn ? 'Location:' : 'লোকেশন:'}</span>
+                <span className="font-semibold text-slate-800 text-right">{getAreaName(currentAreaObj)}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">{isEn ? 'Address:' : 'ঠিকানা:'}</span>
+                <span className="font-semibold text-slate-800 text-right line-clamp-1">{customerAddress}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">{isEn ? 'Time:' : 'সময়:'}</span>
+                <span className="font-semibold text-slate-800 text-right">{selectedDate} • {selectedTimeSlot}</span>
+              </div>
+            </div>
+
             {/* Payment Method */}
             <div className="space-y-2.5">
               <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
@@ -956,7 +1075,7 @@ export default function BookingModal() {
               {discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600 font-bold">
                   <span>{t('bookingModal.couponDiscount')}</span>
-                  <span>-৳${discountAmount}</span>
+                  <span>-৳{discountAmount}</span>
                 </div>
               )}
               <div className="flex justify-between font-bold text-sm text-slate-900 border-t pt-2 border-slate-200">
@@ -970,21 +1089,30 @@ export default function BookingModal() {
             </div>
 
             {/* Submit & Call Actions */}
-            <div className="flex flex-col sm:flex-row items-center gap-3 pt-1 pb-2">
+            <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-1 pb-2">
+              <button
+                type="button"
+                onClick={() => setModalStep('details')}
+                className="w-full sm:w-auto px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>{isEn ? 'Edit Details' : 'তথ্য পরিবর্তন'}</span>
+              </button>
+
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full sm:flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-brand-blue to-brand-darkBlue hover:from-brand-darkBlue hover:to-brand-navy text-white font-bold text-sm shadow-lg hover:shadow-xl active:scale-[0.99] transition-all disabled:opacity-60"
+                className="w-full sm:flex-1 py-3.5 px-6 rounded-2xl bg-[#0B4F9E] hover:bg-[#062E5D] text-white font-bold text-sm shadow-lg active:scale-[0.99] transition-all disabled:opacity-60"
               >
-                {isSubmitting ? t('bookingModal.submitting') : (isEn ? 'Confirm Booking' : 'বুকিং নিশ্চিত করুন (Confirm Booking)')}
+                {isSubmitting ? t('bookingModal.submitting') : (isEn ? 'Confirm Booking ✓' : 'বুকিং নিশ্চিত করুন (Confirm Booking)')}
               </button>
 
               <a
                 href={`tel:${brandInfo.hotline}`}
-                className="w-full sm:w-auto py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow shrink-0"
+                className="w-full sm:w-auto py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shadow-xs shrink-0"
               >
                 <PhoneCall className="w-4 h-4" />
-                {isEn ? 'Call Hotline' : 'সরাসরি কল দিন'}
+                {isEn ? 'Call' : 'কল দিন'}
               </a>
             </div>
           </form>

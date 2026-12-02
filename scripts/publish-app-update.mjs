@@ -19,6 +19,7 @@ const rawCommitMsg = String(process.env.COMMIT_MSG || '').trim();
 const cleanCommitMsg = rawCommitMsg
   .split('\n')[0]
   .replace(/\[skip ci\]/gi, '')
+  .replace(/^[a-z]+(\([^)]+\))?:\s*/i, '')
   .trim();
 const apkUrl = String(process.env.APK_URL || DEFAULT_APK_URL).trim();
 const nowIso = new Date().toISOString();
