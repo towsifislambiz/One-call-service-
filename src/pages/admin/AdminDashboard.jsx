@@ -55,21 +55,12 @@ import {
   ExternalLink,
 } from 'lucide-react';
 
-const WEEKLY_REVENUE = [
-  { day: 'শনি', amount: 14500 },
-  { day: 'রবি', amount: 18200 },
-  { day: 'সোম', amount: 16800 },
-  { day: 'মঙ্গল', amount: 22400 },
-  { day: 'বুধ', amount: 19900 },
-  { day: 'বৃহঃ', amount: 26500 },
-  { day: 'শুক্র', amount: 31200 },
-];
-
 export default function AdminDashboard() {
   const {
     brandInfo,
     promoBanner,
     setPromoBanner,
+    updatePromoBanner,
     bookings,
     services,
     staff,
@@ -78,6 +69,7 @@ export default function AdminDashboard() {
     dhakaAreas,
     coupons,
     addCoupon,
+    publishCouponToCustomers,
     editCoupon,
     deleteCoupon,
     toggleCoupon,
@@ -265,6 +257,7 @@ export default function AdminDashboard() {
   const [newCouponDiscount, setNewCouponDiscount] = useState('');
   const [newCouponMin, setNewCouponMin] = useState('100');
   const [newCouponDesc, setNewCouponDesc] = useState('');
+  const [postCouponToUsers, setPostCouponToUsers] = useState(true);
   const [bannerDraft, setBannerDraft] = useState(promoBanner || '');
 
   // Site Headings & Content Customizer State
@@ -320,9 +313,37 @@ export default function AdminDashboard() {
   const cancelledBookingsCount = bookings.filter((b) => b.status === 'cancelled').length;
 
   const actualCompletedRevenue = completedBookings.reduce((sum, b) => sum + (b.total || 0), 0);
-  const estimatedMonthlyRevenue = 149500 + actualCompletedRevenue;
+  const totalLiveOrderValue = bookings
+    .filter((b) => b.status !== 'cancelled')
+    .reduce((sum, b) => sum + (b.total || 0), 0);
 
-  const maxChartVal = Math.max(...WEEKLY_REVENUE.map((d) => d.amount));
+  // Real-time 7-day Revenue Chart computed directly from actual bookings
+  const weeklyRevenueData = useMemo(() => {
+    const dayLabels = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
+    const buckets = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const isoDate = d.toISOString().split('T')[0];
+      const dayAmt = bookings
+        .filter((b) => {
+          if (b.status === 'cancelled') return false;
+          const bDate = (b.date || (b.createdAt ? b.createdAt.split('T')[0] : '')).trim();
+          return bDate === isoDate;
+        })
+        .reduce((sum, b) => sum + (b.total || 0), 0);
+      buckets.push({
+        day: dayLabels[d.getDay()],
+        date: isoDate,
+        amount: dayAmt,
+      });
+    }
+    return buckets;
+  }, [bookings]);
+
+  const weeklyTotalAmount = weeklyRevenueData.reduce((sum, d) => sum + d.amount, 0);
+  const dailyAvgRevenue = Math.round(weeklyTotalAmount / 7);
+  const maxChartVal = Math.max(100, ...weeklyRevenueData.map((d) => d.amount));
 
   // Filtered Bookings
   const filteredBookings = bookings.filter((b) => {
@@ -410,12 +431,15 @@ export default function AdminDashboard() {
   const handleCreateCoupon = (e) => {
     e.preventDefault();
     if (!newCouponCode.trim() || !newCouponDiscount) return;
-    addCoupon({
-      code: newCouponCode.trim().toUpperCase(),
-      discount: Number(newCouponDiscount),
-      minOrder: Number(newCouponMin) || 0,
-      description: newCouponDesc.trim() || 'স্পেশাল ডিসকাউন্ট কুপন',
-    });
+    addCoupon(
+      {
+        code: newCouponCode.trim().toUpperCase(),
+        discount: Number(newCouponDiscount),
+        minOrder: Number(newCouponMin) || 0,
+        description: newCouponDesc.trim() || 'স্পেশাল ডিসকাউন্ট কুপন',
+      },
+      postCouponToUsers
+    );
     setNewCouponCode('');
     setNewCouponDiscount('');
     setNewCouponDesc('');
@@ -955,7 +979,7 @@ export default function AdminDashboard() {
                     <span className="text-[11px] font-bold text-slate-400 block">মোট অর্ডার</span>
                     <h3 className="text-2xl font-black text-slate-900">{totalBookingsCount}</h3>
                     <span className="text-[11px] font-semibold text-emerald-600">
-                      +১৮% এই সপ্তাহে
+                      {totalBookingsCount > 0 ? `${totalBookingsCount} টি লাইভ অর্ডার` : 'কোনো অর্ডার নেই (ফ্রেশ)'}
                     </span>
                   </div>
 
@@ -980,15 +1004,15 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="bg-gradient-to-br from-slate-900 to-brand-darkBlue p-5 rounded-3xl text-white shadow-md space-y-1">
-                    <span className="text-[11px] font-bold text-sky-200 block">মাসিক প্রাক্কলিত আয়</span>
-                    <h3 className="text-2xl font-black">৳{estimatedMonthlyRevenue.toLocaleString()}</h3>
+                    <span className="text-[11px] font-bold text-sky-200 block">মোট আয় (লাইভ)</span>
+                    <h3 className="text-2xl font-black">৳{totalLiveOrderValue.toLocaleString()}</h3>
                     <span className="text-[11px] text-emerald-300 font-semibold">
-                      আদায়কৃত লাইভ: ৳{actualCompletedRevenue}
+                      সম্পন্ন ও পরিশোধিত: ৳{actualCompletedRevenue.toLocaleString()}
                     </span>
                   </div>
                 </div>
 
-                {/* Revenue Analytics Bar Chart (SVG/Tailwind) */}
+                {/* Revenue Analytics Bar Chart (100% Real-Time Bookings) */}
                 <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
@@ -996,28 +1020,32 @@ export default function AdminDashboard() {
                         সাপ্তাহিক রেভিনিউ অ্যানালিটিক্স (Weekly Revenue Chart)
                       </h3>
                       <p className="text-xs text-slate-500">
-                        গত ৭ দিনের সার্ভিস বুকিং ও ডেলিভারি আয়ের চিত্র
+                        গত ৭ দিনের বাস্তব অর্ডার ও ডেলিভারি আয়ের লাইভ চিত্র
                       </p>
                     </div>
                     <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 self-start">
-                      গড় দৈনিক: ৳২১,৩৫৭
+                      গড় দৈনিক: ৳{dailyAvgRevenue.toLocaleString()}
                     </span>
                   </div>
 
                   <div className="h-52 flex items-end justify-between gap-2 sm:gap-4 pt-6 pb-2 border-b border-slate-100">
-                    {WEEKLY_REVENUE.map((item, idx) => {
-                      const heightPct = Math.round((item.amount / maxChartVal) * 100);
+                    {weeklyRevenueData.map((item, idx) => {
+                      const heightPct = item.amount > 0 ? Math.max(8, Math.round((item.amount / maxChartVal) * 100)) : 4;
                       return (
                         <div
                           key={idx}
                           className="flex-1 flex flex-col items-center gap-2 group h-full justify-end"
                         >
                           <div className="text-[10px] font-bold text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                            ৳{(item.amount / 1000).toFixed(1)}k
+                            ৳{item.amount}
                           </div>
                           <div className="w-full max-w-[42px] bg-slate-100 rounded-t-xl overflow-hidden flex items-end h-36">
                             <div
-                              className="w-full bg-gradient-to-t from-brand-blue to-emerald-400 rounded-t-xl transition-all duration-500 group-hover:from-brand-darkBlue group-hover:to-emerald-500"
+                              className={`w-full rounded-t-xl transition-all duration-500 ${
+                                item.amount > 0
+                                  ? 'bg-gradient-to-t from-brand-blue to-emerald-400 group-hover:from-brand-darkBlue group-hover:to-emerald-500'
+                                  : 'bg-slate-200/70'
+                              }`}
                               style={{ height: `${heightPct}%` }}
                             ></div>
                           </div>
@@ -1040,7 +1068,11 @@ export default function AdminDashboard() {
                     </button>
                   </div>
                   <div className="divide-y divide-slate-100">
-                    {bookings.slice(0, 4).map((b) => (
+                    {bookings.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                        এখনো কোনো অর্ডার আসেনি — কোনো গ্রাহক অর্ডার করলে সাথে সাথে এখানে রিয়েল-টাইমে দেখা যাবে।
+                      </div>
+                    ) : bookings.slice(0, 4).map((b) => (
                       <div key={b.id} className="py-3 flex items-center justify-between text-xs">
                         <div>
                           <strong className="text-slate-900">
@@ -2168,7 +2200,7 @@ export default function AdminDashboard() {
                       className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
                     />
                     <button
-                      onClick={() => setPromoBanner(bannerDraft)}
+                      onClick={() => updatePromoBanner(bannerDraft)}
                       className="px-6 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white text-xs font-bold shadow shrink-0"
                     >
                       ব্যানার আপডেট করুন
@@ -2178,97 +2210,130 @@ export default function AdminDashboard() {
 
                 {/* Coupon Creator & List */}
                 <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-5">
-                  <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
-                    <Ticket className="w-5 h-5 text-emerald-600" />
-                    ডিসকাউন্ট কুপন ও প্রমো কোড ম্যানেজার
-                  </h3>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
+                      <Ticket className="w-5 h-5 text-emerald-600" />
+                      ডিসকাউন্ট কুপন ও প্রমো কোড ম্যানেজার
+                    </h3>
+                    <span className="text-[11px] font-bold text-slate-500">
+                      মোট {coupons.length} টি কুপন • তৈরি/পোস্ট করলেই গ্রাহকেরা দেখতে ও ব্যবহার করতে পারবেন
+                    </span>
+                  </div>
 
                   <form
                     onSubmit={handleCreateCoupon}
-                    className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200"
+                    className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200"
                   >
-                    <input
-                      type="text"
-                      required
-                      placeholder="কুপন কোড (যেমন: DHAKA100)"
-                      value={newCouponCode}
-                      onChange={(e) => setNewCouponCode(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs uppercase font-bold bg-white"
-                    />
-                    <input
-                      type="number"
-                      required
-                      placeholder="ছাড়ের পরিমাণ (৳)"
-                      value={newCouponDiscount}
-                      onChange={(e) => setNewCouponDiscount(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
-                    />
-                    <input
-                      type="number"
-                      placeholder="ন্যূনতম অর্ডার (৳)"
-                      value={newCouponMin}
-                      onChange={(e) => setNewCouponMin(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
-                    />
-                    <button
-                      type="submit"
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow"
-                    >
-                      + কুপন তৈরি করুন
-                    </button>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                      <input
+                        type="text"
+                        required
+                        placeholder="কুপন কোড (যেমন: COX50)"
+                        value={newCouponCode}
+                        onChange={(e) => setNewCouponCode(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl border border-slate-200 text-xs uppercase font-bold bg-white"
+                      />
+                      <input
+                        type="number"
+                        required
+                        placeholder="ছাড়ের পরিমাণ (৳)"
+                        value={newCouponDiscount}
+                        onChange={(e) => setNewCouponDiscount(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl border border-slate-200 text-xs bg-white"
+                      />
+                      <input
+                        type="number"
+                        placeholder="ন্যূনতম অর্ডার (৳)"
+                        value={newCouponMin}
+                        onChange={(e) => setNewCouponMin(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl border border-slate-200 text-xs bg-white"
+                      />
+                      <button
+                        type="submit"
+                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow flex items-center justify-center gap-1.5"
+                      >
+                        <Megaphone className="w-3.5 h-3.5" />
+                        <span>+ কুপন তৈরি ও পোস্ট করুন</span>
+                      </button>
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-700 font-semibold cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={postCouponToUsers}
+                        onChange={(e) => setPostCouponToUsers(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600 rounded"
+                      />
+                      <span>📢 তৈরি করার সাথে সাথে সব গ্রাহকের ফোনে অফার নোটিফিকেশন ও হোমপেজ ব্যানারে পোস্ট করুন</span>
+                    </label>
                   </form>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {coupons.map((c) => (
-                      <div
-                        key={c.code}
-                        className={`p-4 rounded-2xl border space-y-2 ${
-                          c.active
-                            ? 'bg-emerald-50/40 border-emerald-200'
-                            : 'bg-slate-50 border-slate-200 opacity-60'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <strong className="text-sm font-black text-slate-900 tracking-wider">
-                            {c.code}
-                          </strong>
-                          <button
-                            onClick={() => toggleCoupon(c.code)}
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              c.active ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'
-                            }`}
-                          >
-                            {c.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
-                          </button>
-                        </div>
-                        <p className="text-xs font-bold text-brand-blue">৳{c.discount} ছাড়</p>
-                        <p className="text-[11px] text-slate-500">
-                          ন্যূনতম অর্ডার: ৳{c.minOrder} • {c.description}
-                        </p>
-                        <div className="pt-2 border-t border-slate-200/60 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setEditingCouponModal(c)}
-                            className="flex-1 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-brand-blue font-bold text-xs flex items-center justify-center gap-1 transition-colors"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                            <span>এডিট</span>
-                          </button>
+                  {coupons.length === 0 ? (
+                    <div className="p-8 rounded-2xl border border-dashed border-slate-200 text-center text-xs text-slate-400">
+                      এখনো কোনো কুপন তৈরি করা হয়নি — উপরের ফরম থেকে নতুন কুপন তৈরি ও পোস্ট করুন।
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {coupons.map((c) => (
+                        <div
+                          key={c.code}
+                          className={`p-4 rounded-2xl border space-y-2.5 ${
+                            c.active
+                              ? 'bg-emerald-50/40 border-emerald-200'
+                              : 'bg-slate-50 border-slate-200 opacity-60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <strong className="text-sm font-black text-slate-900 tracking-wider">
+                              {c.code}
+                            </strong>
+                            <button
+                              type="button"
+                              onClick={() => toggleCoupon(c.code)}
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                c.active ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'
+                              }`}
+                            >
+                              {c.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
+                            </button>
+                          </div>
+                          <p className="text-xs font-bold text-brand-blue">৳{c.discount} ছাড়</p>
+                          <p className="text-[11px] text-slate-500">
+                            ন্যূনতম অর্ডার: ৳{c.minOrder} • {c.description}
+                          </p>
                           <button
                             type="button"
-                            onClick={() => setDeletingCouponModal(c)}
-                            className="py-1.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs flex items-center justify-center gap-1 transition-colors"
+                            onClick={() => publishCouponToCustomers(c)}
+                            className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>ডিলিট</span>
+                            <Megaphone className="w-3.5 h-3.5" />
+                            <span>গ্রাহকদের পোস্ট করুন</span>
                           </button>
+                          <div className="pt-2 border-t border-slate-200/60 flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingCouponModal(c)}
+                              className="flex-1 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-brand-blue font-bold text-xs flex items-center justify-center gap-1 transition-colors"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                              <span>এডিট</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingCouponModal(c)}
+                              className="py-1.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs flex items-center justify-center gap-1 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>ডিলিট</span>
+                            </button>
+                          </div>
+                          <span className="text-[10px] text-slate-400 block text-center font-medium">
+                            🔒 প্রতি অ্যাকাউন্টে লাইফটাইম ১ বার ব্যবহারযোগ্য
+                          </span>
                         </div>
-                        <span className="text-[10px] text-slate-400 block text-center font-medium">
-                          🔒 প্রতি অ্যাকাউন্টে লাইফটাইম ১ বার ব্যবহারযোগ্য
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -2558,19 +2623,21 @@ export default function AdminDashboard() {
                             </td>
                             <td className="py-3 px-3 text-center">
                               <button
-                                onClick={() =>
-                                  updateBookingStatus(b.id, b.status, {
-                                    paymentStatus: b.paymentStatus === 'paid' ? 'unpaid' : 'paid',
-                                  })
-                                }
+                                onClick={() => {
+                                  if (b.paymentStatus === 'paid') {
+                                    updateBookingStatus(b.id, b.status, { paymentStatus: 'unpaid' });
+                                  } else {
+                                    confirmPayment(b.id);
+                                  }
+                                }}
                                 className={`px-2.5 py-1 rounded-full text-[10px] font-black transition-colors ${
                                   b.paymentStatus === 'paid'
                                     ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                                     : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
                                 }`}
-                                title="ক্লিক করে স্ট্যাটাস পরিবর্তন করুন"
+                                title="ক্লিক করে পেমেন্ট কনফার্ম / পরিবর্তন করুন"
                               >
-                                {b.paymentStatus === 'paid' ? 'পরিশোধিত ✓' : 'অপরিশোধিত / বাকি'}
+                                {b.paymentStatus === 'paid' ? 'পরিশোধিত ✓' : 'কনফার্ম করুন'}
                               </button>
                             </td>
                             <td className="py-3 px-3 text-center space-x-1.5 whitespace-nowrap">
@@ -3224,8 +3291,8 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-slate-400 block">মাসিক প্রাক্কলিত আয়</span>
-                    <h3 className="text-2xl font-black text-purple-700">৳{estimatedMonthlyRevenue}</h3>
+                    <span className="text-[11px] font-bold text-slate-400 block">মোট লাইভ অর্ডার আয়</span>
+                    <h3 className="text-2xl font-black text-purple-700">৳{totalLiveOrderValue.toLocaleString()}</h3>
                     <span className="text-[11px] text-purple-600 font-semibold">টার্গেট রানরেট</span>
                   </div>
                 </div>
@@ -3567,7 +3634,10 @@ export default function AdminDashboard() {
         {/* ============================================================== */}
         {/* MODAL 1: ONLINE PAYMENT PROOF & VERIFICATION MODAL             */}
         {/* ============================================================== */}
-        {selectedPaymentProofBooking && (
+        {selectedPaymentProofBooking && (() => {
+          const liveProof = bookings.find((b) => b.id === selectedPaymentProofBooking.id) || selectedPaymentProofBooking;
+          const isPaid = liveProof.paymentStatus === 'paid';
+          return (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
             <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-5 sm:p-6 border border-slate-200 space-y-4 my-auto animate-scale-up max-h-[92vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b pb-3 border-slate-100">
@@ -3591,25 +3661,25 @@ export default function AdminDashboard() {
                 <div>
                   <span className="text-slate-400 block text-[10px]">অর্ডার আইডি:</span>
                   <strong className="text-brand-blue font-black font-mono">
-                    #{selectedPaymentProofBooking.id}
+                    #{liveProof.id}
                   </strong>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">মোট প্রদেয় বিল:</span>
                   <strong className="text-slate-900 font-black text-sm">
-                    ৳{selectedPaymentProofBooking.total}
+                    ৳{liveProof.total}
                   </strong>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">গ্রাহকের নাম:</span>
                   <span className="font-bold text-slate-800">
-                    {selectedPaymentProofBooking.customerName}
+                    {liveProof.customerName}
                   </span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">পেমেন্ট মাধ্যম:</span>
                   <span className="font-bold uppercase text-pink-600">
-                    {selectedPaymentProofBooking.paymentMethod}
+                    {liveProof.paymentMethod}
                   </span>
                 </div>
               </div>
@@ -3620,11 +3690,11 @@ export default function AdminDashboard() {
                   ১. প্রেরক বিকাশ/নগদ নম্বর (বা শেষ ৪ ডিজিট):
                 </span>
                 <p className="text-base font-black font-mono text-pink-700">
-                  {selectedPaymentProofBooking.paymentSenderNumber || selectedPaymentProofBooking.customerPhone || 'প্রদান করা হয়নি'}
+                  {liveProof.paymentSenderNumber || liveProof.customerPhone || 'প্রদান করা হয়নি'}
                 </p>
-                {selectedPaymentProofBooking.transactionId && (
+                {liveProof.transactionId && (
                   <p className="text-[11px] text-slate-500 font-mono mt-1">
-                    TrxID: <strong>{selectedPaymentProofBooking.transactionId}</strong>
+                    TrxID: <strong>{liveProof.transactionId}</strong>
                   </p>
                 )}
               </div>
@@ -3634,13 +3704,13 @@ export default function AdminDashboard() {
                 <span className="text-xs font-bold text-slate-700 block">
                   ২. পেমেন্ট স্লিপ / ট্রানজেকশন স্ক্রিনশট:
                 </span>
-                {selectedPaymentProofBooking.paymentScreenshot ? (
+                {liveProof.paymentScreenshot ? (
                   <div
-                    onClick={() => setImageZoomModal(selectedPaymentProofBooking.paymentScreenshot)}
+                    onClick={() => setImageZoomModal(liveProof.paymentScreenshot)}
                     className="relative group cursor-pointer rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-950 flex items-center justify-center max-h-72"
                   >
                     <img
-                      src={selectedPaymentProofBooking.paymentScreenshot}
+                      src={liveProof.paymentScreenshot}
                       alt="Payment Slip Proof"
                       className="w-full h-auto max-h-72 object-contain"
                     />
@@ -3656,8 +3726,8 @@ export default function AdminDashboard() {
                 )}
               </div>
 
-              {/* Action Buttons */}
-              <div className="pt-2 flex items-center justify-between gap-3 border-t border-slate-100">
+              {/* Action Buttons (Clickable Payment Confirmed -> Sends Live Alert to User) */}
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setSelectedPaymentProofBooking(null)}
@@ -3666,28 +3736,43 @@ export default function AdminDashboard() {
                   বন্ধ করুন
                 </button>
 
-                {selectedPaymentProofBooking.paymentStatus === 'paid' ? (
-                  <span className="px-4 py-2.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center gap-1.5">
-                    <CheckCircle className="w-4 h-4 text-emerald-600" />
-                    <span>✓ পেমেন্ট কনফার্মড</span>
-                  </span>
-                ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  {isPaid && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateBookingStatus(liveProof.id, liveProof.status, { paymentStatus: 'unpaid' });
+                      }}
+                      className="px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs transition-colors"
+                    >
+                      বাকি করুন
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
-                      confirmPayment(selectedPaymentProofBooking.id);
+                      confirmPayment(liveProof.id);
                       setSelectedPaymentProofBooking(null);
                     }}
-                    className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all"
+                    className={`px-5 py-2.5 rounded-xl font-bold text-xs shadow-md flex items-center gap-1.5 transition-all active:scale-95 ${
+                      isPaid
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20'
+                    }`}
                   >
-                    <Check className="w-4 h-4" />
-                    <span>পেমেন্ট নিশ্চিত করুন (Confirm Payment)</span>
+                    <CheckCircle className="w-4 h-4" />
+                    <span>
+                      {isPaid
+                        ? '✓ পেমেন্ট কনফার্মড (গ্রাহককে জানান)'
+                        : 'পেমেন্ট কনফার্ম করুন (গ্রাহককে জানান)'}
+                    </span>
                   </button>
-                )}
+                </div>
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* ============================================================== */}
         {/* MODAL 2: FULL SERVICE EDIT MODAL (COMPLETE CLIENT CONTROL)     */}

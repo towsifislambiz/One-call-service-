@@ -50,7 +50,7 @@ import {
 
 const ServiceContext = createContext();
 
-const STORAGE_PREFIX = 'ocs_v2_';
+const STORAGE_PREFIX = 'ocs_v3_';
 
 export const DEFAULT_SITE_HEADINGS = {
   heroHeading1: 'এক কলেই সমাধান!',
@@ -99,34 +99,7 @@ export function ServiceProvider({ children }) {
   const [bookings, setBookings] = useState(() => loadStorage('bookings', INITIAL_BOOKINGS));
   const [staff, setStaff] = useState(() => loadStorage('staff', INITIAL_STAFF));
   const [staffApplications, setStaffApplications] = useState(() =>
-    loadStorage('staff_applications', [
-      {
-        id: 'STF-CXB-9104',
-        fullName: 'মোঃ জসিম উদ্দিন',
-        phone: '01812345678',
-        trade: 'ac-repair',
-        workArea: 'kolatoli',
-        payoutNumber: '01812345678',
-        experience: '৪+ বছর',
-        profilePhotoUrl: 'https://images.unsplash.com/photo-1540569014015-19a7be504e3a?w=400&auto=format&fit=crop&q=80',
-        staffNidNumber: '19921234567890',
-        staffNidFrontUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-        staffNidBackUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-        drivingLicense: 'DL-CXB-44910',
-        drivingLicenseUrl: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?w=800&auto=format&fit=crop&q=80',
-        utilityBillUrl: '',
-        guardian: {
-          relation: 'বাবা',
-          name: 'মোঃ রফিকুল ইসলাম',
-          phone: '01711223344',
-          nidNumber: '19651234567890',
-          nidFrontUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-          nidBackUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-        },
-        status: 'pending',
-        appliedAt: '2026-11-26T14:30:00.000Z',
-      },
-    ])
+    loadStorage('staff_applications', [])
   );
   const [dhakaAreas, setDhakaAreas] = useState(() => {
     const loaded = loadStorage('areas', DHAKA_AREAS);
@@ -138,21 +111,7 @@ export function ServiceProvider({ children }) {
   const [coupons, setCoupons] = useState(() => loadStorage('coupons', INITIAL_COUPONS));
   const [reviews, setReviews] = useState(() => loadStorage('reviews', INITIAL_REVIEWS));
   const [pendingReviews, setPendingReviews] = useState(() =>
-    loadStorage('pending_reviews', [
-      {
-        id: 'prev-101',
-        bookingId: 'OCS-8841',
-        customerName: 'তানভীর মাহমুদ',
-        customerPhone: '01712345678',
-        area: 'kolatoli',
-        serviceName: 'এসি ইনস্টলেশন ও মাস্টার জেট ওয়াশ সার্ভিস',
-        rating: 5,
-        comment: 'খুবই ভালো সার্ভিস। টেকনিশিয়ান নির্দিষ্ট সময়ে এসে নিখুঁতভাবে এসির জেট ওয়াশ করে দিয়েছেন।',
-        date: '২০২৬-১১-২৫',
-        status: 'pending',
-        createdAt: '2026-11-25T11:00:00.000Z',
-      },
-    ])
+    loadStorage('pending_reviews', [])
   );
   const [promoBanner, setPromoBanner] = useState(() =>
     loadStorage('promo_banner', BRAND_INFO.promoBanner)
@@ -269,70 +228,11 @@ export function ServiceProvider({ children }) {
 
   // Real-time Unified Notifications (Admin, Staff & User)
   const [notifications, setNotifications] = useState(() =>
-    loadStorage('notifications', [
-      {
-        id: 'NTF-1001',
-        targetRole: 'all',
-        targetPhone: null,
-        bookingId: null,
-        title: '🎉 One Call Service অ্যাপে স্বাগতম!',
-        message: 'প্রথম অর্ডারে ONECALL50 কোডে ৫০৳ ছাড় উপভোগ করুন। কক্সবাজারে মাত্র ৩০-৪৫ মিনিটে এক্সপ্রেস সেবা।',
-        type: 'promo',
-        createdAt: '2026-12-01T08:00:00.000Z',
-        readBy: [],
-      },
-      {
-        id: 'NTF-1002',
-        targetRole: 'user',
-        targetPhone: '01898765432',
-        bookingId: 'OCS-8840',
-        title: '✅ টেকনিশিয়ান রওনা দিয়েছেন (#OCS-8840)',
-        message: 'আপনার অর্ডারের জন্য তানভীর হাসান সুমন নির্ধারিত হয়েছেন (আনুমানিক উপস্থিতি: ১৫ - ২০ মিনিট)।',
-        type: 'order',
-        createdAt: '2026-12-01T09:15:00.000Z',
-        readBy: [],
-      },
-      {
-        id: 'NTF-1003',
-        targetRole: 'staff',
-        targetPhone: '01822556677',
-        bookingId: 'OCS-8840',
-        title: '🔔 নতুন কাজের অ্যালার্ট (#OCS-8840)',
-        message: 'সুগন্ধা পয়েন্ট এলাকায় ২৪ ঘণ্টা জরুরি ওষুধ ডেলিভারি কাজ আপনাকে অ্যাসাইন করা হয়েছে।',
-        type: 'staff_alert',
-        createdAt: '2026-12-01T09:15:00.000Z',
-        readBy: [],
-      },
-      {
-        id: 'NTF-1004',
-        targetRole: 'admin',
-        targetPhone: null,
-        bookingId: 'OCS-8841',
-        title: '📥 নতুন বুকিং এসেছে (#OCS-8841)',
-        message: 'কলাতলী জোন থেকে তানভীর মাহমুদ এসি মাস্টার জেট ওয়াশ সার্ভিস বুক করেছেন। স্টাফ অ্যাসাইন করুন।',
-        type: 'order',
-        createdAt: '2026-12-01T09:30:00.000Z',
-        readBy: [],
-      },
-    ])
+    loadStorage('notifications', [])
   );
 
   const [customRequests, setCustomRequests] = useState(() =>
-    loadStorage('custom_requests', [
-      {
-        id: 'REQ-101',
-        customerName: 'সাদিয়া তাসনিম',
-        customerPhone: '01855667788',
-        customerAddress: 'বাড়ি #১৫, রোড #৭, ধানমন্ডি ২৭',
-        area: 'dhanmondi',
-        description:
-          'ধানমন্ডি ২৭ নম্বরের বাসা থেকে ৩টি বড় মাটির টব ও বনসাই গাছ বারিধারা ডিওএইচএসে সাবধানে নিয়ে যাওয়া দরকার।',
-        status: 'pending',
-        urgency: 'আজকের মধ্যেই',
-        estimatedBudget: '৳৮০০ - ১,০০০',
-        createdAt: '2026-11-24T19:00:00.000Z',
-      },
-    ])
+    loadStorage('custom_requests', [])
   );
 
   const [selectedArea, setSelectedArea] = useState(() => {
@@ -481,21 +381,30 @@ export function ServiceProvider({ children }) {
       return;
     }
 
-    // Seed database if clean/empty
-    seedCollectionIfEmpty('bookings', INITIAL_BOOKINGS);
+    // Seed catalog, staff roster & promo coupons if completely empty (never seed fake orders)
     seedCollectionIfEmpty('services', ALL_SERVICES);
     seedCollectionIfEmpty('staff', INITIAL_STAFF);
     seedCollectionIfEmpty('coupons', INITIAL_COUPONS);
 
-    // Live Snapshot: Bookings (sorted newest first)
+    // Live Snapshot: Bookings (sorted newest first, supports empty 0 state)
     const unsubBookings = subscribeToCollection(
       'bookings',
       (liveBookings) => {
-        if (Array.isArray(liveBookings) && liveBookings.length > 0) {
-          const sorted = [...liveBookings].sort(
-            (a, b) => new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0)
-          );
-          setBookings(sorted);
+        if (Array.isArray(liveBookings)) {
+          const now = Date.now();
+          const map = new Map();
+          liveBookings.forEach((b) => map.set(b.id, b));
+          setBookings((prev) => {
+            prev.forEach((b) => {
+              const age = now - (b.createdAt ? Date.parse(b.createdAt) : 0);
+              if (!map.has(b.id) && age >= 0 && age < 8000) {
+                map.set(b.id, b);
+              }
+            });
+            return Array.from(map.values()).sort(
+              (a, b) => new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0)
+            );
+          });
           setFirebaseStatus('connected');
           setLastSyncTime(new Date().toLocaleTimeString('bn-BD'));
         }
@@ -503,13 +412,23 @@ export function ServiceProvider({ children }) {
       () => setFirebaseStatus('offline')
     );
 
-    // Live Snapshot: Custom Requests (sorted newest first)
+    // Live Snapshot: Custom Requests (sorted newest first, supports empty 0 state)
     const unsubCustom = subscribeToCollection('customRequests', (liveReqs) => {
-      if (Array.isArray(liveReqs) && liveReqs.length > 0) {
-        const sorted = [...liveReqs].sort(
-          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-        );
-        setCustomRequests(sorted);
+      if (Array.isArray(liveReqs)) {
+        const now = Date.now();
+        const map = new Map();
+        liveReqs.forEach((r) => map.set(r.id, r));
+        setCustomRequests((prev) => {
+          prev.forEach((r) => {
+            const age = now - (r.createdAt ? Date.parse(r.createdAt) : 0);
+            if (!map.has(r.id) && age >= 0 && age < 8000) {
+              map.set(r.id, r);
+            }
+          });
+          return Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+          );
+        });
         setFirebaseStatus('connected');
       }
     });
@@ -528,9 +447,9 @@ export function ServiceProvider({ children }) {
       }
     });
 
-    // Live Snapshot: Staff Applications (sorted newest first)
+    // Live Snapshot: Staff Applications (sorted newest first, supports empty 0 state)
     const unsubStaffApps = subscribeToCollection('staff_applications', (liveApps) => {
-      if (Array.isArray(liveApps) && liveApps.length > 0) {
+      if (Array.isArray(liveApps)) {
         const sorted = [...liveApps].sort(
           (a, b) => new Date(b.appliedAt || b.createdAt || 0) - new Date(a.appliedAt || a.createdAt || 0)
         );
@@ -661,22 +580,20 @@ export function ServiceProvider({ children }) {
 
         isInitialNotifSnapRef.current = false;
 
-        if (liveNotifs.length > 0) {
-          const now = Date.now();
-          setNotifications((prev) => {
-            const map = new Map();
-            liveNotifs.forEach((item) => map.set(item.id, item));
-            prev.forEach((item) => {
-              const age = now - (item.createdAt ? Date.parse(item.createdAt) : 0);
-              if (!map.has(item.id) && age >= 0 && age < 8000) {
-                map.set(item.id, item);
-              }
-            });
-            return Array.from(map.values()).sort(
-              (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-            );
+        const now = Date.now();
+        setNotifications((prev) => {
+          const map = new Map();
+          liveNotifs.forEach((item) => map.set(item.id, item));
+          prev.forEach((item) => {
+            const age = now - (item.createdAt ? Date.parse(item.createdAt) : 0);
+            if (!map.has(item.id) && age >= 0 && age < 8000) {
+              map.set(item.id, item);
+            }
           });
-        }
+          return Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+          );
+        });
       }
     });
 
@@ -1420,7 +1337,7 @@ export function ServiceProvider({ children }) {
     addToast(`বুকিং #${bookingId}-এর আনুমানিক সময় (${cleanEta}) আপডেট করা হয়েছে!`, 'success');
   };
 
-  // Payment Verification & Confirmation (bKash / Nagad / Online)
+  // Payment Verification & Confirmation (bKash / Nagad / Online / COD)
   const confirmPayment = (bookingId) => {
     const targetBooking = bookings.find((b) => b.id === bookingId);
     const patch = {
@@ -1431,18 +1348,34 @@ export function ServiceProvider({ children }) {
       prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
     );
     syncDocument('bookings', bookingId, patch);
+    const methodLabel = String(targetBooking?.paymentMethod || 'online').toUpperCase();
     if (targetBooking?.customerPhone) {
       sendNotification({
         targetRole: 'user',
         targetPhone: targetBooking.customerPhone,
         bookingId,
-        title: `💳 পেমেন্ট নিশ্চিত হয়েছে (#${bookingId})`,
-        message: `আপনার ৳${targetBooking.total || ''} পেমেন্ট অ্যাডমিন কর্তৃক ভেরিফাই ও কনফার্ম করা হয়েছে।`,
+        route: '/account',
+        title: `💳 পেমেন্ট কনফার্ম হয়েছে (#${bookingId})`,
+        message: `আপনার ৳${targetBooking.total || ''} (${methodLabel}) পেমেন্ট অ্যাডমিন কর্তৃক ভেরিফাই ও কনফার্ম করা হয়েছে।`,
         type: 'order',
         silent: true,
       });
     }
-    addToast(`অর্ডার #${bookingId} এর পেমেন্ট কনফার্ম করা হয়েছে! গ্রাহককে কনফার্মেশন পাঠানো হয়েছে।`, 'success');
+    const staffPhone = targetBooking?.assignedStaffDetails?.phone ||
+      (targetBooking?.assignedStaffId ? staff.find((s) => s.id === targetBooking.assignedStaffId)?.phone : null);
+    if (staffPhone) {
+      sendNotification({
+        targetRole: 'staff',
+        targetPhone: staffPhone,
+        bookingId,
+        route: '/staff',
+        title: `💳 পেমেন্ট কনফার্মড (#${bookingId})`,
+        message: `${targetBooking?.customerName || 'গ্রাহক'}-এর ৳${targetBooking?.total || ''} (${methodLabel}) পেমেন্ট অ্যাডমিন ভেরিফাই করেছেন।`,
+        type: 'staff_alert',
+        silent: true,
+      });
+    }
+    addToast(`অর্ডার #${bookingId} এর পেমেন্ট কনফার্ম করা হয়েছে! গ্রাহকের কাছে নোটিফিকেশন পাঠানো হয়েছে।`, 'success');
   };
 
   // Add Custom Request
@@ -1786,24 +1719,73 @@ export function ServiceProvider({ children }) {
     return { valid: true, coupon: found };
   };
 
-  const addCoupon = (couponData) => {
+  const updatePromoBanner = (nextText) => {
+    const cleanText = String(nextText || '').trim();
+    setPromoBanner(cleanText);
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'promo_banner', JSON.stringify(cleanText));
+    } catch {}
+    setSiteHeadings((prev) => {
+      const updated = { ...prev, promoBanner: cleanText };
+      try {
+        localStorage.setItem(STORAGE_PREFIX + 'site_headings', JSON.stringify(updated));
+      } catch {}
+      syncDocument('site_config', 'headings', updated);
+      return updated;
+    });
+    setBrandInfo((prevB) => ({ ...prevB, promoBanner: cleanText }));
+    addToast('প্রোমো ব্যানার সফলভাবে ওয়েবসাইটে আপডেট হয়েছে!', 'success');
+  };
+
+  const publishCouponToCustomers = (couponOrCode) => {
+    const target =
+      typeof couponOrCode === 'string'
+        ? coupons.find((c) => c.code.toUpperCase() === couponOrCode.trim().toUpperCase())
+        : couponOrCode;
+    if (!target || !target.code) return;
+    const cleanCode = target.code.trim().toUpperCase();
+    const bannerText = `🎉 নতুন প্রমো অফার! "${cleanCode}" কুপনে ৳${target.discount} ছাড় (ন্যূনতম অর্ডার ৳${target.minOrder || 0})`;
+
+    updatePromoBanner(bannerText);
+    sendNotification({
+      targetRole: 'all',
+      route: '/',
+      title: `🎟️ নতুন কুপন অফার: ${cleanCode} (৳${target.discount} ছাড়!)`,
+      message: `${target.description || 'স্পেশাল ডিসকাউন্ট'} — অর্ডার করার সময় "${cleanCode}" ব্যবহার করুন (ন্যূনতম অর্ডার ৳${target.minOrder || 0})।`,
+      type: 'promo',
+      silent: true,
+    });
+    addToast(`কুপন "${cleanCode}" সব গ্রাহকের কাছে ও হোমপেজ ব্যানারে পোস্ট করা হয়েছে!`, 'success');
+  };
+
+  const addCoupon = (couponData, postToCustomers = true) => {
     const cleanCode = couponData.code.trim().toUpperCase();
     const newCoupon = {
+      id: cleanCode,
       ...couponData,
       code: cleanCode,
       active: true,
       createdAt: new Date().toISOString(),
     };
-    setCoupons((prev) => [newCoupon, ...prev.filter((c) => c.code !== cleanCode)]);
+    setCoupons((prev) => [newCoupon, ...prev.filter((c) => c.code.toUpperCase() !== cleanCode)]);
     syncDocument('coupons', cleanCode, newCoupon);
-    addToast(`প্রমো কোড "${cleanCode}" সফলভাবে তৈরি হয়েছে!`, 'success');
+    if (postToCustomers) {
+      publishCouponToCustomers(newCoupon);
+    } else {
+      addToast(`প্রমো কোড "${cleanCode}" সফলভাবে তৈরি হয়েছে!`, 'success');
+    }
   };
 
   const editCoupon = (oldCode, updatedData) => {
     const cleanOld = oldCode.trim().toUpperCase();
     const cleanNew = (updatedData.code || oldCode).trim().toUpperCase();
+    const existing = coupons.find((c) => c.code.toUpperCase() === cleanOld);
+    const oldDocId = existing?.id || cleanOld;
+    const newDocId = cleanOld === cleanNew ? oldDocId : cleanNew;
     const updatedCoupon = {
+      ...existing,
       ...updatedData,
+      id: newDocId,
       code: cleanNew,
       updatedAt: new Date().toISOString(),
     };
@@ -1813,26 +1795,31 @@ export function ServiceProvider({ children }) {
     );
 
     if (cleanOld !== cleanNew) {
-      removeDocument('coupons', cleanOld);
+      removeDocument('coupons', oldDocId);
     }
-    syncDocument('coupons', cleanNew, updatedCoupon);
+    syncDocument('coupons', newDocId, updatedCoupon);
     addToast(`কুপন "${cleanNew}" সফলভাবে আপডেট করা হয়েছে!`, 'success');
   };
 
   const deleteCoupon = (code) => {
     const clean = code.trim().toUpperCase();
+    const existing = coupons.find((c) => c.code.toUpperCase() === clean);
     setCoupons((prev) => prev.filter((c) => c.code.toUpperCase() !== clean));
-    removeDocument('coupons', clean);
+    removeDocument('coupons', existing?.id || clean);
+    if (existing?.id && existing.id !== clean) {
+      removeDocument('coupons', clean);
+    }
     addToast(`কুপন "${clean}" সফলভাবে মুছে ফেলা হয়েছে!`, 'info');
   };
 
   const toggleCoupon = (code) => {
-    const target = coupons.find((c) => c.code === code);
+    const clean = code.trim().toUpperCase();
+    const target = coupons.find((c) => c.code.toUpperCase() === clean);
     const nextActive = !target?.active;
     setCoupons((prev) =>
-      prev.map((c) => (c.code === code ? { ...c, active: nextActive } : c))
+      prev.map((c) => (c.code.toUpperCase() === clean ? { ...c, active: nextActive } : c))
     );
-    syncDocument('coupons', code, { active: nextActive });
+    syncDocument('coupons', target?.id || clean, { active: nextActive });
   };
 
   // -------------------------------------------------------------
@@ -2070,6 +2057,8 @@ export function ServiceProvider({ children }) {
         updateAreaFee,
         validateCoupon,
         addCoupon,
+        publishCouponToCustomers,
+        updatePromoBanner,
         editCoupon,
         deleteCoupon,
         toggleCoupon,

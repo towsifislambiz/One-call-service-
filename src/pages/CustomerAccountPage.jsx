@@ -327,15 +327,12 @@ export default function CustomerAccountPage() {
     }
   };
 
-  // Filter user's bookings strictly: NO FAKE / FALLBACK ORDERS (with normalized phone matching)
+  // Filter user's bookings strictly: ONLY REAL MATCHED USER ORDERS
   const myBookings = useMemo(() => {
     if (!customerUser) return [];
     const phone = normalizePhoneKey(customerUser.phone);
     const email = customerUser.email ? customerUser.email.trim().toLowerCase() : '';
     const uid = customerUser.uid || customerUser.id || '';
-    
-    // Only the explicit demo tester accounts get the demo orders
-    const isDemoTester = phone === '01869544724' || email === 'demo@onecallservice.com';
 
     return bookings.filter((b) => {
       const bPhone = normalizePhoneKey(b.customerPhone);
@@ -344,7 +341,6 @@ export default function CustomerAccountPage() {
       if (phone && bPhone && phone === bPhone) return true;
       if (email && bEmail && email === bEmail) return true;
       if (uid && bCid && uid === bCid) return true;
-      if (isDemoTester && (bPhone === '01712345678' || ['OCS-8841', 'OCS-8840'].includes(b.id))) return true;
       return false;
     });
   }, [customerUser, bookings]);
@@ -354,14 +350,12 @@ export default function CustomerAccountPage() {
     if (!customerUser) return [];
     const phone = normalizePhoneKey(customerUser.phone);
     const email = customerUser.email ? customerUser.email.trim().toLowerCase() : '';
-    const isDemoTester = phone === '01869544724';
 
     return customRequests.filter((r) => {
       const rPhone = normalizePhoneKey(r.customerPhone);
       const rEmail = r.customerEmail ? r.customerEmail.trim().toLowerCase() : '';
       if (phone && rPhone && phone === rPhone) return true;
       if (email && rEmail && email === rEmail) return true;
-      if (isDemoTester && r.id === 'REQ-101') return true;
       return false;
     });
   }, [customerUser, customRequests]);
