@@ -984,6 +984,7 @@ export function ServiceProvider({ children }) {
     sendNotification({
       targetRole: 'admin',
       bookingId: newId,
+      route: '/ocs-hq-portal-2026',
       title: `📥 নতুন বুকিং এসেছে (#${newId})`,
       message: `${bookingData.customerName || 'গ্রাহক'} (${bookingData.customerPhone || ''}) — ${bookingData.serviceName || 'সার্ভিস'} বুক করেছেন।`,
       type: 'order',

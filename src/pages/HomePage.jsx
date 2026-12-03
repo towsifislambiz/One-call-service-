@@ -287,59 +287,7 @@ export default function HomePage() {
             </div>
           )}
 
-          {/* 2. Quick 4-Tile Native App Action Strip */}
-          <div className="grid grid-cols-4 gap-2">
-            <a
-              href={`tel:${brandInfo.hotline}`}
-              className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-xs flex flex-col items-center gap-1.5 text-center active:scale-95 transition-transform"
-            >
-              <div className="w-10 h-10 rounded-xl bg-sky-50 text-brand-blue flex items-center justify-center">
-                <PhoneCall className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-bold text-slate-800 leading-tight">
-                {isEn ? 'Call Now' : 'সরাসরি কল'}
-              </span>
-            </a>
-
-            <Link
-              to="/account"
-              className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-xs flex flex-col items-center gap-1.5 text-center active:scale-95 transition-transform"
-            >
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <ClipboardList className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-bold text-slate-800 leading-tight">
-                {isEn ? 'My Orders' : 'আমার অর্ডার'}
-              </span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={openCustomModal}
-              className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-xs flex flex-col items-center gap-1.5 text-center active:scale-95 transition-transform"
-            >
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-bold text-slate-800 leading-tight">
-                {isEn ? 'Custom' : 'কাস্টম'}
-              </span>
-            </button>
-
-            <Link
-              to="/staff"
-              className="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-xs flex flex-col items-center gap-1.5 text-center active:scale-95 transition-transform"
-            >
-              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <Briefcase className="w-5 h-5" />
-              </div>
-              <span className="text-[11px] font-bold text-slate-800 leading-tight">
-                {isEn ? 'Staff' : 'কর্মী হোন'}
-              </span>
-            </Link>
-          </div>
-
-          {/* 3. Native App 3-Column Launcher Grid for All Services */}
+          {/* 2. Native App 3-Column Launcher Grid for All Services (4 quick actions live in top 3-dot menu) */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-black text-slate-900">

@@ -50,9 +50,9 @@ async function main() {
   const existing = await getExistingConfig();
   const releaseNotesLines = [
     `• সর্বশেষ ভার্সন v${appVersion} স্বয়ংক্রিয়ভাবে রিলিজ হয়েছে`,
-    cleanCommitMsg ? `• নতুন পরিবর্তন: ${cleanCommitMsg}` : null,
+    '• অ্যাপ পারফরম্যান্স, রিয়েল-টাইম অ্যালার্ট ও সিকিউরিটি আরও উন্নত করা হয়েছে',
     '• ১-ক্লিকে সরাসরি অ্যাপের ভেতর থেকেই আপডেট ইনস্টল হবে',
-  ].filter(Boolean);
+  ];
 
   const configPayload = {
     fields: {
@@ -99,9 +99,7 @@ async function main() {
       type: { stringValue: 'promo' },
       title: { stringValue: `🚀 নতুন অ্যাপ আপডেট (v${appVersion})` },
       message: {
-        stringValue: cleanCommitMsg
-          ? `নতুন আপডেট (${cleanCommitMsg}) এসেছে — ট্যাপ করে ১-ক্লিকে আপডেট করুন।`
-          : 'অ্যাপের নতুন ভার্সন এসেছে — ট্যাপ করে ১-ক্লিকে আপডেট করুন।',
+        stringValue: `নতুন ভার্সন (v${appVersion}) এসেছে — ট্যাপ করে ১-ক্লিকে আপডেট করুন।`,
       },
       createdAt: { stringValue: nowIso },
       updatedAt: { stringValue: nowIso },

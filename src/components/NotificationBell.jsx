@@ -117,8 +117,14 @@ export default function NotificationBell({
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
-          <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[85vh] flex flex-col animate-slide-up">
+        <div
+          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 z-50 bg-slate-950/75 flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[85vh] flex flex-col animate-slide-up"
+          >
             {/* Header */}
             <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -209,8 +215,12 @@ export default function NotificationBell({
                             {(n.id?.startsWith('NTF-UPD-') || n.route === '/app-update') ? (
                               <Link
                                 to={n.route || '/app-update'}
-                                onClick={() => setIsOpen(false)}
-                                className="text-[11px] font-bold text-emerald-600 hover:underline flex items-center gap-1"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  markNotificationRead(n.id, readerKey);
+                                  setIsOpen(false);
+                                }}
+                                className="text-[11px] font-bold text-emerald-600 hover:underline flex items-center gap-1 py-1 px-1.5 rounded-lg hover:bg-emerald-50"
                               >
                                 <span>{lang === 'bn' ? 'আপডেট পেজে যান' : 'Open Update'}</span>
                                 <ArrowRight className="w-3 h-3" />
@@ -218,8 +228,12 @@ export default function NotificationBell({
                             ) : (n.bookingId || n.route) ? (
                               <Link
                                 to={n.route || `/track/${n.bookingId}`}
-                                onClick={() => setIsOpen(false)}
-                                className="text-[11px] font-bold text-brand-blue hover:underline flex items-center gap-1"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  markNotificationRead(n.id, readerKey);
+                                  setIsOpen(false);
+                                }}
+                                className="text-[11px] font-bold text-brand-blue hover:underline flex items-center gap-1 py-1 px-1.5 rounded-lg hover:bg-sky-50"
                               >
                                 <span>
                                   {n.type === 'promo'
