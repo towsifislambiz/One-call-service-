@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useService } from '../context/ServiceContext';
+import { compressImageToDataUrl } from '../utils/imageCompress';
 import {
   X,
   User,
@@ -94,16 +95,15 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
   const [guardianNidBackPreview, setGuardianNidBackPreview] = useState('');
   const [isCopied, setIsCopied] = useState(false);
 
-  // File to Base64 image preview helper
-  const handleFileChange = (e, setFile, setPreview) => {
+  // Compressed File to Base64 image preview helper (prevents Android WebView OOM/ANR)
+  const handleFileChange = async (e, setFile, setPreview) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setFile(file);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPreview(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageToDataUrl(file, 900, 0.72);
+      setPreview(compressed);
+    } catch {}
   };
 
   // Step 1 Validation

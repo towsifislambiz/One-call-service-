@@ -35,6 +35,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -45,7 +48,34 @@ public class NotificationMonitorService extends Service {
     private static final int UPDATE_NOTIF_ID = 2099;
     private static final String KEY_SEEN_IDS = "ocs_seen_notif_ids";
     private static final String KEY_LAST_NOTIFIED_VERSION = "ocs_last_notified_ver";
-    private static final long POLL_INTERVAL_MS = 3000L; // 3 seconds for rapid real-time background alerts
+    private static final long POLL_INTERVAL_BG_MS = 5000L; // 5s when app is backgrounded/closed
+    private static final long POLL_INTERVAL_FG_MS = 20000L; // 20s idle heartbeat while foreground WebView onSnapshot is active
+    private static final long UPDATE_CHECK_INTERVAL_MS = 60000L;
+
+    public static volatile boolean isServiceRunning = false;
+    public static volatile boolean isAppInForeground = false;
+
+    private static final ExecutorService POLL_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final AtomicBoolean IS_POLLING = new AtomicBoolean(false);
+    private static volatile long lastUpdateCheckMs = 0L;
+    private static volatile Bitmap cachedLargeIcon = null;
+
+    private static final ThreadLocal<SimpleDateFormat> ISO_FMT_MS = new ThreadLocal<SimpleDateFormat>() {
+        @Override
+        protected SimpleDateFormat initialValue() {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+            sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
+            return sdf;
+        }
+    };
+    private static final ThreadLocal<SimpleDateFormat> ISO_FMT_SEC = new ThreadLocal<SimpleDateFormat>() {
+        @Override
+        protected SimpleDateFormat initialValue() {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+            sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
+            return sdf;
+        }
+    };
 
     private static final String FIRESTORE_NOTIF_URL =
             "https://firestore.googleapis.com/v1/projects/onecallservice/databases/(default)/documents/notifications?orderBy=createdAt%20desc&pageSize=25";
@@ -59,8 +89,12 @@ public class NotificationMonitorService extends Service {
         @Override
         public void run() {
             if (!isRunning) return;
-            new Thread(() -> pollAllNow(getApplicationContext())).start();
-            handler.postDelayed(this, POLL_INTERVAL_MS);
+            // While MainActivity WebView is open in foreground, live onSnapshot already delivers notifications in <300ms
+            if (!isAppInForeground) {
+                runPollAsync(getApplicationContext(), null);
+            }
+            long nextDelay = isAppInForeground ? POLL_INTERVAL_FG_MS : POLL_INTERVAL_BG_MS;
+            handler.postDelayed(this, nextDelay);
         }
     };
 
@@ -69,6 +103,7 @@ public class NotificationMonitorService extends Service {
         super.onCreate();
         createNotificationChannels(this);
         handler = new Handler(Looper.getMainLooper());
+        isServiceRunning = true;
 
         Notification bgNotification = buildBackgroundNotification();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -80,11 +115,12 @@ public class NotificationMonitorService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        MonitorWatchdogReceiver.scheduleNextWatchdog(this, 45000L);
+        isServiceRunning = true;
         if (!isRunning) {
             isRunning = true;
+            MonitorWatchdogReceiver.scheduleNextWatchdog(this, 60000L);
             handler.removeCallbacks(pollTask);
-            handler.postDelayed(pollTask, 1500L);
+            handler.postDelayed(pollTask, isAppInForeground ? POLL_INTERVAL_FG_MS : 2500L);
         }
         return START_STICKY;
     }
@@ -92,15 +128,17 @@ public class NotificationMonitorService extends Service {
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         // Re-schedule immediately so swiping the app out of Recent Apps keeps notifications alive like Messenger
-        MonitorWatchdogReceiver.scheduleNextWatchdog(getApplicationContext(), 2000L);
+        isAppInForeground = false;
+        MonitorWatchdogReceiver.scheduleNextWatchdog(getApplicationContext(), 3000L);
         super.onTaskRemoved(rootIntent);
     }
 
     @Override
     public void onDestroy() {
         isRunning = false;
+        isServiceRunning = false;
         if (handler != null) handler.removeCallbacks(pollTask);
-        MonitorWatchdogReceiver.scheduleNextWatchdog(getApplicationContext(), 3000L);
+        MonitorWatchdogReceiver.scheduleNextWatchdog(getApplicationContext(), 4000L);
         super.onDestroy();
     }
 
@@ -177,11 +215,39 @@ public class NotificationMonitorService extends Service {
         }
     }
 
-    public static synchronized void pollAllNow(Context ctx) {
+    public static void runPollAsync(Context ctx, Runnable onComplete) {
+        if (ctx == null) {
+            if (onComplete != null) onComplete.run();
+            return;
+        }
+        final Context appCtx = ctx.getApplicationContext();
+        POLL_EXECUTOR.execute(() -> {
+            try {
+                pollAllNow(appCtx);
+            } finally {
+                if (onComplete != null) {
+                    try {
+                        onComplete.run();
+                    } catch (Exception ignored) {}
+                }
+            }
+        });
+    }
+
+    public static void pollAllNow(Context ctx) {
         if (ctx == null || !isNetworkAvailable(ctx)) return;
-        createNotificationChannels(ctx);
-        checkFirestoreNotifications(ctx);
-        checkRemoteAppUpdate(ctx);
+        if (!IS_POLLING.compareAndSet(false, true)) return;
+        try {
+            createNotificationChannels(ctx);
+            checkFirestoreNotifications(ctx);
+            long now = System.currentTimeMillis();
+            if (now - lastUpdateCheckMs >= UPDATE_CHECK_INTERVAL_MS) {
+                lastUpdateCheckMs = now;
+                checkRemoteAppUpdate(ctx);
+            }
+        } finally {
+            IS_POLLING.set(false);
+        }
     }
 
     private static String httpGet(String rawUrl) {
@@ -190,8 +256,8 @@ public class NotificationMonitorService extends Service {
             URL url = new URL(rawUrl);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(8000);
+            conn.setConnectTimeout(4500);
+            conn.setReadTimeout(5000);
             if (conn.getResponseCode() != 200) return null;
 
             BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
@@ -211,17 +277,14 @@ public class NotificationMonitorService extends Service {
 
     private static long parseIsoMillis(String iso) {
         if (iso == null || iso.isEmpty()) return 0L;
-        String[] patterns = new String[]{
-                "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
-                "yyyy-MM-dd'T'HH:mm:ss'Z'"
-        };
-        for (String p : patterns) {
-            try {
-                SimpleDateFormat sdf = new SimpleDateFormat(p, Locale.US);
-                sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
-                return sdf.parse(iso).getTime();
-            } catch (Exception ignored) {}
-        }
+        try {
+            SimpleDateFormat sdf = ISO_FMT_MS.get();
+            if (sdf != null) return sdf.parse(iso).getTime();
+        } catch (Exception ignored) {}
+        try {
+            SimpleDateFormat sdfSec = ISO_FMT_SEC.get();
+            if (sdfSec != null) return sdfSec.parse(iso).getTime();
+        } catch (Exception ignored) {}
         return 0L;
     }
 
@@ -409,10 +472,12 @@ public class NotificationMonitorService extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
 
-        Bitmap largeIcon = null;
-        try {
-            largeIcon = BitmapFactory.decodeResource(ctx.getResources(), R.mipmap.ic_launcher);
-        } catch (Exception ignored) {}
+        if (cachedLargeIcon == null) {
+            try {
+                cachedLargeIcon = BitmapFactory.decodeResource(ctx.getResources(), R.mipmap.ic_launcher);
+            } catch (Exception ignored) {}
+        }
+        Bitmap largeIcon = cachedLargeIcon;
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ALERT_ID)
                 .setSmallIcon(R.drawable.ic_stat_onecall)

@@ -22,31 +22,34 @@ public class MonitorWatchdogReceiver extends BroadcastReceiver {
         if (context == null) return;
         final Context appCtx = context.getApplicationContext();
 
-        // Ensure foreground monitor stays running when allowed (boot / package replaced / task restart)
-        try {
-            Intent svc = new Intent(appCtx, NotificationMonitorService.class);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ContextCompat.startForegroundService(appCtx, svc);
-            } else {
-                appCtx.startService(svc);
+        // Only start the foreground service when not already running (avoids main-thread FGS IPC churn / ANR)
+        if (!NotificationMonitorService.isServiceRunning) {
+            try {
+                Intent svc = new Intent(appCtx, NotificationMonitorService.class);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    ContextCompat.startForegroundService(appCtx, svc);
+                } else {
+                    appCtx.startService(svc);
+                }
+            } catch (Exception ignored) {
+                // Android 12+ may restrict background FGS start outside boot/alarm; direct poll still runs below
             }
-        } catch (Exception ignored) {
-            // Android 12+ may restrict background FGS start outside boot/alarm; direct poll still runs below
         }
 
-        // Poll Firestore directly in background even if app process was closed
+        // Skip redundant REST polling while WebView is active in foreground (Firebase onSnapshot handles <1s alerts)
+        if (NotificationMonitorService.isAppInForeground) {
+            scheduleNextWatchdog(appCtx, 60000L);
+            return;
+        }
+
+        // Poll Firestore in background executor when app is backgrounded or swiped away
         final PendingResult pendingResult = goAsync();
-        new Thread(() -> {
+        NotificationMonitorService.runPollAsync(appCtx, () -> {
+            scheduleNextWatchdog(appCtx, 60000L);
             try {
-                NotificationMonitorService.pollAllNow(appCtx);
-            } catch (Exception ignored) {
-            } finally {
-                scheduleNextWatchdog(appCtx, 45000L);
-                try {
-                    pendingResult.finish();
-                } catch (Exception ignored) {}
-            }
-        }).start();
+                pendingResult.finish();
+            } catch (Exception ignored) {}
+        });
     }
 
     public static void scheduleNextWatchdog(Context context, long delayMs) {

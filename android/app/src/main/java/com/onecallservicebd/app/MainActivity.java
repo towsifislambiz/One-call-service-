@@ -49,12 +49,19 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        NotificationMonitorService.isAppInForeground = true;
         View rootView = findViewById(android.R.id.content);
         if (rootView != null) {
             ViewCompat.requestApplyInsets(rootView);
         }
         OcsBridgePlugin.resumePendingApkInstall(this);
-        MonitorWatchdogReceiver.scheduleNextWatchdog(this, 45000L);
+        MonitorWatchdogReceiver.scheduleNextWatchdog(this, 60000L);
+    }
+
+    @Override
+    public void onPause() {
+        NotificationMonitorService.isAppInForeground = false;
+        super.onPause();
     }
 
     private void applySafeSystemBars() {

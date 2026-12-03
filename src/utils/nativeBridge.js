@@ -35,16 +35,22 @@ export async function requestNativeNotificationPermission() {
   }
 }
 
+let lastSyncedRoleKey = null;
+
 export async function syncNativeDeviceRole(role = 'user', phone = '') {
   try {
+    const cleanRole = role || 'user';
+    const cleanPhone = phone || '';
+    const key = `${cleanRole}:${cleanPhone}`;
     if (typeof window !== 'undefined') {
-      localStorage.setItem('onecall_bd_device_role', role || 'user');
-      if (phone) localStorage.setItem('onecall_bd_device_phone', phone);
+      localStorage.setItem('onecall_bd_device_role', cleanRole);
+      if (cleanPhone) localStorage.setItem('onecall_bd_device_phone', cleanPhone);
     }
-    if (isNative()) {
+    if (isNative() && key !== lastSyncedRoleKey) {
+      lastSyncedRoleKey = key;
       await OcsBridge.syncDeviceRole({
-        role: role || 'user',
-        phone: phone || '',
+        role: cleanRole,
+        phone: cleanPhone,
       });
     }
   } catch {}

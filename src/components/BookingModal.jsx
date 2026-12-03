@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
+import { compressImageToDataUrl } from '../utils/imageCompress';
 import confetti from 'canvas-confetti';
 import {
   X,
@@ -196,16 +197,17 @@ export default function BookingModal() {
     return matchCat && matchSearch;
   });
 
-  const handleScreenshotChange = (e) => {
+  const handleScreenshotChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setPaymentScreenshot(file);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPaymentScreenshotPreview(reader.result);
+    try {
+      const compressed = await compressImageToDataUrl(file, 900, 0.72);
+      setPaymentScreenshotPreview(compressed);
       setPaymentError('');
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setPaymentError('ছবি প্রসেস করতে সমস্যা হয়েছে, আবার চেষ্টা করুন।');
+    }
   };
 
   const handleApplyCoupon = (e) => {
@@ -373,7 +375,7 @@ export default function BookingModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/75 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 animate-fade-in">
       <div className="relative w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden max-h-[92dvh] sm:max-h-[92vh] flex flex-col">
         {/* Header + Stepper */}
         <div className="bg-gradient-to-r from-[#062E5D] via-brand-darkBlue to-[#0B4F9E] p-4 sm:p-5 text-white shrink-0 space-y-3">

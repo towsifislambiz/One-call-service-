@@ -667,110 +667,43 @@ export function ServiceProvider({ children }) {
     };
   }, []);
 
-  // Persist changes to LocalStorage as resilient backup
+  // Persist changes to LocalStorage with debounced writes so Android WebView UI thread never freezes
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'services', JSON.stringify(services));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [services]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'bookings', JSON.stringify(bookings));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [bookings]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'staff', JSON.stringify(staff));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [staff]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'staff_applications', JSON.stringify(staffApplications));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [staffApplications]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'notifications', JSON.stringify(notifications));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [notifications]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'areas', JSON.stringify(dhakaAreas));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [dhakaAreas]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'coupons', JSON.stringify(coupons));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [coupons]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'reviews', JSON.stringify(reviews));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [reviews]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'pending_reviews', JSON.stringify(pendingReviews));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [pendingReviews]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'promo_banner', JSON.stringify(promoBanner));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [promoBanner]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(customerUser));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [customerUser]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'custom_requests', JSON.stringify(customRequests));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [customRequests]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_PREFIX + 'selected_area', selectedArea);
-    } catch (e) {
-      console.error(e);
-    }
-  }, [selectedArea]);
+    const id = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_PREFIX + 'services', JSON.stringify(services));
+        localStorage.setItem(STORAGE_PREFIX + 'bookings', JSON.stringify(bookings));
+        localStorage.setItem(STORAGE_PREFIX + 'staff', JSON.stringify(staff));
+        localStorage.setItem(STORAGE_PREFIX + 'staff_applications', JSON.stringify(staffApplications));
+        localStorage.setItem(STORAGE_PREFIX + 'notifications', JSON.stringify(notifications.slice(0, 80)));
+        localStorage.setItem(STORAGE_PREFIX + 'areas', JSON.stringify(dhakaAreas));
+        localStorage.setItem(STORAGE_PREFIX + 'coupons', JSON.stringify(coupons));
+        localStorage.setItem(STORAGE_PREFIX + 'reviews', JSON.stringify(reviews));
+        localStorage.setItem(STORAGE_PREFIX + 'pending_reviews', JSON.stringify(pendingReviews));
+        localStorage.setItem(STORAGE_PREFIX + 'promo_banner', JSON.stringify(promoBanner));
+        localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(customerUser));
+        localStorage.setItem(STORAGE_PREFIX + 'custom_requests', JSON.stringify(customRequests));
+        localStorage.setItem(STORAGE_PREFIX + 'selected_area', selectedArea);
+      } catch (e) {
+        console.error(e);
+      }
+    }, 450);
+    return () => clearTimeout(id);
+  }, [
+    services,
+    bookings,
+    staff,
+    staffApplications,
+    notifications,
+    dhakaAreas,
+    coupons,
+    reviews,
+    pendingReviews,
+    promoBanner,
+    customerUser,
+    customRequests,
+    selectedArea,
+  ]);
 
   // Dynamic categories with live active service counts
   const categories = useMemo(() => {
