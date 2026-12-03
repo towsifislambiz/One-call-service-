@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
+import { getServiceRoleLabels } from '../utils/serviceRoles';
 import {
   Search,
   CheckCircle2,
@@ -17,7 +18,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 
-const STATUS_STEPS = [
+const getStatusSteps = (roleLabels) => [
   {
     key: 'pending',
     labelBn: 'বুকিং গৃহীত',
@@ -27,31 +28,43 @@ const STATUS_STEPS = [
   },
   {
     key: 'assigned',
-    labelBn: 'স্টাফ নির্ধারিত',
-    labelEn: 'Technician Assigned',
-    descBn: 'এক্সপার্ট টেকনিশিয়ান নির্ধারিত হয়েছে',
-    descEn: 'Expert technician assigned',
+    labelBn: roleLabels.assignedLabelBn,
+    labelEn: roleLabels.assignedLabelEn,
+    descBn: roleLabels.assignedDescBn,
+    descEn: roleLabels.assignedDescEn,
   },
   {
     key: 'in_progress',
-    labelBn: 'কাজে নিয়োজিত',
-    labelEn: 'In Progress',
-    descBn: 'টেকনিশিয়ান ঠিকানায় এসে কাজ করছেন',
-    descEn: 'Technician working at premises',
+    labelBn: roleLabels.inProgressLabelBn,
+    labelEn: roleLabels.inProgressLabelEn,
+    descBn: roleLabels.inProgressDescBn,
+    descEn: roleLabels.inProgressDescEn,
   },
   {
     key: 'completed',
-    labelBn: 'কাজ সম্পন্ন',
+    labelBn: roleLabels.isDelivery ? 'ডেলিভারি সম্পন্ন' : 'কাজ সম্পন্ন',
     labelEn: 'Completed',
-    descBn: 'সার্ভিস সফলভাবে সম্পন্ন হয়েছে',
-    descEn: 'Service successfully completed',
+    descBn: roleLabels.isDelivery ? 'অর্ডার সফলভাবে ডেলিভারি সম্পন্ন হয়েছে' : 'Service successfully completed',
+    descEn: roleLabels.isDelivery ? 'Order successfully delivered' : 'Service successfully completed',
   },
 ];
 
 export default function BookingTrackingPage() {
   const { bookingId } = useParams();
   const navigate = useNavigate();
-  const { bookings, staff, brandInfo, lang, t, getAreaName, getTimeSlotLabel } = useService();
+  const {
+    bookings,
+    services,
+    staff,
+    brandInfo,
+    customerUser,
+    isAdminSessionActive,
+    normalizePhoneKey,
+    lang,
+    t,
+    getAreaName,
+    getTimeSlotLabel,
+  } = useService();
 
   const [searchInput, setSearchInput] = useState(bookingId || '');
 
@@ -60,6 +73,33 @@ export default function BookingTrackingPage() {
   const currentBooking = bookings.find(
     (b) => b.id.toLowerCase() === targetId.toLowerCase()
   );
+
+  // Privacy guard: only show quick-track pills for the signed-in customer's own bookings (or Admin)
+  const myRecentBookings = useMemo(() => {
+    if (isAdminSessionActive) return bookings.slice(0, 3);
+    if (!customerUser) return [];
+    const phone = normalizePhoneKey(customerUser.phone);
+    const email = customerUser.email ? customerUser.email.trim().toLowerCase() : '';
+    const uid = customerUser.uid || customerUser.id || '';
+    return bookings
+      .filter((b) => {
+        const bPhone = normalizePhoneKey(b.customerPhone);
+        const bEmail = b.customerEmail ? b.customerEmail.trim().toLowerCase() : '';
+        const bCid = b.customerId || b.customerUid || '';
+        return Boolean(
+          (phone && bPhone && phone === bPhone) ||
+            (email && bEmail && email === bEmail) ||
+            (uid && bCid && uid === bCid)
+        );
+      })
+      .slice(0, 3);
+  }, [bookings, customerUser, isAdminSessionActive, normalizePhoneKey]);
+
+  const roleLabels = useMemo(
+    () => getServiceRoleLabels(currentBooking, lang, services),
+    [currentBooking, lang, services]
+  );
+  const STATUS_STEPS = useMemo(() => getStatusSteps(roleLabels), [roleLabels]);
 
   // Only show assigned staff details to the customer after Admin has approved the staff
   const isStaffApprovedForBooking = Boolean(
@@ -109,7 +149,7 @@ export default function BookingTrackingPage() {
               </Link>
               <h1 className="text-2xl font-black text-slate-900">{t('tracking.title', 'লাইভ সার্ভিস ট্র্যাকিং')}</h1>
               <p className="text-xs text-slate-500 mt-0.5">
-                {t('tracking.subtitle', 'আপনার বুকিং আইডি দিয়ে রিয়েল-টাইম সার্ভিস স্ট্যাটাস ও টেকনিশিয়ানের তথ্য দেখুন')}
+                {lang === 'bn' ? roleLabels.subtitleBn : roleLabels.subtitleEn}
               </p>
             </div>
 
@@ -143,29 +183,31 @@ export default function BookingTrackingPage() {
             </button>
           </form>
 
-          {/* Recent Bookings Quick Pills */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-            <span className="text-xs text-slate-400">
-              {lang === 'bn' ? 'সাম্প্রতিক বুকিংসহ ট্র্যাকিং ট্রাই করুন:' : 'Try tracking recent bookings:'}
-            </span>
-            {bookings.slice(0, 3).map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => {
-                  setSearchInput(b.id);
-                  navigate(`/track/${b.id}`);
-                }}
-                className={`text-xs px-2.5 py-1 rounded-lg border font-semibold transition-colors ${
-                  targetId.toUpperCase() === b.id.toUpperCase()
-                    ? 'bg-brand-blue text-white border-brand-blue'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                #{b.id} ({b.customerName})
-              </button>
-            ))}
-          </div>
+          {/* Recent Bookings Quick Pills (Only shown for the logged-in user's own orders) */}
+          {myRecentBookings.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+              <span className="text-xs text-slate-400">
+                {lang === 'bn' ? 'আপনার সাম্প্রতিক বুকিং:' : 'Your recent bookings:'}
+              </span>
+              {myRecentBookings.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => {
+                    setSearchInput(b.id);
+                    navigate(`/track/${b.id}`);
+                  }}
+                  className={`text-xs px-2.5 py-1 rounded-lg border font-semibold transition-colors ${
+                    targetId.toUpperCase() === b.id.toUpperCase()
+                      ? 'bg-brand-blue text-white border-brand-blue'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  #{b.id} ({b.customerName})
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Tracking Details (If Found) */}
@@ -269,7 +311,7 @@ export default function BookingTrackingPage() {
                     <div className="flex items-center gap-2">
                       <span className="text-[11px] uppercase font-black text-emerald-800 bg-emerald-100/90 px-3 py-1 rounded-full border border-emerald-300 flex items-center gap-1.5 shadow-2xs">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        {lang === 'bn' ? '✓ ১০০% NID ভেরিফাইড টেকনিশিয়ান নিয়োজিত' : '✓ 100% NID Verified Expert Assigned'}
+                        {lang === 'bn' ? roleLabels.verifiedBadgeBn : roleLabels.verifiedBadgeEn}
                       </span>
                     </div>
 
@@ -327,11 +369,11 @@ export default function BookingTrackingPage() {
                     <strong>
                       {currentBooking.staffApprovalStatus === 'pending_admin'
                         ? (lang === 'bn' ? 'অ্যাডমিন স্টাফ অনুমোদন প্রক্রিয়াধীন:' : 'Admin staff approval in progress:')
-                        : (lang === 'bn' ? 'টেকনিশিয়ান নির্ধারণ প্রক্রিয়াধীন:' : 'Technician assignment in progress:')}
+                        : (lang === 'bn' ? roleLabels.pendingHeaderBn : roleLabels.pendingHeaderEn)}
                     </strong>{' '}
                     {lang === 'bn'
-                      ? 'অ্যাডমিন স্টাফ অনুমোদন করার সাথে সাথেই আপনি এখানে টেকনিশিয়ানের ছবি, ফোন নম্বর ও বিস্তারিত দেখতে পাবেন।'
-                      : 'Once Admin approves the assigned partner, full staff details will appear here.'}
+                      ? roleLabels.pendingDescBn
+                      : roleLabels.pendingDescEn}
                   </div>
                 </div>
             )}

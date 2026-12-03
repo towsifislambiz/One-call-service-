@@ -47,6 +47,7 @@ import {
   getServiceDescTranslation,
   getCategoryTaglineTranslation,
 } from '../utils/translations';
+import { getServiceRoleLabels } from '../utils/serviceRoles';
 
 const ServiceContext = createContext();
 
@@ -758,21 +759,42 @@ export function ServiceProvider({ children }) {
     addToast(lang === 'bn' ? 'প্রোফাইল তথ্য সফলভাবে সংরক্ষিত হয়েছে!' : 'Profile saved successfully!', 'success');
   };
 
-  // Staff Member Direct Login
+  // Staff Member Direct Login (Verified staff only — never falls back to a demo account)
   const loginStaffMember = (phone, password = '') => {
     const cleanPhone = normalizePhoneKey(phone);
+    if (!cleanPhone) {
+      return { success: false, error: 'সঠিক মোবাইল নম্বর দিন।' };
+    }
     const matchedStaff = staff.find((s) => normalizePhoneKey(s.phone) === cleanPhone);
     const matchedApp = staffApplications.find(
-      (a) => normalizePhoneKey(a.phone) === cleanPhone && (a.status === 'approved' || a.status === 'pending')
+      (a) => normalizePhoneKey(a.phone) === cleanPhone
     );
 
-    const name = matchedStaff?.name || matchedApp?.fullName || 'রফিকুল ইসলাম';
+    if (!matchedStaff && (!matchedApp || matchedApp.status !== 'approved')) {
+      if (matchedApp?.status === 'pending') {
+        return {
+          success: false,
+          error: 'আপনার কর্মী আবেদনটি এখনো অ্যাডমিন অনুমোদনের অপেক্ষায় আছে। অনুমোদনের পর লগইন করতে পারবেন।',
+        };
+      }
+      return {
+        success: false,
+        error: 'এই মোবাইল নম্বরে কোনো অনুমোদিত কর্মী অ্যাকাউন্ট পাওয়া যায়নি। নতুন হলে কর্মী রেজিস্ট্রেশন করুন।',
+      };
+    }
+
+    const expectedPassword = matchedStaff?.password || matchedApp?.password || '';
+    if (expectedPassword && password && expectedPassword !== password) {
+      return { success: false, error: 'স্টাফ পাসওয়ার্ড সঠিক নয়।' };
+    }
+
+    const name = matchedStaff?.name || matchedApp?.fullName || 'ওয়ান কল কর্মী';
     const profile = {
-      id: matchedStaff?.id || matchedApp?.id || 'staff-01',
-      phone: matchedStaff?.phone || matchedApp?.phone || cleanPhone || '01812345678',
-      name: name,
+      id: matchedStaff?.id || matchedApp?.id,
+      phone: matchedStaff?.phone || matchedApp?.phone || cleanPhone,
+      name,
       role: 'staff',
-      trade: matchedStaff?.role || matchedApp?.trade || 'এসি ও রেফ্রিজারেশন টেকনিশিয়ান',
+      trade: matchedStaff?.role || matchedApp?.trade || 'সার্ভিস কর্মী',
       workArea: matchedStaff?.coverageArea || matchedApp?.workArea || 'kolatoli',
       status: matchedStaff?.status || 'available',
       photoURL: matchedStaff?.photo || matchedApp?.profilePhotoUrl || '',
@@ -990,6 +1012,7 @@ export function ServiceProvider({ children }) {
       type: 'order',
       silent: true,
     });
+    const roleLabels = getServiceRoleLabels(bookingData, 'bn', services);
     if (bookingData.customerPhone) {
       sendNotification({
         targetRole: 'user',
@@ -997,7 +1020,7 @@ export function ServiceProvider({ children }) {
         bookingId: newId,
         route: '/account',
         title: `🎉 বুকিং কনফার্ম হয়েছে (#${newId})`,
-        message: `আপনার "${bookingData.serviceName || 'সার্ভিস'}" অর্ডারটি গৃহীত হয়েছে। দ্রুত টেকনিশিয়ান নির্ধারণ করা হচ্ছে।`,
+        message: `আপনার "${bookingData.serviceName || 'সার্ভিস'}" অর্ডারটি গৃহীত হয়েছে। দ্রুত ${roleLabels.workerBn} নির্ধারণ করা হচ্ছে।`,
         type: 'order',
         silent: true,
       });
@@ -1037,11 +1060,12 @@ export function ServiceProvider({ children }) {
     // Sync to Cloud
     syncDocument('bookings', bookingId, patch);
 
+    const targetRoleLabels = getServiceRoleLabels(targetBooking, 'bn', services);
     const statusBangla = {
       pending: 'অপেক্ষমাণ',
-      assigned: 'টেকনিশিয়ান নির্ধারিত',
-      in_progress: 'চলমান',
-      completed: 'সম্পন্ন',
+      assigned: targetRoleLabels.assignedLabelBn,
+      in_progress: targetRoleLabels.inProgressLabelBn,
+      completed: targetRoleLabels.isDelivery ? 'ডেলিভারি সম্পন্ন' : 'সম্পন্ন',
       cancelled: 'বাতিল',
     };
 
@@ -1258,12 +1282,13 @@ export function ServiceProvider({ children }) {
       estimatedArrival: cleanEta,
     });
     if (targetBooking?.customerPhone) {
+      const etaRoleLabels = getServiceRoleLabels(targetBooking, 'bn', services);
       sendNotification({
         targetRole: 'user',
         targetPhone: targetBooking.customerPhone,
         bookingId,
         title: `⏱️ পৌঁছানোর সময় আপডেট (#${bookingId})`,
-        message: `আপনার টেকনিশিয়ানের আনুমানিক পৌঁছানোর সময় আপডেট করা হয়েছে: ${cleanEta}`,
+        message: `আপনার ${etaRoleLabels.workerBn}-এর আনুমানিক পৌঁছানোর সময় আপডেট করা হয়েছে: ${cleanEta}`,
         type: 'order',
         silent: true,
       });

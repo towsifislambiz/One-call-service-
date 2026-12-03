@@ -1,43 +1,72 @@
-<svg width="512" height="512" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0EA5E9" />
-      <stop offset="48%" stop-color="#0284C7" />
-      <stop offset="100%" stop-color="#047857" />
-    </linearGradient>
-    <radialGradient id="topGlow" cx="25%" cy="20%" r="65%">
-      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.45" />
-      <stop offset="100%" stop-color="#0284C7" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="phoneGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#F0F9FF" />
+      <stop offset="100%" stop-color="#F1F5F9" />
     </linearGradient>
-    <linearGradient id="waveGrad1" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#6EE7B7" />
-      <stop offset="100%" stop-color="#A7F3D0" />
+    <linearGradient id="navyGrad" x1="25%" y1="0%" x2="75%" y2="100%">
+      <stop offset="0%" stop-color="#0F357D" />
+      <stop offset="55%" stop-color="#0A235C" />
+      <stop offset="100%" stop-color="#06163B" />
     </linearGradient>
-    <linearGradient id="waveGrad2" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#34D399" />
-      <stop offset="100%" stop-color="#6EE7B7" />
+    <linearGradient id="orangeGrad" x1="220" y1="820" x2="860" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F04E00" />
+      <stop offset="55%" stop-color="#FF6B00" />
+      <stop offset="100%" stop-color="#FF8C1A" />
     </linearGradient>
+    <filter id="softShadow" x="-12%" y="-12%" width="124%" height="124%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#06163B" flood-opacity="0.16" />
+    </filter>
+    <!-- Knockout mask for outer navy circle -->
+    <mask id="ringMask">
+      <rect width="1024" height="1024" fill="#FFFFFF" />
+      <!-- Break ring cleanly around the "1" -->
+      <path d="M396 308 L480 268 L488 206 L598 206 L598 730 L646 730 L646 808 L416 808 L416 730 L466 730 L466 378 L396 396 Z" fill="#000000" stroke="#000000" stroke-width="50" stroke-linejoin="round" />
+      <!-- Break ring cleanly around orange handset -->
+      <path d="M220 450 L418 450 L466 732 L380 834 L196 710 Z" fill="#000000" />
+      <!-- Break ring cleanly around upward orange arrow (clean margin under right wing) -->
+      <path d="M402 748 C472 618 572 544 658 514 L634 446 L860 398 L790 660 L692 574 C596 594 508 658 442 770 Z" fill="#000000" stroke="#000000" stroke-width="58" stroke-linejoin="round" />
+    </mask>
+    <!-- Knockout mask for "1" -->
+    <mask id="oneMask">
+      <rect width="1024" height="1024" fill="#FFFFFF" />
+      <path d="M402 748 C472 618 572 544 658 514 L634 446 L860 398 L716 640 L692 574 C596 594 508 658 442 770 Z" fill="#000000" stroke="#000000" stroke-width="40" stroke-linejoin="round" />
+      <path d="M352 468 C382 468 398 486 398 514 L398 524 C398 552 378 570 350 570 L314 570 C296 570 290 578 290 594 C288 632 302 666 322 686 C332 696 340 694 348 684 C358 670 374 662 394 670 L436 686 C460 696 470 722 460 746 L444 786 C432 818 396 832 362 814 C254 756 208 646 226 532 C232 492 260 468 296 468 Z" fill="#000000" stroke="#000000" stroke-width="38" stroke-linejoin="round" />
+    </mask>
     <clipPath id="squircle">
-      <rect width="1024" height="1024" rx="224" ry="224" />
+      <rect width="1024" height="1024" rx="228" ry="228" />
     </clipPath>
   </defs>
+
   <g clip-path="url(#squircle)">
-    <rect width="1024" height="1024" fill="url(#bgGrad)" />
-    <rect width="1024" height="1024" fill="url(#topGlow)" />
-    <circle cx="512" cy="512" r="320" fill="#FFFFFF" fill-opacity="0.11" />
-    <circle cx="512" cy="512" r="320" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="6" />
-    <g transform="translate(512,512) scale(1.16) translate(-512,-512)">
+    <rect width="1024" height="1024" fill="url(#cardBg)" />
+    <rect x="8" y="8" width="1008" height="1008" rx="220" ry="220" fill="none" stroke="#E2E8F0" stroke-width="10" />
+
+    <g transform="translate(512,512) scale(1.18) translate(-520,-516)" filter="url(#softShadow)">
+      <!-- Broken Navy Outer Circle -->
+      <circle cx="520" cy="524" r="244" fill="none" stroke="url(#navyGrad)" stroke-width="46" mask="url(#ringMask)" />
+
+      <!-- Bold Geometric Navy "1" -->
       <path
-        d="M423 364 C409 349 385 349 369 363 L342 387 C321 406 314 436 325 463 C364 560 443 639 540 678 C567 689 597 682 616 661 L640 634 C654 618 654 594 639 580 L592 536 C579 524 558 524 545 537 L529 553 C524 558 516 559 510 556 C485 542 461 518 447 493 C444 487 445 479 450 474 L466 458 C479 445 479 424 467 411 Z"
-        fill="url(#phoneGrad)"
+        d="M408 310 L486 272 L494 218 L588 218 L588 734 L634 734 L634 796 L422 796 L422 734 L472 734 L472 376 L408 392 Z"
+        fill="url(#navyGrad)"
+        stroke="url(#navyGrad)"
+        stroke-width="10"
+        stroke-linejoin="round"
+        mask="url(#oneMask)"
       />
-      <path d="M542 440 A70 70 0 0 1 602 500" fill="none" stroke="url(#waveGrad1)" stroke-width="26" stroke-linecap="round" />
-      <path d="M542 374 A136 136 0 0 1 668 500" fill="none" stroke="url(#waveGrad2)" stroke-width="26" stroke-linecap="round" />
-      <path d="M666 322 L679 351 L708 364 L679 377 L666 406 L653 377 L624 364 L653 351 Z" fill="#FDE68A" />
+
+      <!-- Curved Orange Telephone Handset (userSpaceOnUse gradient matches arrow seamlessly) -->
+      <path
+        d="M296 468 C260 468 232 492 226 532 C208 646 254 756 362 814 C396 832 432 818 444 786 L460 746 C470 722 460 696 436 686 L394 670 C374 662 358 670 348 684 C340 694 332 696 322 686 C302 666 288 632 290 594 C290 578 296 570 314 570 L350 570 C378 570 398 552 398 524 L398 514 C398 486 382 468 352 468 Z"
+        fill="url(#orangeGrad)"
+      />
+
+      <!-- Dynamic Orange Upward-Right Swoosh Arrow cleanly emerging from handset -->
+      <path
+        d="M402 746 C470 618 570 546 658 516 L638 450 L856 402 L714 636 L694 574 C598 594 510 658 442 770 L396 798 Z"
+        fill="url(#orangeGrad)"
+      />
     </g>
   </g>
 </svg>

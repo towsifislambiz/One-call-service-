@@ -145,11 +145,11 @@ export default function Navbar() {
         <div className="flex items-center justify-between gap-1.5 sm:gap-4 min-w-0">
           {/* Logo & Brand Identity */}
           <Link to="/" onClick={handleSecretLogoClick} className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 md:flex-initial group select-none">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl overflow-hidden shadow-xs border border-sky-100 bg-white shrink-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl overflow-hidden shadow-xs border border-slate-200 bg-white p-0.5 shrink-0">
               <img
                 src="/assets/logo.svg"
                 alt="One Call Service Logo"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
               />
             </div>
             <div className="flex flex-col min-w-0">

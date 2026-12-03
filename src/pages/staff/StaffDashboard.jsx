@@ -1,22 +1,24 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useService } from '../../context/ServiceContext';
 import { syncNativeDeviceRole } from '../../utils/nativeBridge';
-import { Link } from 'react-router-dom';
+import { getServiceRoleLabels } from '../../utils/serviceRoles';
 import {
-  UserCheck,
   Phone,
   MapPin,
   Clock,
   CheckCircle,
-  AlertCircle,
-  TrendingUp,
-  DollarSign,
   ChevronRight,
-  Shield,
+  ArrowLeft,
   ArrowRight,
   Sparkles,
-  PhoneCall,
   Check,
+  Briefcase,
+  ShieldCheck,
+  Lock,
+  LogOut,
+  Search,
+  AlertCircle,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import StaffRegistrationModal from '../../components/StaffRegistrationModal';
@@ -25,8 +27,13 @@ import NotificationBell from '../../components/NotificationBell';
 export default function StaffDashboard() {
   const {
     staff,
+    staffApplications,
+    services,
     bookings,
     customerUser,
+    isAdminSessionActive,
+    loginStaffMember,
+    logoutCustomer,
     updateBookingStatus,
     requestStaffClaim,
     normalizePhoneKey,
@@ -34,6 +41,7 @@ export default function StaffDashboard() {
     addToast,
     lang,
   } = useService();
+
   const matchedLoggedStaff =
     customerUser?.role === 'staff'
       ? staff.find(
@@ -42,29 +50,236 @@ export default function StaffDashboard() {
             (customerUser.phone && normalizePhoneKey(s.phone) === normalizePhoneKey(customerUser.phone))
         )
       : null;
+
+  const isVerifiedStaffSession = Boolean(matchedLoggedStaff);
+  const canViewPortal = isVerifiedStaffSession || isAdminSessionActive;
+
   const [selectedStaffId, setSelectedStaffId] = useState(
-    matchedLoggedStaff?.id || staff[0]?.id || 'staff-01'
+    matchedLoggedStaff?.id || staff[0]?.id || ''
   );
   const [isStaffRegisterOpen, setIsStaffRegisterOpen] = useState(false);
 
-  const currentStaff =
-    staff.find((s) => s.id === selectedStaffId) ||
-    matchedLoggedStaff ||
-    staff[0] || {
-      id: 'staff-01',
-      name: 'মোঃ রফিকুল ইসলাম',
-      role: 'প্রধান এসি ও ইলেকট্রিক টেকনিশিয়ান',
-      assignedArea: 'কলাতলী ও হোটেল-মোটেল জোন',
-      phone: '01711223344',
-      experience: '৫+ বছর প্রফেশনাল অভিজ্ঞতা',
-    };
+  // Partner Login / Application Status Check states (for visitors clicking "কর্মী হোন")
+  const [staffLoginPhone, setStaffLoginPhone] = useState('');
+  const [staffLoginPassword, setStaffLoginPassword] = useState('');
+  const [staffLoginError, setStaffLoginError] = useState('');
+  const [statusCheckPhone, setStatusCheckPhone] = useState('');
 
-  // Register this phone as a Staff receiver for background Android pocket alerts
   useEffect(() => {
-    if (currentStaff?.phone) {
+    if (matchedLoggedStaff?.id) {
+      setSelectedStaffId(matchedLoggedStaff.id);
+    } else if (isAdminSessionActive && !selectedStaffId && staff[0]?.id) {
+      setSelectedStaffId(staff[0].id);
+    }
+  }, [matchedLoggedStaff?.id, isAdminSessionActive, selectedStaffId, staff]);
+
+  const currentStaff = isVerifiedStaffSession
+    ? matchedLoggedStaff
+    : isAdminSessionActive
+    ? staff.find((s) => s.id === selectedStaffId) || staff[0] || null
+    : null;
+
+  // Register this phone as a Staff receiver ONLY when verified staff session is active
+  useEffect(() => {
+    if (isVerifiedStaffSession && currentStaff?.phone) {
       syncNativeDeviceRole('staff', normalizePhoneKey(currentStaff.phone) || currentStaff.phone);
     }
-  }, [currentStaff?.phone, normalizePhoneKey]);
+  }, [isVerifiedStaffSession, currentStaff?.phone, normalizePhoneKey]);
+
+  const handleStaffPortalLogin = (e) => {
+    e.preventDefault();
+    setStaffLoginError('');
+    if (!staffLoginPhone.trim()) {
+      setStaffLoginError(lang === 'bn' ? 'দয়া করে আপনার মোবাইল নম্বর লিখুন।' : 'Please enter your phone number.');
+      return;
+    }
+    const res = loginStaffMember(staffLoginPhone, staffLoginPassword);
+    if (!res?.success) {
+      setStaffLoginError(res?.error || (lang === 'bn' ? 'লগইন সম্পন্ন হয়নি।' : 'Login failed.'));
+    }
+  };
+
+  // Match applicant status strictly by exact entered phone number
+  const cleanStatusPhone = normalizePhoneKey(statusCheckPhone);
+  const checkedApplication =
+    cleanStatusPhone.length >= 10
+      ? staffApplications.find((a) => normalizePhoneKey(a.phone) === cleanStatusPhone)
+      : null;
+
+  if (!canViewPortal || !currentStaff) {
+    return (
+      <div className="min-h-screen bg-slate-50 pb-24 pt-4 sm:pt-8 px-3.5 sm:px-6">
+        <div className="max-w-3xl mx-auto space-y-5">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue hover:text-brand-darkBlue"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>{lang === 'bn' ? 'হোম পেজে ফিরুন' : 'Back to Home'}</span>
+          </Link>
+
+          {/* Partner Onboarding Hero Card (Shown to anyone clicking "কর্মী হোন") */}
+          <div className="bg-gradient-to-br from-slate-900 via-brand-darkBlue to-sky-900 rounded-3xl p-5 sm:p-8 text-white shadow-xl space-y-4">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+              <Briefcase className="w-3.5 h-3.5" />
+              {lang === 'bn' ? 'কর্মী ও রাইডার নিয়োগ পোর্টাল' : 'Join One Call Service Team'}
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-black leading-snug">
+              {lang === 'bn'
+                ? 'কক্সবাজারে ওয়ান কল সার্ভিসে কর্মী / রাইডার হিসেবে যোগ দিন'
+                : "Join One Call Service as a Partner in Cox's Bazar"}
+            </h1>
+            <p className="text-xs sm:text-sm text-sky-100/90 leading-relaxed">
+              {lang === 'bn'
+                ? 'আপনি যদি এসি/ইলেকট্রিক/প্লাম্বিং টেকনিশিয়ান, মেকানিক, ড্রাইভার অথবা দ্রুতগতির ডেলিভারি রাইডার হয়ে থাকেন, তবে নিচে আপনার এনআইডি ও প্রয়োজনীয় তথ্য দিয়ে ৩টি ধাপে আবেদন করুন।'
+                : 'Whether you are a technician, mechanic, driver, or delivery rider, apply in 3 quick steps with your NID to start receiving verified daily jobs.'}
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
+              <div className="bg-white/10 border border-white/15 rounded-2xl p-3">
+                <strong className="text-emerald-300 block font-black text-sm">৭০% কমিশন</strong>
+                <span className="text-[11px] text-sky-100/85">প্রতিটি সম্পন্ন কাজে সরাসরি আয়</span>
+              </div>
+              <div className="bg-white/10 border border-white/15 rounded-2xl p-3">
+                <strong className="text-amber-300 block font-black text-sm">১০০% ভেরিফাইড টিম</strong>
+                <span className="text-[11px] text-sky-100/85">এনআইডি ও অ্যাডমিন অনুমোদন</span>
+              </div>
+              <div className="bg-white/10 border border-white/15 rounded-2xl p-3">
+                <strong className="text-sky-300 block font-black text-sm">রিয়েল-টাইম অ্যালার্ট</strong>
+                <span className="text-[11px] text-sky-100/85">সরাসরি মোবাইল নোটিফিকেশন</span>
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setIsStaffRegisterOpen(true)}
+                className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm shadow-lg transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+              >
+                <span>{lang === 'bn' ? '৩ ধাপে কর্মী আবেদন / রেজিস্ট্রেশন করুন' : 'Apply Now (3-Step Staff Registration)'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Application Status Lookup by Phone */}
+          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-3">
+            <h2 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+              <Search className="w-4 h-4 text-brand-blue" />
+              <span>{lang === 'bn' ? 'আবেদনের অবস্থা যাচাই করুন' : 'Check Your Application Status'}</span>
+            </h2>
+            <input
+              type="tel"
+              placeholder={lang === 'bn' ? 'আবেদন করার সময় দেওয়া মোবাইল নম্বর লিখুন (যেমন: 018...)' : 'Enter phone number used during application...'}
+              value={statusCheckPhone}
+              onChange={(e) => setStatusCheckPhone(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+            />
+            {cleanStatusPhone.length >= 10 && (
+              checkedApplication ? (
+                <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-xs flex items-center justify-between gap-2">
+                  <div>
+                    <strong className="text-slate-900 block">{checkedApplication.fullName}</strong>
+                    <span className="text-slate-600">{checkedApplication.trade}</span>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-full font-bold text-[11px] ${
+                      checkedApplication.status === 'approved'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : checkedApplication.status === 'rejected'
+                        ? 'bg-rose-100 text-rose-800'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {checkedApplication.status === 'approved'
+                      ? '✓ অনুমোদিত (লগইন করুন)'
+                      : checkedApplication.status === 'rejected'
+                      ? 'বাতিল হয়েছে'
+                      : '⏳ অ্যাডমিন যাচাই চলছে'}
+                  </span>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  {lang === 'bn' ? 'এই নম্বরে কোনো আবেদন পাওয়া যায়নি।' : 'No application found for this phone number.'}
+                </p>
+              )
+            )}
+          </div>
+
+          {/* Existing Approved Staff Login Form */}
+          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-sm sm:text-base font-black text-slate-900">
+                  {lang === 'bn' ? 'ইতিমধ্যে অনুমোদিত কর্মী? স্টাফ লগইন করুন' : 'Already Approved Staff? Log In'}
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  {lang === 'bn' ? 'শুধুমাত্র অ্যাডমিন অনুমোদিত কর্মীরা নিজেদের নম্বরে প্রবেশ করতে পারবেন' : 'Only admin-approved partners can sign in to their dashboard'}
+                </p>
+              </div>
+            </div>
+
+            {staffLoginError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+                <span>{staffLoginError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleStaffPortalLogin} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {lang === 'bn' ? 'স্টাফ মোবাইল নম্বর' : 'Staff Mobile Number'}
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <input
+                      type="tel"
+                      required
+                      placeholder="018xxxxxxxx"
+                      value={staffLoginPhone}
+                      onChange={(e) => setStaffLoginPhone(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {lang === 'bn' ? 'পাসওয়ার্ড (যদি সেট করা থাকে)' : 'Password (if set)'}
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <input
+                      type="password"
+                      placeholder="••••••••"
+                      value={staffLoginPassword}
+                      onChange={(e) => setStaffLoginPassword(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                    />
+                  </div>
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-brand-blue text-white font-black text-xs sm:text-sm shadow transition-colors"
+              >
+                {lang === 'bn' ? 'নিজের স্টাফ ড্যাশবোর্ডে প্রবেশ করুন →' : 'Sign In to My Staff Dashboard →'}
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <StaffRegistrationModal
+          isOpen={isStaffRegisterOpen}
+          onClose={() => setIsStaffRegisterOpen(false)}
+        />
+      </div>
+    );
+  }
 
   // Jobs assigned & approved for this staff member
   const myJobs = bookings.filter((b) => b.assignedStaffId === currentStaff.id);
@@ -99,12 +314,13 @@ export default function StaffDashboard() {
         silent: true,
       });
       if (job?.customerPhone) {
+        const jobRoleLabels = getServiceRoleLabels(job, lang, services);
         sendNotification({
           targetRole: 'user',
           targetPhone: job.customerPhone,
           bookingId,
-          title: `🛵 টেকনিশিয়ান রওনা দিয়েছেন (#${bookingId})`,
-          message: `${currentStaff.name} আপনার কাজটি কনফার্ম করেছেন এবং শীঘ্রই পৌঁছে যাবেন!`,
+          title: `${jobRoleLabels.dispatchEmoji} ${jobRoleLabels.workerBn} রওনা দিয়েছেন (#${bookingId})`,
+          message: `${currentStaff.name} আপনার অর্ডারটি কনফার্ম করেছেন এবং শীঘ্রই পৌঁছে যাবেন!`,
           type: 'order',
           silent: true,
         });
@@ -163,7 +379,7 @@ export default function StaffDashboard() {
             </div>
           </div>
 
-          {/* Switch Staff Profile Mock & Live Notifications */}
+          {/* Alerts & Account Controls (Switcher visible ONLY to Admin) */}
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <NotificationBell
               role="staff"
@@ -172,22 +388,33 @@ export default function StaffDashboard() {
               iconClassName="w-4 h-4 text-amber-300"
               label={lang === 'bn' ? 'অ্যালার্ট' : 'Alerts'}
             />
-            <div className="bg-white/10 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-white/10 space-y-1 flex-1 md:flex-initial min-w-0">
-            <label className="text-[11px] text-slate-300 block font-semibold">
-              {lang === 'bn' ? 'স্টাফ অ্যাকাউন্ট পরিবর্তন:' : 'Switch Staff Account:'}
-            </label>
-            <select
-              value={selectedStaffId}
-              onChange={(e) => setSelectedStaffId(e.target.value)}
-              className="bg-slate-900 text-white text-xs px-3 py-2 rounded-xl border border-slate-700 w-full focus:outline-none"
-            >
-              {staff.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.trade || s.role.split(' ')[0]})
-                </option>
-              ))}
-            </select>
-            </div>
+            {isAdminSessionActive ? (
+              <div className="bg-white/10 p-2.5 sm:p-3 rounded-2xl border border-white/10 space-y-1 flex-1 md:flex-initial min-w-0">
+                <label className="text-[11px] text-slate-300 block font-semibold">
+                  {lang === 'bn' ? 'স্টাফ অ্যাকাউন্ট পরিবর্তন:' : 'Switch Staff Account:'}
+                </label>
+                <select
+                  value={selectedStaffId}
+                  onChange={(e) => setSelectedStaffId(e.target.value)}
+                  className="bg-slate-900 text-white text-xs px-3 py-2 rounded-xl border border-slate-700 w-full focus:outline-none"
+                >
+                  {staff.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({(s.trade || s.role || 'স্টাফ').split(' ')[0]})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={logoutCustomer}
+                className="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-rose-500/20 border border-white/15 text-white font-bold text-xs flex items-center gap-1.5 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5 text-rose-300" />
+                <span>{lang === 'bn' ? 'লগআউট' : 'Logout'}</span>
+              </button>
+            )}
           </div>
         </div>
 

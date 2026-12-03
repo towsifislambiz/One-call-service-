@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
 import { compressImageToDataUrl } from '../utils/imageCompress';
+import { isDeliveryCategory } from '../utils/serviceRoles';
 import confetti from 'canvas-confetti';
 import {
   X,
@@ -149,6 +150,8 @@ export default function BookingModal() {
   const currentService =
     services.find((s) => s.id === selectedServiceId) || activeBookingService || services[0];
 
+  const isDeliveryService = isDeliveryCategory(currentService, services);
+
   const isPickupDropCategory = [
     'parcel-courier',
     'anything-delivery',
@@ -163,9 +166,10 @@ export default function BookingModal() {
   ].includes(currentService?.categoryId);
 
   const currentAreaObj = dhakaAreas.find((a) => a.id === selectedArea) || dhakaAreas[0];
-  const areaCharge = currentAreaObj
+  const rawAreaCharge = currentAreaObj
     ? currentAreaObj.fee || currentAreaObj.deliveryCharge || 60
     : 60;
+  const areaCharge = isDeliveryService ? rawAreaCharge : 0;
   const areaDisplayName = currentAreaObj ? currentAreaObj.name || currentAreaObj.nameBn : 'কক্সবাজার';
 
   const basePrice = currentService && currentService.price ? currentService.price : 0;
@@ -713,23 +717,25 @@ export default function BookingModal() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    {t('bookingModal.areaLabel')}
-                  </label>
-                  <select
-                    value={selectedArea}
-                    onChange={(e) => setSelectedArea(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
-                  >
-                    {dhakaAreas.map((area) => (
-                      <option key={area.id} value={area.id}>
-                        {getAreaName(area)} ({t('nav.fee')} ৳{area.fee || area.deliveryCharge || 60})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div className={`grid grid-cols-1 ${isDeliveryService ? 'sm:grid-cols-2' : ''} gap-3.5`}>
+                {isDeliveryService && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {t('bookingModal.areaLabel')}
+                    </label>
+                    <select
+                      value={selectedArea}
+                      onChange={(e) => setSelectedArea(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
+                    >
+                      {dhakaAreas.map((area) => (
+                        <option key={area.id} value={area.id}>
+                          {getAreaName(area)} ({t('nav.fee')} ৳{area.fee || area.deliveryCharge || 60})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -889,10 +895,12 @@ export default function BookingModal() {
                 <span className="text-slate-500">{isEn ? 'Service:' : 'সেবা:'}</span>
                 <strong className="text-slate-900 text-right">{currentService ? getServiceName(currentService) : ''}</strong>
               </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">{isEn ? 'Location:' : 'লোকেশন:'}</span>
-                <span className="font-semibold text-slate-800 text-right">{getAreaName(currentAreaObj)}</span>
-              </div>
+              {isDeliveryService && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">{isEn ? 'Delivery Area:' : 'ডেলিভারি এরিয়া:'}</span>
+                  <span className="font-semibold text-slate-800 text-right">{getAreaName(currentAreaObj)}</span>
+                </div>
+              )}
               <div className="flex justify-between gap-2">
                 <span className="text-slate-500">{isEn ? 'Address:' : 'ঠিকানা:'}</span>
                 <span className="font-semibold text-slate-800 text-right line-clamp-1">{customerAddress}</span>
@@ -1106,10 +1114,12 @@ export default function BookingModal() {
                 <span>{t('bookingModal.basePrice')}</span>
                 <span>{isQuotePrice ? (isEn ? 'According to Quote' : 'কোটেশন অনুযায়ী') : `৳${basePrice}`}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>{t('bookingModal.deliveryFee')} ({getAreaName(currentAreaObj)}):</span>
-                <span>৳{areaCharge}</span>
-              </div>
+              {isDeliveryService && areaCharge > 0 && (
+                <div className="flex justify-between text-slate-600">
+                  <span>{t('bookingModal.deliveryFee')} ({getAreaName(currentAreaObj)}):</span>
+                  <span>৳{areaCharge}</span>
+                </div>
+              )}
               {discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600 font-bold">
                   <span>{t('bookingModal.couponDiscount')}</span>
@@ -1120,7 +1130,9 @@ export default function BookingModal() {
                 <span>{t('bookingModal.totalPayable')}</span>
                 <span className="text-brand-blue text-base font-black">
                   {isQuotePrice
-                    ? (isEn ? `৳${totalPrice} (Visit Fee)` : `৳${totalPrice} (ভিজিট ফি)`)
+                    ? totalPrice > 0
+                      ? (isEn ? `৳${totalPrice} (Visit Fee)` : `৳${totalPrice} (ভিজিট ফি)`)
+                      : (isEn ? 'Quotation Based' : 'কোটেশন অনুযায়ী')
                     : `৳${totalPrice}`}
                 </span>
               </div>

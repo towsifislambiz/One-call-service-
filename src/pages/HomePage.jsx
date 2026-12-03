@@ -4,6 +4,7 @@ import { useService, normalizePhoneKey } from '../context/ServiceContext';
 import IconRenderer from '../components/IconRenderer';
 import { searchServices } from '../utils/searchEngine';
 import { isNativeAndroidApp } from '../utils/platform';
+import { isDeliveryCategory, getServiceRoleLabels } from '../utils/serviceRoles';
 import { useFilteredNotifications } from '../components/NotificationBell';
 import {
   PhoneCall,
@@ -197,9 +198,11 @@ export default function HomePage() {
   // Interactive Live Estimator State
   const [calcServiceId, setCalcServiceId] = useState(services[0]?.id || '');
   const activeAreaObj = dhakaAreas.find((a) => a.id === selectedArea) || dhakaAreas[0];
-  const areaCharge = activeAreaObj.fee || activeAreaObj.deliveryCharge || 60;
+  const rawAreaCharge = activeAreaObj.fee || activeAreaObj.deliveryCharge || 60;
 
   const calculatedService = services.find((s) => s.id === calcServiceId) || services[0];
+  const isDeliveryCalc = isDeliveryCategory(calculatedService, services);
+  const areaCharge = isDeliveryCalc ? rawAreaCharge : 0;
   const calcBasePrice = calculatedService?.price || 0;
   const calcTotalPrice =
     calculatedService?.priceType === 'quote' ? areaCharge : calcBasePrice + areaCharge;
@@ -231,7 +234,9 @@ export default function HomePage() {
       <div className="min-h-screen bg-slate-100 pb-24">
         <div className="max-w-3xl mx-auto px-4 pt-4 space-y-5">
           {/* 1. Live Active Order Card OR App Welcome Promo Card */}
-          {activeAppBooking ? (
+          {activeAppBooking ? (() => {
+            const activeRoleLabels = getServiceRoleLabels(activeAppBooking, lang, services);
+            return (
             <div className="bg-gradient-to-br from-slate-900 via-brand-darkBlue to-sky-900 text-white rounded-3xl p-4 shadow-lg border border-sky-400/20 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
@@ -250,10 +255,10 @@ export default function HomePage() {
                   </h3>
                   <p className="text-[11px] text-sky-200 mt-0.5 truncate">
                     {activeAppBooking.staffApprovedByAdmin !== false && activeAppBooking.assignedStaffDetails
-                      ? `টেকনিশিয়ান: ${activeAppBooking.assignedStaffDetails.name} • ⏱️ ${activeAppBooking.estimatedArrival || activeAppBooking.assignedStaffDetails.estimatedArrival || '২০-৩০ মিনিট'}`
+                      ? `${isEn ? activeRoleLabels.workerEn : activeRoleLabels.workerBn}: ${activeAppBooking.assignedStaffDetails.name} • ⏱️ ${activeAppBooking.estimatedArrival || activeAppBooking.assignedStaffDetails.estimatedArrival || '২০-৩০ মিনিট'}`
                       : activeAppBooking.staffApprovalStatus === 'pending_admin'
-                      ? 'অ্যাডমিন স্টাফ অনুমোদন প্রক্রিয়াধীন...'
-                      : 'নিকটতম টেকনিশিয়ান নির্ধারণ করা হচ্ছে...'}
+                      ? (isEn ? 'Pending admin staff approval...' : 'অ্যাডমিন স্টাফ অনুমোদন প্রক্রিয়াধীন...')
+                      : (isEn ? activeRoleLabels.assigningTextEn : activeRoleLabels.assigningTextBn)}
                   </p>
                 </div>
                 <Link
@@ -264,7 +269,8 @@ export default function HomePage() {
                 </Link>
               </div>
             </div>
-          ) : (
+            );
+          })() : (
             <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-700 text-white rounded-3xl p-4 shadow-lg flex items-center justify-between gap-3">
               <div className="space-y-1">
                 <span className="inline-block text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-white/20 text-amber-200">
@@ -441,9 +447,9 @@ export default function HomePage() {
               <select
                 value={calcServiceId}
                 onChange={(e) => setCalcServiceId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-slate-800 font-bold text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                className="w-full min-w-0 max-w-full px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-slate-800 font-bold text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30 truncate"
               >
-                {services.slice(0, 15).map((s) => (
+                {services.map((s) => (
                   <option key={s.id} value={s.id}>
                     {getServiceName(s)} — {s.priceType === 'quote' ? 'কোটেশন' : `৳${s.price}`}
                   </option>
@@ -453,11 +459,15 @@ export default function HomePage() {
               <div className="flex items-center justify-between bg-sky-50/80 border border-sky-200 rounded-2xl px-3.5 py-2.5">
                 <div>
                   <span className="text-[10px] text-slate-500 block font-semibold">
-                    {isEn ? 'Estimated Total (with Area Fee)' : 'সর্বমোট আনুমানিক খরচ (ভিজিট ফি সহ)'}
+                    {isDeliveryCalc
+                      ? (isEn ? 'Estimated Total (with Delivery Area Fee)' : 'সর্বমোট আনুমানিক খরচ (ডেলিভারি ফি সহ)')
+                      : (isEn ? 'Estimated Total' : 'সর্বমোট আনুমানিক খরচ')}
                   </span>
                   <strong className="text-base font-black text-brand-darkBlue">
                     {calculatedService?.priceType === 'quote'
-                      ? `কোটেশন + ৳${areaCharge}`
+                      ? areaCharge > 0
+                        ? `কোটেশন + ৳${areaCharge}`
+                        : (isEn ? 'By Quotation' : 'কোটেশন সাপেক্ষে')
                       : `৳${calcTotalPrice}`}
                   </strong>
                 </div>
@@ -938,8 +948,8 @@ export default function HomePage() {
         {/* 2-Column: Cost Estimator Widget + Why Choose Us */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
           {/* Instant Cost Estimator Widget */}
-          <div className="lg:col-span-7">
-            <div className="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/90 space-y-4 sm:space-y-5">
+          <div className="lg:col-span-7 min-w-0">
+            <div className="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-slate-200/90 space-y-4 sm:space-y-5 overflow-hidden">
                 {/* Header of widget */}
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-3">
@@ -962,17 +972,17 @@ export default function HomePage() {
                 </div>
 
                 {/* Estimator Selectors */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs min-w-0">
-                  <div className="min-w-0">
+                <div className={`grid grid-cols-1 ${isDeliveryCalc ? 'sm:grid-cols-2' : ''} gap-3.5 text-xs min-w-0`}>
+                  <div className="min-w-0 overflow-hidden">
                     <label className="block font-bold text-slate-700 mb-1.5">
                       {isEn ? 'Select Service' : 'সার্ভিস নির্বাচন করুন'}
                     </label>
                     <select
                       value={calcServiceId}
                       onChange={(e) => setCalcServiceId(e.target.value)}
-                      className="w-full min-w-0 max-w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 text-xs sm:text-sm truncate"
+                      className="w-full min-w-0 max-w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 text-xs sm:text-sm text-ellipsis overflow-hidden"
                     >
-                      {services.slice(0, 15).map((s) => (
+                      {services.map((s) => (
                         <option key={s.id} value={s.id}>
                           {getServiceName(s)} — {s.priceType === 'quote' ? (isEn ? 'Quotation' : 'কোটেশন') : `৳${s.price}`}
                         </option>
@@ -980,22 +990,24 @@ export default function HomePage() {
                     </select>
                   </div>
 
-                  <div className="min-w-0">
-                    <label className="block font-bold text-slate-700 mb-1.5">
-                      {isEn ? "Cox's Bazar Zone" : 'কক্সবাজার এরিয়া'}
-                    </label>
-                    <select
-                      value={selectedArea}
-                      onChange={(e) => setSelectedArea(e.target.value)}
-                      className="w-full min-w-0 max-w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 text-xs sm:text-sm truncate"
-                    >
-                      {dhakaAreas.map((area) => (
-                        <option key={area.id} value={area.id}>
-                          {getAreaName(area)} ({t('nav.fee')} ৳{area.fee || area.deliveryCharge || 60})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  {isDeliveryCalc && (
+                    <div className="min-w-0 overflow-hidden">
+                      <label className="block font-bold text-slate-700 mb-1.5">
+                        {isEn ? "Cox's Bazar Delivery Zone" : 'কক্সবাজার ডেলিভারি এরিয়া'}
+                      </label>
+                      <select
+                        value={selectedArea}
+                        onChange={(e) => setSelectedArea(e.target.value)}
+                        className="w-full min-w-0 max-w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30 text-xs sm:text-sm text-ellipsis overflow-hidden"
+                      >
+                        {dhakaAreas.map((area) => (
+                          <option key={area.id} value={area.id}>
+                            {getAreaName(area)} ({t('nav.fee')} ৳{area.fee || area.deliveryCharge || 60})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
 
                 {/* Calculated Price Summary Box */}
@@ -1008,19 +1020,23 @@ export default function HomePage() {
                         : `৳${calcBasePrice}`}
                     </span>
                   </div>
-                  <div className="flex justify-between text-xs sm:text-sm text-sky-100">
-                    <span>
-                      {isEn ? 'Area Charge' : 'এরিয়া চার্জ'} ({getAreaName(activeAreaObj)})
-                    </span>
-                    <span className="font-bold text-emerald-300">৳{areaCharge}</span>
-                  </div>
+                  {isDeliveryCalc && (
+                    <div className="flex justify-between text-xs sm:text-sm text-sky-100">
+                      <span>
+                        {isEn ? 'Delivery Area Charge' : 'ডেলিভারি এরিয়া চার্জ'} ({getAreaName(activeAreaObj)})
+                      </span>
+                      <span className="font-bold text-emerald-300">৳{areaCharge}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center pt-2.5 border-t border-white/15 font-black">
                     <span className="text-xs sm:text-sm text-sky-100">
                       {isEn ? 'Estimated Total' : 'সর্বমোট আনুমানিক'}
                     </span>
                     <span className="text-lg sm:text-2xl text-emerald-300 font-black">
                       {calculatedService?.priceType === 'quote'
-                        ? (isEn ? `৳${areaCharge} (Visit)` : `৳${areaCharge} (ভিজিট ফি)`)
+                        ? areaCharge > 0
+                          ? (isEn ? `৳${areaCharge} (Delivery)` : `৳${areaCharge} (ডেলিভারি ফি)`)
+                          : (isEn ? 'Quotation' : 'কোটেশন সাপেক্ষ')
                         : `৳${calcTotalPrice}`}
                     </span>
                   </div>

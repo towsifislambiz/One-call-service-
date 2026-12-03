@@ -5,7 +5,6 @@ import NotificationBell from './NotificationBell';
 import {
   MapPin,
   Search,
-  User,
   Sparkles,
   MoreVertical,
   X,
@@ -57,17 +56,17 @@ export default function NativeAppHeader() {
             onClick={handleSecretLogoClick}
             className="flex items-center gap-2.5 min-w-0 select-none"
           >
-            <div className="w-9 h-9 rounded-2xl bg-white/15 backdrop-blur-md p-1.5 border border-white/20 shadow shrink-0">
+            <div className="w-9 h-9 rounded-2xl bg-white p-0.5 border border-white/25 shadow shrink-0 overflow-hidden">
               <img
                 src="/assets/logo.svg"
-                alt="One Call Service App"
+                alt="One Call Service"
                 className="w-full h-full object-contain"
               />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-black text-[15px] tracking-tight text-white truncate">
-                  One Call <span className="text-emerald-300">App</span>
+                  One Call <span className="text-emerald-300">Service</span>
                 </span>
                 <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">
                   24/7
@@ -77,8 +76,8 @@ export default function NativeAppHeader() {
                 {customerUser?.name
                   ? `স্বাগতম, ${customerUser.name.split(' ')[0]} 👋`
                   : lang === 'bn'
-                  ? 'কক্সবাজারের দ্রুততম সেবা অ্যাপ'
-                  : 'Cox’s Bazar Instant Service App'}
+                  ? 'কক্সবাজারের দ্রুততম অন-ডিমান্ড সেবা'
+                  : 'Cox’s Bazar 24/7 Instant Service'}
               </p>
             </div>
           </Link>
@@ -98,19 +97,6 @@ export default function NativeAppHeader() {
               buttonClassName="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white shadow-sm"
               iconClassName="w-4 h-4 text-amber-300"
             />
-
-            {/* Profile / Role Avatar */}
-            <Link
-              to={customerUser?.role === 'staff' ? '/staff' : '/account'}
-              className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-slate-950 font-black text-sm flex items-center justify-center shadow-md border border-white/30"
-              aria-label="Account"
-            >
-              {customerUser?.name ? (
-                customerUser.name.charAt(0).toUpperCase()
-              ) : (
-                <User className="w-4 h-4 text-slate-950" />
-              )}
-            </Link>
 
             {/* 3-Dot Quick Options Menu (Call, My Orders, Custom, Join as Staff) */}
             <div className="relative">

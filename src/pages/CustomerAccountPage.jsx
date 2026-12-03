@@ -43,12 +43,12 @@ import {
   X,
 } from 'lucide-react';
 import StaffRegistrationModal from '../components/StaffRegistrationModal';
+import { getServiceRoleLabels } from '../utils/serviceRoles';
 
 export default function CustomerAccountPage() {
   const {
     customerUser,
     brandInfo,
-    loginCustomer,
     updateCustomerProfile,
     loginStaffMember,
     logoutCustomer,
@@ -270,15 +270,6 @@ export default function CustomerAccountPage() {
     }
   };
 
-  // Demo Login (Instant test for reviewer)
-  const handleDemoLogin = () => {
-    loginCustomer(
-      '01869544724',
-      lang === 'bn' ? 'তানভীর মাহমুদ' : 'Tanvir Mahmud',
-      'হোটেল-মোটেল জোন রোড, কলাতলী, কক্সবাজার'
-    );
-  };
-
   // Staff Login Handler
   const handleStaffLogin = (e) => {
     e.preventDefault();
@@ -299,13 +290,6 @@ export default function CustomerAccountPage() {
       setAuthError(err.message || 'স্টাফ লগইন সম্পন্ন হয়নি।');
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  // Demo Staff Login (Instant test)
-  const handleDemoStaffLogin = () => {
-    if (loginStaffMember) {
-      loginStaffMember('01812345678', 'demo123');
     }
   };
 
@@ -808,20 +792,6 @@ export default function CustomerAccountPage() {
                           </span>
                           <ArrowRight className="w-4 h-4" />
                         </button>
-
-                        {/* Demo Customer Login Button */}
-                        <div className="pt-1">
-                          <button
-                            type="button"
-                            onClick={handleDemoLogin}
-                            className="w-full py-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
-                          >
-                            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                            <span>
-                              {lang === 'bn' ? '⚡ ১-ক্লিক ডেমো লগইন (তানভীর মাহমুদ - টেস্ট একাউন্ট)' : '1-Click Demo Login (Instant Test)'}
-                            </span>
-                          </button>
-                        </div>
                       </form>
                     )}
 
@@ -1108,18 +1078,6 @@ export default function CustomerAccountPage() {
                       >
                         <span>{lang === 'bn' ? 'স্টাফ একাউন্টে লগইন করুন' : 'Log In to Staff Portal'}</span>
                         <ArrowRight className="w-4 h-4" />
-                      </button>
-
-                      {/* Instant Demo Staff Button */}
-                      <button
-                        type="button"
-                        onClick={handleDemoStaffLogin}
-                        className="w-full py-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                        <span>
-                          {lang === 'bn' ? '⚡ ১-ক্লিক স্টাফ ডেমো (রফিকুল ইসলাম - টেকনিশিয়ান)' : '1-Click Staff Demo (Technician Test)'}
-                        </span>
                       </button>
                     </form>
 
@@ -1670,12 +1628,13 @@ export default function CustomerAccountPage() {
                               : b.assignedStaffDetails;
                             if (!staffMember) return null;
                             const eta = b.estimatedArrival || staffMember.estimatedArrival || '২০ - ৩০ মিনিট';
+                            const bRoleLabels = getServiceRoleLabels(b, lang, services);
                             return (
                               <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-blue-50/60 to-indigo-50/50 border border-sky-300 shadow-xs space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <div className="flex items-center gap-1.5 text-xs font-bold text-sky-950">
                                     <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                                    <span>অ্যাডমিন অনুমোদিত টেকনিশিয়ান / কর্মী</span>
+                                    <span>{lang === 'bn' ? bRoleLabels.adminApprovedHeaderBn : bRoleLabels.adminApprovedHeaderEn}</span>
                                   </div>
                                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
                                     ✓ অনুমোদিত • NID ভেরিফাইড
@@ -2567,6 +2526,7 @@ export default function CustomerAccountPage() {
         {/* ORDER DETAILS & BUILT-IN LIVE TRACKING MODAL */}
         {selectedOrderModal && (() => {
           const liveOrder = bookings.find((bk) => bk.id === selectedOrderModal.id) || selectedOrderModal;
+          const modalRoleLabels = getServiceRoleLabels(liveOrder, lang, services);
           const trackingSteps = [
             {
               key: 'pending',
@@ -2577,23 +2537,23 @@ export default function CustomerAccountPage() {
             },
             {
               key: 'assigned',
-              titleBn: 'কর্মী নির্ধারিত হয়েছে',
-              titleEn: 'Staff Assigned',
-              descBn: 'নিকটস্থ ভেরিফাইড টেকনিশিয়ান/রাইডার নির্ধারিত',
-              descEn: 'Verified specialist assigned to your order',
+              titleBn: modalRoleLabels.assignedLabelBn,
+              titleEn: modalRoleLabels.assignedLabelEn,
+              descBn: modalRoleLabels.assignedDescBn,
+              descEn: modalRoleLabels.assignedDescEn,
             },
             {
               key: 'in_progress',
-              titleBn: 'কাজে নিয়োজিত (চলমান)',
-              titleEn: 'In Progress',
-              descBn: 'সার্ভিস কর্মী আপনার ঠিকানায় পৌঁছে কাজ করছেন',
-              descEn: 'Specialist working at your location',
+              titleBn: modalRoleLabels.inProgressLabelBn,
+              titleEn: modalRoleLabels.inProgressLabelEn,
+              descBn: modalRoleLabels.inProgressDescBn,
+              descEn: modalRoleLabels.inProgressDescEn,
             },
             {
               key: 'completed',
-              titleBn: 'সেবা সম্পন্ন হয়েছে',
+              titleBn: modalRoleLabels.isDelivery ? 'ডেলিভারি সম্পন্ন হয়েছে' : 'সেবা সম্পন্ন হয়েছে',
               titleEn: 'Completed',
-              descBn: 'সার্ভিস সফলভাবে সম্পন্ন হয়েছে',
+              descBn: modalRoleLabels.isDelivery ? 'অর্ডার সফলভাবে ডেলিভারি সম্পন্ন হয়েছে' : 'সার্ভিস সফলভাবে সম্পন্ন হয়েছে',
               descEn: 'Service completed cleanly',
             },
           ];
@@ -2601,8 +2561,14 @@ export default function CustomerAccountPage() {
           const isCancelled = liveOrder.status === 'cancelled';
 
           return (
-          <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in">
-            <div className="bg-white rounded-3xl max-w-lg w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 animate-scale-up space-y-4 p-5 sm:p-6">
+          <div
+            onClick={() => setSelectedOrderModal(null)}
+            className="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl max-w-lg w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 animate-scale-up space-y-4 p-5 sm:p-6"
+            >
               <div className="flex items-center justify-between border-b pb-3 border-slate-100">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-sm font-black text-brand-blue bg-sky-50 px-2.5 py-1 rounded-xl border border-sky-200">
