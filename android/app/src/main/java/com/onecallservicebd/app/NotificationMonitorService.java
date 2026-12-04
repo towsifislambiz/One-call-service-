@@ -48,9 +48,9 @@ public class NotificationMonitorService extends Service {
     private static final int UPDATE_NOTIF_ID = 2099;
     private static final String KEY_SEEN_IDS = "ocs_seen_notif_ids";
     private static final String KEY_LAST_NOTIFIED_VERSION = "ocs_last_notified_ver";
-    private static final long POLL_INTERVAL_BG_MS = 10000L; // 10s when app is backgrounded/closed
-    private static final long POLL_INTERVAL_FG_MS = 30000L; // 30s idle heartbeat while foreground WebView onSnapshot is active
-    private static final long UPDATE_CHECK_INTERVAL_MS = 120000L;
+    private static final long POLL_INTERVAL_BG_MS = 60000L; // 60s background poll (safe within Firebase Spark quota)
+    private static final long POLL_INTERVAL_FG_MS = 60000L; // 60s idle heartbeat while foreground WebView onSnapshot is active
+    private static final long UPDATE_CHECK_INTERVAL_MS = 1800000L; // 30m remote update check
 
     public static volatile boolean isServiceRunning = false;
     public static volatile boolean isAppInForeground = false;
@@ -58,6 +58,7 @@ public class NotificationMonitorService extends Service {
     private static final ExecutorService POLL_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final AtomicBoolean IS_POLLING = new AtomicBoolean(false);
     private static volatile long lastUpdateCheckMs = 0L;
+    private static volatile long quotaBackoffUntilMs = 0L;
     private static volatile Bitmap cachedLargeIcon = null;
 
     private static final ThreadLocal<SimpleDateFormat> ISO_FMT_MS = new ThreadLocal<SimpleDateFormat>() {
@@ -78,7 +79,7 @@ public class NotificationMonitorService extends Service {
     };
 
     private static final String FIRESTORE_NOTIF_URL =
-            "https://firestore.googleapis.com/v1/projects/onecallservice/databases/(default)/documents/notifications?orderBy=createdAt%20desc&pageSize=25";
+            "https://firestore.googleapis.com/v1/projects/onecallservice/databases/(default)/documents/notifications?orderBy=createdAt%20desc&pageSize=5";
     private static final String FIRESTORE_UPDATE_URL =
             "https://firestore.googleapis.com/v1/projects/onecallservice/databases/(default)/documents/app_config/android_update";
 
@@ -272,15 +273,17 @@ public class NotificationMonitorService extends Service {
 
     public static void pollAllNow(Context ctx) {
         if (ctx == null || !isNetworkAvailable(ctx)) return;
+        long now = System.currentTimeMillis();
+        if (now < quotaBackoffUntilMs) return;
         if (!IS_POLLING.compareAndSet(false, true)) return;
         try {
             createNotificationChannels(ctx);
             checkFirestoreNotifications(ctx);
-            long now = System.currentTimeMillis();
             if (now - lastUpdateCheckMs >= UPDATE_CHECK_INTERVAL_MS) {
                 lastUpdateCheckMs = now;
                 checkRemoteAppUpdate(ctx);
             }
+        } catch (Throwable ignored) {
         } finally {
             IS_POLLING.set(false);
         }
@@ -292,19 +295,26 @@ public class NotificationMonitorService extends Service {
             URL url = new URL(rawUrl);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(4500);
-            conn.setReadTimeout(5000);
-            if (conn.getResponseCode() != 200) return null;
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4500);
+            int code = conn.getResponseCode();
+            if (code == 429 || code == 403) {
+                // Back off 10 minutes on quota limit so app never loops against Firebase 429
+                quotaBackoffUntilMs = System.currentTimeMillis() + 600000L;
+                return null;
+            }
+            if (code != 200) return null;
 
             BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
             StringBuilder sb = new StringBuilder();
             String line;
             while ((line = reader.readLine()) != null) {
                 sb.append(line);
+                if (sb.length() > 262144) break;
             }
             reader.close();
             return sb.toString();
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
             return null;
         } finally {
             if (conn != null) conn.disconnect();
