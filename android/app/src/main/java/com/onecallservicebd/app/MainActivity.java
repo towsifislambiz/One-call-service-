@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.WebView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -35,8 +36,16 @@ public class MainActivity extends BridgeActivity {
         applySafeSystemBars();
         handleNotificationIntent(getIntent());
         requestNotificationPermissionIfNeeded();
-        OcsBridgePlugin.startBackgroundMonitor(this);
-        MonitorWatchdogReceiver.scheduleNextWatchdog(this, 45000L);
+        try {
+            NotificationMonitorService.isAppInForeground = true;
+            OcsBridgePlugin.startBackgroundMonitor(this);
+            MonitorWatchdogReceiver.scheduleNextWatchdog(this, 60000L);
+        } catch (Throwable ignored) {}
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+            }
+        } catch (Throwable ignored) {}
     }
 
     @Override

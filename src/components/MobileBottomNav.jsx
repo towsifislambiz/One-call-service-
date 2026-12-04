@@ -5,7 +5,8 @@ import { Home, ClipboardList, Sparkles, User, PhoneCall } from 'lucide-react';
 
 export default function MobileBottomNav() {
   const location = useLocation();
-  const { openCustomModal, brandInfo, t, lang } = useService();
+  const { openCustomModal, customerUser, brandInfo, t, lang } = useService();
+  const isStaffUser = customerUser?.role === 'staff';
 
   // Hide on Admin, Staff, and App Update screens so bottom controls don't overlap
   if (
@@ -46,13 +47,13 @@ export default function MobileBottomNav() {
         </button>
 
         <Link
-          to="/account"
+          to={isStaffUser ? '/staff' : '/account'}
           className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-colors ${
-            isActive('/account') ? 'text-brand-blue' : 'text-slate-500 hover:text-slate-900'
+            isActive(isStaffUser ? '/staff' : '/account') ? 'text-brand-blue' : 'text-slate-500 hover:text-slate-900'
           }`}
         >
-          <User className={`w-5 h-5 ${isActive('/account') ? 'stroke-[2.5]' : ''}`} />
-          <span>{lang === 'bn' ? 'অ্যাকাউন্ট' : 'Account'}</span>
+          <User className={`w-5 h-5 ${isActive(isStaffUser ? '/staff' : '/account') ? 'stroke-[2.5]' : ''}`} />
+          <span>{isStaffUser ? (lang === 'bn' ? 'স্টাফ' : 'Staff') : (lang === 'bn' ? 'অ্যাকাউন্ট' : 'Account')}</span>
         </Link>
 
         <a

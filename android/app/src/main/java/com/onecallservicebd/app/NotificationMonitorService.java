@@ -48,9 +48,9 @@ public class NotificationMonitorService extends Service {
     private static final int UPDATE_NOTIF_ID = 2099;
     private static final String KEY_SEEN_IDS = "ocs_seen_notif_ids";
     private static final String KEY_LAST_NOTIFIED_VERSION = "ocs_last_notified_ver";
-    private static final long POLL_INTERVAL_BG_MS = 5000L; // 5s when app is backgrounded/closed
-    private static final long POLL_INTERVAL_FG_MS = 20000L; // 20s idle heartbeat while foreground WebView onSnapshot is active
-    private static final long UPDATE_CHECK_INTERVAL_MS = 60000L;
+    private static final long POLL_INTERVAL_BG_MS = 10000L; // 10s when app is backgrounded/closed
+    private static final long POLL_INTERVAL_FG_MS = 30000L; // 30s idle heartbeat while foreground WebView onSnapshot is active
+    private static final long UPDATE_CHECK_INTERVAL_MS = 120000L;
 
     public static volatile boolean isServiceRunning = false;
     public static volatile boolean isAppInForeground = false;
@@ -101,26 +101,53 @@ public class NotificationMonitorService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        createNotificationChannels(this);
-        handler = new Handler(Looper.getMainLooper());
-        isServiceRunning = true;
-
-        Notification bgNotification = buildBackgroundNotification();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(BG_NOTIF_ID, bgNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        } else {
-            startForeground(BG_NOTIF_ID, bgNotification);
+        try {
+            createNotificationChannels(this);
+            handler = new Handler(Looper.getMainLooper());
+            Notification bgNotification = buildBackgroundNotification();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(BG_NOTIF_ID, bgNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            } else {
+                startForeground(BG_NOTIF_ID, bgNotification);
+            }
+            isServiceRunning = true;
+        } catch (Throwable t) {
+            // Prevents ForegroundServiceStartNotAllowedException / SecurityException crash on Android 12-15
+            isServiceRunning = false;
+            try {
+                stopSelf();
+            } catch (Throwable ignored) {}
         }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        isServiceRunning = true;
+        if (handler == null) {
+            handler = new Handler(Looper.getMainLooper());
+        }
+        try {
+            if (!isServiceRunning) {
+                Notification bgNotification = buildBackgroundNotification();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(BG_NOTIF_ID, bgNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+                } else {
+                    startForeground(BG_NOTIF_ID, bgNotification);
+                }
+                isServiceRunning = true;
+            }
+        } catch (Throwable t) {
+            isServiceRunning = false;
+            try {
+                stopSelf();
+            } catch (Throwable ignored) {}
+            return START_NOT_STICKY;
+        }
+
         if (!isRunning) {
             isRunning = true;
             MonitorWatchdogReceiver.scheduleNextWatchdog(this, 60000L);
             handler.removeCallbacks(pollTask);
-            handler.postDelayed(pollTask, isAppInForeground ? POLL_INTERVAL_FG_MS : 2500L);
+            handler.postDelayed(pollTask, isAppInForeground ? POLL_INTERVAL_FG_MS : 4000L);
         }
         return START_STICKY;
     }
@@ -221,17 +248,26 @@ public class NotificationMonitorService extends Service {
             return;
         }
         final Context appCtx = ctx.getApplicationContext();
-        POLL_EXECUTOR.execute(() -> {
-            try {
-                pollAllNow(appCtx);
-            } finally {
-                if (onComplete != null) {
-                    try {
-                        onComplete.run();
-                    } catch (Exception ignored) {}
+        try {
+            POLL_EXECUTOR.execute(() -> {
+                try {
+                    pollAllNow(appCtx);
+                } catch (Throwable ignored) {
+                } finally {
+                    if (onComplete != null) {
+                        try {
+                            onComplete.run();
+                        } catch (Throwable ignored) {}
+                    }
                 }
+            });
+        } catch (Throwable t) {
+            if (onComplete != null) {
+                try {
+                    onComplete.run();
+                } catch (Throwable ignored) {}
             }
-        });
+        }
     }
 
     public static void pollAllNow(Context ctx) {
@@ -458,46 +494,54 @@ public class NotificationMonitorService extends Service {
     }
 
     public static void showHeadsUpPopup(Context ctx, int notifId, String title, String message, String route) {
-        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    return;
+                }
+            }
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
 
-        Intent tapIntent = new Intent(ctx, MainActivity.class);
-        tapIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        tapIntent.putExtra("ocs_route", route);
+            Intent tapIntent = new Intent(ctx, MainActivity.class);
+            tapIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            tapIntent.putExtra("ocs_route", route);
 
-        PendingIntent pi = PendingIntent.getActivity(
-                ctx,
-                notifId,
-                tapIntent,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
-        );
+            PendingIntent pi = PendingIntent.getActivity(
+                    ctx,
+                    notifId,
+                    tapIntent,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+            );
 
-        if (cachedLargeIcon == null) {
-            try {
-                cachedLargeIcon = BitmapFactory.decodeResource(ctx.getResources(), R.mipmap.ic_launcher);
-            } catch (Exception ignored) {}
-        }
-        Bitmap largeIcon = cachedLargeIcon;
+            if (cachedLargeIcon == null) {
+                try {
+                    cachedLargeIcon = BitmapFactory.decodeResource(ctx.getResources(), R.mipmap.ic_launcher);
+                } catch (Throwable ignored) {}
+            }
+            Bitmap largeIcon = cachedLargeIcon;
 
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ALERT_ID)
-                .setSmallIcon(R.drawable.ic_stat_onecall)
-                .setColor(Color.parseColor("#0284C7"))
-                .setContentTitle(title)
-                .setContentText(message)
-                .setTicker(title)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setAutoCancel(true)
-                .setOnlyAlertOnce(false)
-                .setDefaults(NotificationCompat.DEFAULT_ALL)
-                .setContentIntent(pi);
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ALERT_ID)
+                    .setSmallIcon(R.drawable.ic_stat_onecall)
+                    .setColor(Color.parseColor("#0284C7"))
+                    .setContentTitle(title)
+                    .setContentText(message)
+                    .setTicker(title)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setAutoCancel(true)
+                    .setOnlyAlertOnce(false)
+                    .setDefaults(NotificationCompat.DEFAULT_ALL)
+                    .setContentIntent(pi);
 
-        if (largeIcon != null) {
-            builder.setLargeIcon(largeIcon);
-        }
+            if (largeIcon != null) {
+                builder.setLargeIcon(largeIcon);
+            }
 
-        nm.notify(notifId, builder.build());
+            nm.notify(notifId, builder.build());
+        } catch (Throwable ignored) {}
     }
 }

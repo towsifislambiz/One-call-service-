@@ -65,8 +65,9 @@ export default function NativeAppHeader() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-black text-[15px] tracking-tight text-white truncate">
-                  One Call <span className="text-emerald-300">Service</span>
+                <span className="font-black text-[15px] tracking-tight truncate">
+                  <span className="text-orange-400">One Call</span>{' '}
+                  <span className="text-sky-400">Service</span>
                 </span>
                 <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">
                   24/7
@@ -162,13 +163,15 @@ export default function NativeAppHeader() {
                     <Link
                       to="/staff"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-indigo-50 transition-colors"
+                      className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-orange-50 transition-colors"
                     >
-                      <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
                         <Briefcase className="w-4 h-4" />
                       </div>
                       <span className="text-xs font-bold text-slate-800">
-                        {lang === 'bn' ? 'কর্মী হোন' : 'Join as Staff'}
+                        {customerUser?.role === 'staff'
+                          ? (lang === 'bn' ? 'আমার স্টাফ প্রোফাইল' : 'My Staff Portal')
+                          : (lang === 'bn' ? 'কর্মী হোন / স্টাফ লগইন' : 'Join / Staff Login')}
                       </span>
                     </Link>
                   </div>

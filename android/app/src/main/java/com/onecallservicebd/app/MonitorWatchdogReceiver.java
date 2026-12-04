@@ -6,8 +6,11 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import androidx.core.content.ContextCompat;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Keeps One Call Service real-time alerts alive even when the app is swiped away,
@@ -22,8 +25,10 @@ public class MonitorWatchdogReceiver extends BroadcastReceiver {
         if (context == null) return;
         final Context appCtx = context.getApplicationContext();
 
-        // Only start the foreground service when not already running (avoids main-thread FGS IPC churn / ANR)
-        if (!NotificationMonitorService.isServiceRunning) {
+        // Only start foreground service from BroadcastReceiver on Android < 12 OR when app is foreground.
+        // Android 12+ throws ForegroundServiceStartNotAllowedException in background FGS launches.
+        if (!NotificationMonitorService.isServiceRunning
+                && (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || NotificationMonitorService.isAppInForeground)) {
             try {
                 Intent svc = new Intent(appCtx, NotificationMonitorService.class);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -31,9 +36,7 @@ public class MonitorWatchdogReceiver extends BroadcastReceiver {
                 } else {
                     appCtx.startService(svc);
                 }
-            } catch (Exception ignored) {
-                // Android 12+ may restrict background FGS start outside boot/alarm; direct poll still runs below
-            }
+            } catch (Throwable ignored) {}
         }
 
         // Skip redundant REST polling while WebView is active in foreground (Firebase onSnapshot handles <1s alerts)
@@ -42,14 +45,25 @@ public class MonitorWatchdogReceiver extends BroadcastReceiver {
             return;
         }
 
-        // Poll Firestore in background executor when app is backgrounded or swiped away
+        // Poll Firestore in background executor with strict 6.5s deadline so BroadcastReceiver never times out/crashes
         final PendingResult pendingResult = goAsync();
-        NotificationMonitorService.runPollAsync(appCtx, () -> {
-            scheduleNextWatchdog(appCtx, 60000L);
-            try {
-                pendingResult.finish();
-            } catch (Exception ignored) {}
-        });
+        final AtomicBoolean finished = new AtomicBoolean(false);
+        final Runnable completeOnce = () -> {
+            if (finished.compareAndSet(false, true)) {
+                try {
+                    scheduleNextWatchdog(appCtx, 60000L);
+                } catch (Throwable ignored) {}
+                try {
+                    if (pendingResult != null) pendingResult.finish();
+                } catch (Throwable ignored) {}
+            }
+        };
+
+        try {
+            new Handler(Looper.getMainLooper()).postDelayed(completeOnce, 6500L);
+        } catch (Throwable ignored) {}
+
+        NotificationMonitorService.runPollAsync(appCtx, completeOnce);
     }
 
     public static void scheduleNextWatchdog(Context context, long delayMs) {

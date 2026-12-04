@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
 import { compressImageToDataUrl } from '../utils/imageCompress';
 import {
@@ -42,13 +43,15 @@ const STAFF_TRADES = [
 ];
 
 export default function StaffRegistrationModal({ isOpen, onClose }) {
-  const { lang, dhakaAreas, addStaffApplication, addToast } = useService();
+  const { lang, dhakaAreas, addStaffApplication, loginStaffMember, addToast } = useService();
+  const navigate = useNavigate();
 
   // Multi-step form step: 1 | 2 | 3 | 4 (success screen)
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedAppId, setSubmittedAppId] = useState('');
+  const [submittedAppRecord, setSubmittedAppRecord] = useState(null);
 
   // -------------------------------------------------------------
   // STEP 1: PERSONAL & TRADE INFO
@@ -95,13 +98,13 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
   const [guardianNidBackPreview, setGuardianNidBackPreview] = useState('');
   const [isCopied, setIsCopied] = useState(false);
 
-  // Compressed File to Base64 image preview helper (prevents Android WebView OOM/ANR)
+  // Compressed File to Base64 image preview helper (prevents Android WebView OOM/ANR & stays under 1MB Firestore limit)
   const handleFileChange = async (e, setFile, setPreview) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setFile(file);
     try {
-      const compressed = await compressImageToDataUrl(file, 900, 0.72);
+      const compressed = await compressImageToDataUrl(file, 720, 0.62);
       setPreview(compressed);
     } catch {}
   };
@@ -196,6 +199,7 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
       if (addStaffApplication) {
         await addStaffApplication(applicationData);
       }
+      setSubmittedAppRecord(applicationData);
       setSubmittedAppId(appId);
       setCurrentStep(4); // Success screen
       addToast(
@@ -236,7 +240,7 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-5">
+    <div className="fixed inset-0 z-50 bg-slate-950/80 flex items-end sm:items-center justify-center p-0 sm:p-5">
       <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-scale-up relative">
         
         {/* Top Header */}
@@ -947,8 +951,25 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
                 </ul>
               </div>
 
-              {/* Hotline Support & Close Action */}
+              {/* Go to Staff Profile & Hotline Support */}
               <div className="space-y-2 max-w-sm mx-auto pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const appObj = submittedAppRecord;
+                    const ph = phone.trim();
+                    const pw = password;
+                    handleResetAndClose();
+                    if (loginStaffMember && appObj) {
+                      loginStaffMember(ph, pw, appObj);
+                    }
+                    navigate('/staff');
+                  }}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-blue to-brand-darkBlue hover:from-brand-darkBlue hover:to-slate-900 text-white font-black text-xs shadow-lg flex items-center justify-center gap-2 transition-all"
+                >
+                  <span>আমার স্টাফ প্রোফাইলে প্রবেশ করুন →</span>
+                </button>
+
                 <a
                   href="tel:01869544724"
                   className="w-full py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
@@ -960,9 +981,9 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
                 <button
                   type="button"
                   onClick={handleResetAndClose}
-                  className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow transition-colors"
+                  className="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
                 >
-                  সম্পন্ন করুন (Close)
+                  বন্ধ করুন (Close)
                 </button>
               </div>
             </div>

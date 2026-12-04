@@ -154,8 +154,9 @@ export default function Navbar() {
             </div>
             <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-1 min-w-0">
-                <span className="font-black text-[13px] sm:text-lg tracking-tight text-[#062E5D] group-hover:text-brand-blue transition-colors truncate whitespace-nowrap">
-                  One Call <span className="text-brand-blue">Service</span>
+                <span className="font-black text-[13px] sm:text-lg tracking-tight truncate whitespace-nowrap">
+                  <span className="text-[#FF6B00]">One Call</span>{' '}
+                  <span className="text-[#0B4F9E]">Service</span>
                 </span>
               </div>
               <span className="text-[9.5px] sm:text-[11px] font-medium text-slate-500 -mt-0.5 truncate">
@@ -196,6 +197,17 @@ export default function Navbar() {
                 <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
                 {t('nav.specialRequest')}
               </button>
+              <Link
+                to="/staff"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200/80 transition-all"
+              >
+                <Briefcase className="w-3.5 h-3.5 text-orange-600" />
+                <span>
+                  {customerUser?.role === 'staff'
+                    ? (lang === 'bn' ? 'স্টাফ প্রোফাইল' : 'Staff Portal')
+                    : (lang === 'bn' ? 'কর্মী হোন / লগইন' : 'Join / Staff Login')}
+                </span>
+              </Link>
             </div>
 
             {/* Clean Segmented Language Pill (বাংলা | EN) */}
@@ -392,10 +404,14 @@ export default function Navbar() {
             <Link
               to="/staff"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 text-slate-800 text-xs font-bold hover:bg-slate-100 col-span-2"
+              className="flex items-center justify-center gap-2 p-2.5 rounded-xl bg-orange-50 text-orange-800 border border-orange-200 text-xs font-bold hover:bg-orange-100 col-span-2"
             >
-              <Briefcase className="w-4 h-4 text-amber-600" />
-              <span>{lang === 'bn' ? 'সার্ভিস কর্মী হতে আবেদন করুন (স্টাফ রেজিস্ট্রেশন)' : 'Join as Service Partner'}</span>
+              <Briefcase className="w-4 h-4 text-orange-600" />
+              <span>
+                {customerUser?.role === 'staff'
+                  ? (lang === 'bn' ? 'আমার স্টাফ প্রোফাইলে যান →' : 'Go to Staff Portal →')
+                  : (lang === 'bn' ? 'কর্মী রেজিস্ট্রেশন ও স্টাফ লগইন' : 'Staff Registration & Login')}
+              </span>
             </Link>
           </div>
 

@@ -109,8 +109,9 @@ export default function Footer() {
                 className="w-10 h-10 object-contain"
               />
               <div>
-                <span className="text-xl font-black text-white tracking-tight">
-                  One Call <span className="text-brand-blue">Service</span>
+                <span className="text-xl font-black tracking-tight">
+                  <span className="text-orange-400">One Call</span>{' '}
+                  <span className="text-sky-400">Service</span>
                 </span>
                 <p className="text-xs text-slate-400">onecallservicebd.com</p>
               </div>

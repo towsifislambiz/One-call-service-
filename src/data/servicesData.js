@@ -919,55 +919,6 @@ export const STAFF_TRADES = [
   { id: 'mechanic', labelBn: 'মোটরসাইকেল ও কার মেকানিক', labelEn: 'Motorbike & Car Mechanic' },
 ];
 
-export const INITIAL_STAFF = [
-  {
-    id: 'staff-01',
-    name: 'মোঃ রফিকুল ইসলাম',
-    role: 'Lead AC & Electric Technician',
-    roleBn: 'প্রধান এসি ও ইলেকট্রিক টেকনিশিয়ান',
-    trade: 'এসি ও ইলেকট্রিশিয়ান',
-    phone: '01711223344',
-    experience: '৫+ বছর প্রফেশনাল অভিজ্ঞতা',
-    rating: 5.0,
-    nidVerified: true,
-    photo: 'https://images.unsplash.com/photo-1540569014015-19a7be504e3a?w=400&auto=format&fit=crop&q=80',
-    completedJobs: 0,
-    status: 'available', // available | busy | offduty
-    assignedArea: 'কলাতলী ও হোটেল-মোটেল জোন',
-    totalEarnings: 0,
-  },
-  {
-    id: 'staff-02',
-    name: 'তানভীর হাসান সুমন',
-    role: 'Express Delivery Rider & Parcel Courier',
-    roleBn: 'এক্সপ্রেস ডেলিভারি রাইডার ও পার্সেল স্পেশালিস্ট',
-    trade: 'ডেলিভারি রাইডার ও মেসেঞ্জার',
-    phone: '01822556677',
-    experience: '৪+ বছর রাইডিং ও এক্সপ্রেস ডেলিভারি',
-    rating: 5.0,
-    nidVerified: true,
-    photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
-    completedJobs: 0,
-    status: 'available',
-    assignedArea: 'সুগন্ধা ও লাবণী বিচ এলাকা',
-    totalEarnings: 0,
-  },
-  {
-    id: 'staff-03',
-    name: 'আব্দুল কাদের মিস্ত্রী',
-    role: 'Vehicle & Bike Mechanic',
-    roleBn: 'গাড়ি ও মোটরসাইকেল মেকানিক এক্সপার্ট',
-    trade: 'মোটরসাইকেল ও কার মেকানিক',
-    phone: '01933778899',
-    experience: '৬+ বছর অটোমোবাইল মেকানিক অভিজ্ঞতা',
-    rating: 5.0,
-    nidVerified: true,
-    photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80',
-    completedJobs: 0,
-    status: 'available',
-    assignedArea: 'কক্সবাজার সদর ও লিংক রোড',
-    totalEarnings: 0,
-  },
-];
+export const INITIAL_STAFF = [];
 
 export const INITIAL_BOOKINGS = [];

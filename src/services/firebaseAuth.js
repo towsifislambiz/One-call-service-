@@ -8,6 +8,9 @@ import {
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
+  updatePassword,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
   onAuthStateChanged,
   sendPasswordResetEmail,
 } from 'firebase/auth';
@@ -241,6 +244,75 @@ export async function logoutUser() {
 export async function sendResetPassword(email) {
   if (!auth) throw new Error('Firebase Auth is not initialized');
   await sendPasswordResetEmail(auth, email.trim());
+}
+
+/**
+ * Update Firebase Auth display name / HTTPS photo URL safely (never pushes long base64 strings to Auth)
+ */
+export async function updateAuthUserDisplay({ displayName, photoURL }) {
+  if (!auth?.currentUser) return false;
+  try {
+    const patch = {};
+    if (displayName && displayName.trim()) {
+      patch.displayName = displayName.trim();
+    }
+    if (photoURL && typeof photoURL === 'string' && !photoURL.startsWith('data:')) {
+      patch.photoURL = photoURL;
+    }
+    if (Object.keys(patch).length > 0) {
+      await updateProfile(auth.currentUser, patch);
+    }
+    return true;
+  } catch (err) {
+    console.warn('[FirebaseAuth] updateProfile warning:', err?.message);
+    return false;
+  }
+}
+
+/**
+ * Change logged-in email/password user's password cleanly (re-authenticating if needed)
+ */
+export async function changeAuthPassword({ currentPassword = '', newPassword = '' }) {
+  if (!auth?.currentUser) {
+    return { ok: true, localOnly: true };
+  }
+  const user = auth.currentUser;
+  const hasPasswordProvider = user.providerData?.some((p) => p.providerId === 'password');
+  if (!hasPasswordProvider) {
+    return {
+      ok: false,
+      errorBn: 'আপনি গুগল (Google) দিয়ে লগইন করেছেন; গুগল অ্যাকাউন্টের পাসওয়ার্ড এখান থেকে পরিবর্তন করা যায় না।',
+      errorEn: 'You signed in with Google. Password is managed by your Google Account.',
+    };
+  }
+  try {
+    if (currentPassword && user.email) {
+      const cred = EmailAuthProvider.credential(user.email, currentPassword);
+      await reauthenticateWithCredential(user, cred);
+    }
+    await updatePassword(user, newPassword);
+    return { ok: true };
+  } catch (err) {
+    if (err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential') {
+      return {
+        ok: false,
+        errorBn: 'বর্তমান পাসওয়ার্ডটি সঠিক নয়।',
+        errorEn: 'Current password is incorrect.',
+      };
+    }
+    if (err?.code === 'auth/requires-recent-login') {
+      return {
+        ok: false,
+        errorBn: 'পাসওয়ার্ড পরিবর্তনের জন্য অনুগ্রহ করে বর্তমান পাসওয়ার্ডটি লিখুন।',
+        errorEn: 'Please enter your current password to verify your identity.',
+      };
+    }
+    return {
+      ok: false,
+      errorBn: 'পাসওয়ার্ড আপডেট করা যায়নি। কমপক্ষে ৬ অক্ষর দিয়ে আবার চেষ্টা করুন।',
+      errorEn: err?.message || 'Failed to update password.',
+    };
+  }
 }
 
 /**

@@ -239,13 +239,20 @@ public class OcsBridgePlugin extends Plugin {
     }
 
     public static void startBackgroundMonitor(Context ctx) {
+        if (ctx == null) return;
         try {
-            Intent serviceIntent = new Intent(ctx, NotificationMonitorService.class);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ContextCompat.startForegroundService(ctx, serviceIntent);
-            } else {
-                ctx.startService(serviceIntent);
+            Context appCtx = ctx.getApplicationContext();
+            if (NotificationMonitorService.isServiceRunning) return;
+            // On Android 12+ only launch foreground service while app is in foreground
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !NotificationMonitorService.isAppInForeground) {
+                return;
             }
-        } catch (Exception ignored) {}
+            Intent serviceIntent = new Intent(appCtx, NotificationMonitorService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ContextCompat.startForegroundService(appCtx, serviceIntent);
+            } else {
+                appCtx.startService(serviceIntent);
+            }
+        } catch (Throwable ignored) {}
     }
 }

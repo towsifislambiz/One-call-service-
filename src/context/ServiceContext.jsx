@@ -35,6 +35,8 @@ import {
   loginWithEmail,
   logoutUser,
   sendResetPassword,
+  updateAuthUserDisplay,
+  changeAuthPassword,
   getAuthErrorMessage,
   subscribeToAuth,
 } from '../services/firebaseAuth';
@@ -72,6 +74,8 @@ export function normalizePhoneKey(p) {
   return digits;
 }
 
+const LEGACY_FAKE_STAFF_IDS = new Set(['staff-01', 'staff-02', 'staff-03']);
+
 function loadStorage(key, fallback) {
   try {
     const saved = localStorage.getItem(STORAGE_PREFIX + key);
@@ -79,6 +83,26 @@ function loadStorage(key, fallback) {
   } catch {
     return fallback;
   }
+}
+
+/**
+ * Strips heavy data:image/... base64 blobs before caching arrays in localStorage
+ * so Android WebView never hits QuotaExceededError or OOM crashes after long usage.
+ */
+function stripHeavyBlobsForStorage(value) {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(stripHeavyBlobsForStorage);
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (typeof v === 'string' && v.startsWith('data:image/') && v.length > 40000) {
+      out[k] = '';
+    } else if (v && typeof v === 'object') {
+      out[k] = stripHeavyBlobsForStorage(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
 }
 
 export function ServiceProvider({ children }) {
@@ -98,7 +122,12 @@ export function ServiceProvider({ children }) {
     return loaded;
   });
   const [bookings, setBookings] = useState(() => loadStorage('bookings', INITIAL_BOOKINGS));
-  const [staff, setStaff] = useState(() => loadStorage('staff', INITIAL_STAFF));
+  const [staff, setStaff] = useState(() => {
+    const loaded = loadStorage('staff', []);
+    return Array.isArray(loaded)
+      ? loaded.filter((s) => s && !LEGACY_FAKE_STAFF_IDS.has(s.id))
+      : [];
+  });
   const [staffApplications, setStaffApplications] = useState(() =>
     loadStorage('staff_applications', [])
   );
@@ -161,7 +190,13 @@ export function ServiceProvider({ children }) {
     }));
     addToast('হেডিং ও সাইট কনটেন্ট সফলভাবে আপডেট করা হয়েছে!', 'success');
   };
-  const [customerUser, setCustomerUser] = useState(() => loadStorage('customer_user', null));
+  const [customerUser, setCustomerUser] = useState(() => {
+    const loaded = loadStorage('customer_user', null);
+    if (loaded?.role === 'staff' && LEGACY_FAKE_STAFF_IDS.has(loaded?.id)) {
+      return null;
+    }
+    return loaded;
+  });
 
   // Persistent Website Admin Control Session (stays logged in & keeps real-time admin alerts alive until explicit Log Out)
   const [isAdminSessionActive, setIsAdminSessionActive] = useState(() => {
@@ -382,9 +417,8 @@ export function ServiceProvider({ children }) {
       return;
     }
 
-    // Seed catalog, staff roster & promo coupons if completely empty (never seed fake orders)
+    // Seed catalog & promo coupons if completely empty (never seed fake orders or fake staff)
     seedCollectionIfEmpty('services', ALL_SERVICES);
-    seedCollectionIfEmpty('staff', INITIAL_STAFF);
     seedCollectionIfEmpty('coupons', INITIAL_COUPONS);
 
     // Live Snapshot: Bookings (sorted newest first, supports empty 0 state)
@@ -441,10 +475,10 @@ export function ServiceProvider({ children }) {
       }
     });
 
-    // Live Snapshot: Staff Members
+    // Live Snapshot: Staff Members (filter out legacy fake demo staff IDs & allow clean empty list)
     const unsubStaff = subscribeToCollection('staff', (liveStaff) => {
-      if (Array.isArray(liveStaff) && liveStaff.length > 0) {
-        setStaff(liveStaff);
+      if (Array.isArray(liveStaff)) {
+        setStaff(liveStaff.filter((s) => s && !LEGACY_FAKE_STAFF_IDS.has(s.id)));
       }
     });
 
@@ -668,14 +702,14 @@ export function ServiceProvider({ children }) {
     };
   }, []);
 
-  // Persist changes to LocalStorage with debounced writes so Android WebView UI thread never freezes
+  // Persist changes to LocalStorage with debounced writes & heavy-blob stripping so WebView stays crash-free
   useEffect(() => {
     const id = setTimeout(() => {
       try {
         localStorage.setItem(STORAGE_PREFIX + 'services', JSON.stringify(services));
-        localStorage.setItem(STORAGE_PREFIX + 'bookings', JSON.stringify(bookings));
-        localStorage.setItem(STORAGE_PREFIX + 'staff', JSON.stringify(staff));
-        localStorage.setItem(STORAGE_PREFIX + 'staff_applications', JSON.stringify(staffApplications));
+        localStorage.setItem(STORAGE_PREFIX + 'bookings', JSON.stringify(stripHeavyBlobsForStorage(bookings.slice(0, 60))));
+        localStorage.setItem(STORAGE_PREFIX + 'staff', JSON.stringify(stripHeavyBlobsForStorage(staff)));
+        localStorage.setItem(STORAGE_PREFIX + 'staff_applications', JSON.stringify(stripHeavyBlobsForStorage(staffApplications.slice(0, 60))));
         localStorage.setItem(STORAGE_PREFIX + 'notifications', JSON.stringify(notifications.slice(0, 80)));
         localStorage.setItem(STORAGE_PREFIX + 'areas', JSON.stringify(dhakaAreas));
         localStorage.setItem(STORAGE_PREFIX + 'coupons', JSON.stringify(coupons));
@@ -683,12 +717,12 @@ export function ServiceProvider({ children }) {
         localStorage.setItem(STORAGE_PREFIX + 'pending_reviews', JSON.stringify(pendingReviews));
         localStorage.setItem(STORAGE_PREFIX + 'promo_banner', JSON.stringify(promoBanner));
         localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(customerUser));
-        localStorage.setItem(STORAGE_PREFIX + 'custom_requests', JSON.stringify(customRequests));
+        localStorage.setItem(STORAGE_PREFIX + 'custom_requests', JSON.stringify(customRequests.slice(0, 50)));
         localStorage.setItem(STORAGE_PREFIX + 'selected_area', selectedArea);
       } catch (e) {
-        console.error(e);
+        console.warn('[Storage] Trim cache warning:', e?.message);
       }
-    }, 450);
+    }, 600);
     return () => clearTimeout(id);
   }, [
     services,
@@ -750,59 +784,220 @@ export function ServiceProvider({ children }) {
 
   const updateCustomerProfile = (updatedData) => {
     setCustomerUser((prev) => {
-      const next = { ...(prev || {}), ...updatedData };
+      const next = { ...(prev || {}), ...updatedData, updatedAt: new Date().toISOString() };
       try {
         localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(next));
       } catch (e) {}
+      const userDocId = next.uid || next.id;
+      if (userDocId && next.role !== 'staff') {
+        syncDocument('users', userDocId, {
+          name: next.name || '',
+          phone: next.phone || '',
+          area: next.area || 'kolatoli',
+          address: next.address || '',
+          photoURL: next.photoURL || '',
+        });
+      }
       return next;
     });
     addToast(lang === 'bn' ? 'প্রোফাইল তথ্য সফলভাবে সংরক্ষিত হয়েছে!' : 'Profile saved successfully!', 'success');
   };
 
-  // Staff Member Direct Login (Verified staff only — never falls back to a demo account)
-  const loginStaffMember = (phone, password = '') => {
-    const cleanPhone = normalizePhoneKey(phone);
-    if (!cleanPhone) {
-      return { success: false, error: 'সঠিক মোবাইল নম্বর দিন।' };
-    }
-    const matchedStaff = staff.find((s) => normalizePhoneKey(s.phone) === cleanPhone);
-    const matchedApp = staffApplications.find(
-      (a) => normalizePhoneKey(a.phone) === cleanPhone
-    );
-
-    if (!matchedStaff && (!matchedApp || matchedApp.status !== 'approved')) {
-      if (matchedApp?.status === 'pending') {
+  // Real-time Customer Profile + Password Update (Firestore users + Firebase Auth + local state)
+  const updateCustomerAccountRealtime = async ({
+    name,
+    phone,
+    area,
+    address,
+    photoURL,
+    currentPassword = '',
+    newPassword = '',
+  }) => {
+    if (newPassword) {
+      if (newPassword.length < 6) {
         return {
           success: false,
-          error: 'আপনার কর্মী আবেদনটি এখনো অ্যাডমিন অনুমোদনের অপেক্ষায় আছে। অনুমোদনের পর লগইন করতে পারবেন।',
+          error: lang === 'bn' ? 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' : 'New password must be at least 6 characters.',
         };
       }
+      const pwRes = await changeAuthPassword({ currentPassword, newPassword });
+      if (!pwRes.ok) {
+        return {
+          success: false,
+          error: lang === 'bn' ? pwRes.errorBn : pwRes.errorEn,
+        };
+      }
+    }
+
+    const patch = {};
+    if (name !== undefined) patch.name = name.trim();
+    if (phone !== undefined) patch.phone = phone.trim();
+    if (area !== undefined) patch.area = area;
+    if (address !== undefined) patch.address = address.trim();
+    if (photoURL !== undefined) patch.photoURL = photoURL;
+
+    if (name || photoURL) {
+      await updateAuthUserDisplay({ displayName: patch.name, photoURL: patch.photoURL });
+    }
+
+    updateCustomerProfile(patch);
+    if (patch.phone && !isAdminSessionActive && customerUser?.role !== 'staff') {
+      syncNativeDeviceRole('user', normalizePhoneKey(patch.phone));
+    }
+    return { success: true };
+  };
+
+  // Staff Member Direct Login (Supports BOTH Pending & Approved registered staff — never falls back to demo staff)
+  const loginStaffMember = (phone, password = '', preloadedApp = null) => {
+    const cleanPhone = normalizePhoneKey(phone);
+    if (!cleanPhone || cleanPhone.length < 10) {
+      return { success: false, error: 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন।' };
+    }
+    const matchedStaff = staff.find((s) => normalizePhoneKey(s.phone) === cleanPhone);
+    const matchedApp =
+      preloadedApp && normalizePhoneKey(preloadedApp.phone) === cleanPhone
+        ? preloadedApp
+        : staffApplications.find((a) => normalizePhoneKey(a.phone) === cleanPhone);
+
+    if (!matchedStaff && !matchedApp) {
       return {
         success: false,
-        error: 'এই মোবাইল নম্বরে কোনো অনুমোদিত কর্মী অ্যাকাউন্ট পাওয়া যায়নি। নতুন হলে কর্মী রেজিস্ট্রেশন করুন।',
+        error: 'এই মোবাইল নম্বরে কোনো কর্মী অ্যাকাউন্ট পাওয়া যায়নি। নতুন হলে নিচের বাটন থেকে রেজিস্ট্রেশন করুন।',
+      };
+    }
+
+    if (!matchedStaff && matchedApp?.status === 'rejected') {
+      return {
+        success: false,
+        error: `আপনার আবেদনটি অনুমোদিত হয়নি (${matchedApp.rejectReason || 'তথ্য অসম্পূর্ণ'})। অনুগ্রহ করে নতুন করে আবেদন করুন।`,
       };
     }
 
     const expectedPassword = matchedStaff?.password || matchedApp?.password || '';
-    if (expectedPassword && password && expectedPassword !== password) {
-      return { success: false, error: 'স্টাফ পাসওয়ার্ড সঠিক নয়।' };
+    if (expectedPassword && expectedPassword !== password) {
+      return { success: false, error: 'স্টাফ মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।' };
     }
 
+    const isApproved = Boolean(matchedStaff) || matchedApp?.status === 'approved';
     const name = matchedStaff?.name || matchedApp?.fullName || 'ওয়ান কল কর্মী';
     const profile = {
       id: matchedStaff?.id || matchedApp?.id,
+      applicationId: matchedApp?.id || null,
       phone: matchedStaff?.phone || matchedApp?.phone || cleanPhone,
       name,
       role: 'staff',
-      trade: matchedStaff?.role || matchedApp?.trade || 'সার্ভিস কর্মী',
-      workArea: matchedStaff?.coverageArea || matchedApp?.workArea || 'kolatoli',
+      staffStatus: isApproved ? 'approved' : (matchedApp?.status || 'pending'),
+      trade: matchedStaff?.roleBn || matchedStaff?.trade || matchedStaff?.role || matchedApp?.trade || 'সার্ভিস কর্মী',
+      workArea: matchedStaff?.coverageArea || matchedStaff?.assignedArea || matchedApp?.workArea || 'kolatoli',
       status: matchedStaff?.status || 'available',
       photoURL: matchedStaff?.photo || matchedApp?.profilePhotoUrl || '',
       loggedInAt: new Date().toISOString(),
     };
     setCustomerUser(profile);
-    addToast(`স্বাগতম, ${profile.name}! স্টাফ পোর্টালে সফলভাবে প্রবেশ করেছেন।`, 'success');
+    if (!isAdminSessionActive) {
+      syncNativeDeviceRole('staff', normalizePhoneKey(profile.phone) || profile.phone);
+    }
+    addToast(
+      isApproved
+        ? `স্বাগতম, ${profile.name}! আপনার প্রো স্টাফ প্রোফাইলে প্রবেশ করেছেন।`
+        : `স্বাগতম, ${profile.name}! আপনার অ্যাকাউন্ট এখনো অনুমোদনের অপেক্ষায় আছে।`,
+      isApproved ? 'success' : 'info'
+    );
     return { success: true, profile };
+  };
+
+  // Real-time Staff Profile Update (Name, Photo, Area, Payout, Password -> Firestore staff & staff_applications)
+  const updateStaffProfileRealtime = ({
+    staffId = null,
+    applicationId = null,
+    name,
+    workArea,
+    payoutNumber,
+    experience,
+    photoURL,
+    newPassword = '',
+  }) => {
+    if (newPassword && newPassword.length < 6) {
+      return {
+        success: false,
+        error: lang === 'bn' ? 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' : 'New password must be at least 6 characters.',
+      };
+    }
+
+    const myPhoneKey = normalizePhoneKey(customerUser?.phone);
+    const targetStaff =
+      (staffId && staff.find((s) => s.id === staffId)) ||
+      (myPhoneKey && staff.find((s) => normalizePhoneKey(s.phone) === myPhoneKey));
+    const targetApp =
+      (applicationId && staffApplications.find((a) => a.id === applicationId)) ||
+      (myPhoneKey && staffApplications.find((a) => normalizePhoneKey(a.phone) === myPhoneKey));
+
+    if (targetStaff) {
+      const staffPatch = {};
+      if (name !== undefined && name.trim()) staffPatch.name = name.trim();
+      if (workArea !== undefined) {
+        staffPatch.coverageArea = workArea;
+        staffPatch.assignedArea = workArea;
+      }
+      if (payoutNumber !== undefined) staffPatch.payoutNumber = payoutNumber.trim();
+      if (experience !== undefined) staffPatch.experience = experience.trim();
+      if (photoURL !== undefined) staffPatch.photo = photoURL;
+      if (newPassword) staffPatch.password = newPassword;
+
+      setStaff((prev) => prev.map((s) => (s.id === targetStaff.id ? { ...s, ...staffPatch } : s)));
+      syncDocument('staff', targetStaff.id, staffPatch);
+    }
+
+    if (targetApp) {
+      const appPatch = {};
+      if (name !== undefined && name.trim()) appPatch.fullName = name.trim();
+      if (workArea !== undefined) appPatch.workArea = workArea;
+      if (payoutNumber !== undefined) appPatch.payoutNumber = payoutNumber.trim();
+      if (experience !== undefined) appPatch.experience = experience.trim();
+      if (photoURL !== undefined) appPatch.profilePhotoUrl = photoURL;
+      if (newPassword) appPatch.password = newPassword;
+
+      setStaffApplications((prev) =>
+        prev.map((a) => (a.id === targetApp.id ? { ...a, ...appPatch } : a))
+      );
+      syncDocument('staff_applications', targetApp.id, appPatch);
+    }
+
+    setCustomerUser((prev) => {
+      if (!prev) return prev;
+      const next = {
+        ...prev,
+        name: name?.trim() || prev.name,
+        workArea: workArea || prev.workArea,
+        photoURL: photoURL !== undefined ? photoURL : prev.photoURL,
+        updatedAt: new Date().toISOString(),
+      };
+      try {
+        localStorage.setItem(STORAGE_PREFIX + 'customer_user', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+    addToast(lang === 'bn' ? 'স্টাফ প্রোফাইল রিয়েল-টাইমে আপডেট হয়েছে!' : 'Staff profile updated in real time!', 'success');
+    return { success: true };
+  };
+
+  // Pending Staff clicks "Remind Admin" -> sends instant alert to Admin Panel
+  const remindAdminForStaffApproval = (applicantInfo = {}) => {
+    const cleanName = applicantInfo.fullName || applicantInfo.name || customerUser?.name || 'নতুন কর্মী';
+    const cleanPhone = applicantInfo.phone || customerUser?.phone || '';
+    const cleanTrade = applicantInfo.trade || customerUser?.trade || 'কর্মী';
+    const refId = applicantInfo.id || customerUser?.applicationId || customerUser?.id || '';
+
+    sendNotification({
+      targetRole: 'admin',
+      route: '/ocs-hq-portal-2026',
+      title: `🔔 স্টাফ অ্যাপ্রুভাল রিমাইন্ডার (${cleanName})`,
+      message: `${cleanName} (${cleanPhone}) [${cleanTrade}] তার স্টাফ প্রোফাইল অনুমোদনের জন্য অ্যাডমিনকে মনে করিয়ে দিয়েছেন${refId ? ` (ID: ${refId})` : ''}।`,
+      type: 'staff_alert',
+      silent: true,
+    });
+    addToast('অ্যাডমিনের কাছে অনুমোদনের রিমাইন্ডার পাঠানো হয়েছে! অনুমোদন হলেই সব ফিচার খুলে যাবে।', 'success');
   };
 
   const logoutCustomer = async () => {
@@ -1509,6 +1704,8 @@ export function ServiceProvider({ children }) {
       ? {
           ...existingStaff,
           name: app.fullName || existingStaff.name,
+          password: app.password || existingStaff.password || '',
+          payoutNumber: app.payoutNumber || existingStaff.payoutNumber || '',
           trade: matchedTrade?.labelBn || app.trade || existingStaff.trade,
           role: app.trade || existingStaff.role,
           roleBn: matchedTrade?.labelBn || app.trade || existingStaff.roleBn,
@@ -1523,6 +1720,8 @@ export function ServiceProvider({ children }) {
           id: `staff-${Date.now().toString().slice(-6)}`,
           name: app.fullName,
           phone: app.phone,
+          password: app.password || '',
+          payoutNumber: app.payoutNumber || app.phone || '',
           trade: matchedTrade?.labelBn || app.trade,
           role: app.trade,
           roleBn: matchedTrade?.labelBn || app.trade,
@@ -1941,6 +2140,7 @@ export function ServiceProvider({ children }) {
         addStaffApplication,
         approveStaffApplication,
         rejectStaffApplication,
+        remindAdminForStaffApproval,
         customRequests,
         dhakaAreas,
         coupons,
@@ -1975,7 +2175,9 @@ export function ServiceProvider({ children }) {
         closeAdminControlModal,
         loginCustomer,
         updateCustomerProfile,
+        updateCustomerAccountRealtime,
         loginStaffMember,
+        updateStaffProfileRealtime,
         logoutCustomer,
         loginWithGoogle,
         registerWithEmail,
