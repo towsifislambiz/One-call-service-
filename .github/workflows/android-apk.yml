@@ -33,6 +33,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: 'gradle'
 
       - name: Configure Android SDK & Licenses
         run: |
@@ -80,13 +81,23 @@ jobs:
           APP_VERSION_CODE: ${{ steps.version.outputs.app_version_code }}
         run: |
           cd android
-          if ! OUT=$(./gradlew assembleDebug --no-daemon 2>&1); then
-            echo "$OUT"
+          SUCCESS=0
+          OUT=""
+          for attempt in 1 2 3; do
+            echo "Gradle assembleDebug attempt ${attempt}/3..."
+            if OUT=$(./gradlew assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000 2>&1); then
+              SUCCESS=1
+              break
+            fi
+            echo "Attempt ${attempt} failed; waiting 20s before retry..."
+            sleep 20
+          done
+          echo "$OUT"
+          if [ "$SUCCESS" -ne 1 ]; then
             CLEAN_ERR=$(echo "$OUT" | tr '\r\n' ' ' | tail -c 450)
             echo "::error::gradle failed: ${CLEAN_ERR}"
             exit 1
           fi
-          echo "$OUT"
 
       - name: Update downloads/OneCallService.apk in repository
         run: |
