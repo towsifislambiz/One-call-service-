@@ -36,6 +36,10 @@ import {
   Coffee,
   ShoppingBasket,
   Users,
+  LayoutGrid,
+  Smartphone,
+  UtensilsCrossed,
+  Store,
 } from 'lucide-react';
 
 // Dedicated Sub-Category and Vehicle Data for All 11 Categories
@@ -581,12 +585,17 @@ function renderSubcategoryIcon(iconType, className = 'w-7 h-7 text-white') {
       return <ShoppingBasket className={className} />;
     case 'fish':
     case 'fish-meat':
-      return <ShoppingBag className={className} />;
+      return <UtensilsCrossed className={className} />;
     case 'staples':
     case 'groceries':
-    case 'supermarket':
     case 'any-buy':
       return <ShoppingBag className={className} />;
+    case 'supermarket':
+      return <Store className={className} />;
+    case 'gadgets':
+      return <Smartphone className={className} />;
+    case 'special-request':
+      return <Sparkles className={className} />;
     case 'restaurant':
     case 'homemade':
       return <Utensils className={className} />;
@@ -821,21 +830,31 @@ export default function CategoryPage() {
             </div>
           </div>
 
-          {/* Subcategory Quick Chips + Price Filters */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          {/* Subcategory Visual Icon Grid (Matches All Services Launcher Style) */}
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
             <button
               type="button"
               onClick={() => {
                 setPriceFilter('all');
                 setSelectedSubCategory(null);
               }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-                priceFilter === 'all' && !selectedSubCategory
-                  ? 'bg-[#0B4F9E] text-white shadow-xs'
-                  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+              className={`relative rounded-3xl p-3 border flex flex-col items-center text-center gap-2 active:scale-95 transition-all ${
+                !selectedSubCategory
+                  ? 'bg-sky-50/90 border-[#0B4F9E] ring-2 ring-[#0B4F9E]/25 shadow-sm'
+                  : 'bg-white border-slate-200/90 shadow-xs hover:border-sky-300'
               }`}
             >
-              {lang === 'bn' ? `সবগুলো (${categoryServices.length})` : `All (${categoryServices.length})`}
+              {!selectedSubCategory && (
+                <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-[#0B4F9E] text-white flex items-center justify-center">
+                  <Check className="w-2.5 h-2.5" />
+                </span>
+              )}
+              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-[#062E5D] via-[#0B4F9E] to-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-900/20">
+                <LayoutGrid className="w-5 h-5 sm:w-6 sm:h-6 text-white drop-shadow-xs" />
+              </div>
+              <span className="text-[11px] font-bold text-slate-900 leading-tight line-clamp-2">
+                {lang === 'bn' ? `সবগুলো (${categoryServices.length})` : `All (${categoryServices.length})`}
+              </span>
             </button>
 
             {currentSubCategories?.map((sub) => {
@@ -845,25 +864,56 @@ export default function CategoryPage() {
                   key={sub.id}
                   type="button"
                   onClick={() => setSelectedSubCategory(isSelected ? null : sub.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                  className={`relative rounded-3xl p-3 border flex flex-col items-center text-center gap-2 active:scale-95 transition-all ${
                     isSelected
-                      ? 'bg-[#062E5D] text-white shadow-xs ring-2 ring-sky-300'
-                      : 'bg-white text-slate-700 hover:bg-sky-50 border border-slate-200'
+                      ? 'bg-sky-50/90 border-[#0B4F9E] ring-2 ring-[#0B4F9E]/25 shadow-sm'
+                      : 'bg-white border-slate-200/90 shadow-xs hover:border-sky-300'
                   }`}
                 >
-                  {renderSubcategoryIcon(
-                    sub.iconType || sub.id,
-                    `w-3.5 h-3.5 ${isSelected ? 'text-emerald-300' : 'text-[#0B4F9E]'}`
+                  {isSelected && (
+                    <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-[#0B4F9E] text-white flex items-center justify-center">
+                      <Check className="w-2.5 h-2.5" />
+                    </span>
                   )}
-                  <span>{lang === 'bn' ? sub.nameBn : sub.nameEn}</span>
+                  <div
+                    className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br ${
+                      sub.color || 'from-brand-blue to-sky-600'
+                    } text-white flex items-center justify-center shadow-md`}
+                  >
+                    {renderSubcategoryIcon(
+                      sub.iconType || sub.id,
+                      'w-5 h-5 sm:w-6 sm:h-6 text-white drop-shadow-xs'
+                    )}
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-900 leading-tight line-clamp-2">
+                    {lang === 'bn' ? sub.nameBn : sub.nameEn}
+                  </span>
                 </button>
               );
             })}
+          </div>
 
+          {/* Compact Price Filter Pills */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
+              <Filter className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'দর অনুযায়ী:' : 'Rate:'}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setPriceFilter('all')}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all ${
+                priceFilter === 'all'
+                  ? 'bg-[#062E5D] text-white shadow-xs'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+              }`}
+            >
+              {lang === 'bn' ? 'সব দর' : 'All Rates'}
+            </button>
             <button
               type="button"
               onClick={() => setPriceFilter(priceFilter === 'fixed' ? 'all' : 'fixed')}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all ${
                 priceFilter === 'fixed'
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
@@ -875,7 +925,7 @@ export default function CategoryPage() {
             <button
               type="button"
               onClick={() => setPriceFilter(priceFilter === 'quote' ? 'all' : 'quote')}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all ${
                 priceFilter === 'quote'
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'

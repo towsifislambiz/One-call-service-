@@ -43,8 +43,12 @@ import {
   SlidersHorizontal,
   X,
   Camera,
+  LocateFixed,
+  Loader2,
 } from 'lucide-react';
 import StaffRegistrationModal from '../components/StaffRegistrationModal';
+import AccountRecoveryModal from '../components/AccountRecoveryModal';
+import { useModalScrollLock } from '../utils/useModalScrollLock';
 import { getServiceRoleLabels } from '../utils/serviceRoles';
 
 export default function CustomerAccountPage() {
@@ -58,13 +62,14 @@ export default function CustomerAccountPage() {
     loginWithGoogle,
     registerWithEmail,
     loginWithEmail,
-    sendResetPassword,
     getAuthErrorMessage,
     bookings,
     staff,
     customRequests,
     services,
     dhakaAreas,
+    isDetectingLocation,
+    detectCustomerLocation,
     openBookingModal,
     openSearchModal,
     openCustomModal,
@@ -140,10 +145,9 @@ export default function CustomerAccountPage() {
   const [authError, setAuthError] = useState('');
   const [authSuccess, setAuthSuccess] = useState('');
 
-  // Forgot password modal
+  // Forgot password / ID recovery modal ('customer' | 'staff')
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
-  const [forgotEmail, setForgotEmail] = useState('');
-  const [forgotSent, setForgotSent] = useState(false);
+  const [forgotRole, setForgotRole] = useState('customer');
 
   // Staff registration modal trigger
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
@@ -172,6 +176,7 @@ export default function CustomerAccountPage() {
 
   // Dedicated customer review states (direct review from profile)
   const [isWritingReview, setIsWritingReview] = useState(false);
+  useModalScrollLock(Boolean(selectedOrderModal || reviewingBooking));
   const [customReviewService, setCustomReviewService] = useState('যানবাহন ভাড়া ও বুকিং (সিএনজি/কার/বাইক/জিপ/অটো)');
   const [customReviewArea, setCustomReviewArea] = useState('kolatoli');
   const [customReviewRating, setCustomReviewRating] = useState(5);
@@ -306,24 +311,6 @@ export default function CustomerAccountPage() {
       setAuthError(err.message || 'স্টাফ লগইন সম্পন্ন হয়নি।');
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  // Forgot Password handler
-  const handleForgotSubmit = async (e) => {
-    e.preventDefault();
-    if (!forgotEmail.trim()) return;
-    try {
-      await sendResetPassword(forgotEmail);
-      setForgotSent(true);
-      addToast(
-        lang === 'bn'
-          ? 'পাসওয়ার্ড রিসেট লিংক আপনার ইমেইলে পাঠানো হয়েছে।'
-          : 'Password reset link sent to your email.',
-        'info'
-      );
-    } catch (err) {
-      setAuthError(getAuthErrorMessage(err.code, lang));
     }
   };
 
@@ -835,12 +822,12 @@ export default function CustomerAccountPage() {
                             <button
                               type="button"
                               onClick={() => {
+                                setForgotRole('customer');
                                 setIsForgotModalOpen(true);
-                                setForgotSent(false);
                               }}
                               className="text-[11px] font-bold text-brand-blue hover:underline"
                             >
-                              {lang === 'bn' ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}
+                              {lang === 'bn' ? 'আইডি / পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot ID / Password?'}
                             </button>
                           </div>
                           <div className="relative">
@@ -1014,9 +1001,26 @@ export default function CustomerAccountPage() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {/* 6. Full Address */}
                           <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              ৬. {lang === 'bn' ? 'সম্পূর্ণ ঠিকানা' : 'Address'} <span className="text-slate-400 font-normal">(ঐচ্ছিক)</span>
-                            </label>
+                            <div className="flex items-center justify-between gap-1 mb-1">
+                              <label className="block font-bold text-slate-700">
+                                ৬. {lang === 'bn' ? 'সম্পূর্ণ ঠিকানা' : 'Address'} <span className="text-slate-400 font-normal">(ঐচ্ছিক)</span>
+                              </label>
+                              <button
+                                type="button"
+                                disabled={isDetectingLocation}
+                                onClick={async () => {
+                                  const res = await detectCustomerLocation({ silent: false, autoSelectArea: true });
+                                  if (res?.ok) {
+                                    setSignUpAddress(res.address);
+                                    if (res.areaId) setSignUpArea(res.areaId);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-lg border border-emerald-200 disabled:opacity-50"
+                              >
+                                {isDetectingLocation ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
+                                <span>{lang === 'bn' ? 'GPS নিন' : 'GPS'}</span>
+                              </button>
+                            </div>
                             <input
                               type="text"
                               placeholder={lang === 'bn' ? 'বাসা/হোটেল নম্বর বা রোড' : 'House/Hotel no, road'}
@@ -1143,9 +1147,21 @@ export default function CustomerAccountPage() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          {lang === 'bn' ? 'স্টাফ পাসওয়ার্ড' : 'Password'} <span className="text-rose-500">*</span>
-                        </label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-bold text-slate-700">
+                            {lang === 'bn' ? 'স্টাফ পাসওয়ার্ড' : 'Password'} <span className="text-rose-500">*</span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotRole('staff');
+                              setIsForgotModalOpen(true);
+                            }}
+                            className="text-[11px] font-bold text-amber-700 hover:underline"
+                          >
+                            {lang === 'bn' ? 'আইডি / পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot ID / Password?'}
+                          </button>
+                        </div>
                         <div className="relative">
                           <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
                           <input
@@ -2446,9 +2462,26 @@ export default function CustomerAccountPage() {
                   </div>
 
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      {lang === 'bn' ? 'সম্পূর্ণ ঠিকানা (বাসা/হোটেল ও রোড)' : 'Full Address (House/Hotel)'}
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block font-bold text-slate-700">
+                        {lang === 'bn' ? 'সম্পূর্ণ ঠিকানা (বাসা/হোটেল ও রোড)' : 'Full Address (House/Hotel)'}
+                      </label>
+                      <button
+                        type="button"
+                        disabled={isDetectingLocation}
+                        onClick={async () => {
+                          const res = await detectCustomerLocation({ silent: false, autoSelectArea: true });
+                          if (res?.ok) {
+                            setProfileAddress(res.address);
+                            if (res.areaId) setProfileArea(res.areaId);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200 disabled:opacity-50"
+                      >
+                        {isDetectingLocation ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
+                        <span>{lang === 'bn' ? '📍 বর্তমান লোকেশন নিন' : 'Auto GPS'}</span>
+                      </button>
+                    </div>
                     <input
                       type="text"
                       placeholder="হোটেল/বাসা নম্বর, রোড বা ল্যান্ডমার্ক"
@@ -2646,69 +2679,15 @@ export default function CustomerAccountPage() {
           </div>
         )}
 
-        {/* FORGOT PASSWORD MODAL */}
-        {isForgotModalOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl animate-scale-up">
-              <div className="text-center space-y-1">
-                <div className="w-12 h-12 rounded-2xl bg-sky-50 text-brand-blue flex items-center justify-center mx-auto">
-                  <Lock className="w-6 h-6" />
-                </div>
-                <h3 className="font-bold text-base text-slate-900">
-                  {lang === 'bn' ? 'পাসওয়ার্ড রিসেট লিংক' : 'Reset Password'}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {lang === 'bn'
-                    ? 'আপনার অ্যাকাউন্টের ইমেইল অ্যাড্রেস লিখুন। আমরা পাসওয়ার্ড রিসেট লিংক পাঠাব।'
-                    : 'Enter your email to receive a password reset link.'}
-                </p>
-              </div>
-
-              {forgotSent ? (
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-                  <p className="text-xs text-emerald-800 font-medium">
-                    {lang === 'bn'
-                      ? 'পাসওয়ার্ড রিসেট ইমেইল সফলভাবে পাঠানো হয়েছে! ইনবক্স চেক করুন।'
-                      : 'Reset link sent! Please check your email inbox.'}
-                  </p>
-                  <button
-                    onClick={() => setIsForgotModalOpen(false)}
-                    className="w-full py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs"
-                  >
-                    {lang === 'bn' ? 'ঠিক আছে' : 'OK'}
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={handleForgotSubmit} className="space-y-3">
-                  <input
-                    type="email"
-                    required
-                    placeholder="yourname@gmail.com"
-                    value={forgotEmail}
-                    onChange={(e) => setForgotEmail(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsForgotModalOpen(false)}
-                      className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs"
-                    >
-                      {lang === 'bn' ? 'বাতিল' : 'Cancel'}
-                    </button>
-                    <button
-                      type="submit"
-                      className="flex-1 py-2.5 rounded-xl bg-brand-blue text-white font-bold text-xs"
-                    >
-                      {lang === 'bn' ? 'লিংক পাঠান' : 'Send Link'}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </div>
-        )}
+        {/* UNIFIED FORGOT PASSWORD & ID RECOVERY MODAL (CUSTOMERS + STAFF) */}
+        <AccountRecoveryModal
+          isOpen={isForgotModalOpen}
+          onClose={() => setIsForgotModalOpen(false)}
+          initialRole={forgotRole}
+          defaultEmail={loginEmail}
+          defaultStaffPhone={staffPhone}
+          onStaffRecovered={(recoveredPhone) => setStaffPhone(recoveredPhone)}
+        />
 
         {/* ORDER DETAILS & BUILT-IN LIVE TRACKING MODAL */}
         {selectedOrderModal && (() => {
@@ -2750,11 +2729,11 @@ export default function CustomerAccountPage() {
           return (
           <div
             onClick={() => setSelectedOrderModal(null)}
-            className="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in"
+            className="fixed inset-0 z-50 bg-slate-950/75 overscroll-none flex items-center justify-center p-3 sm:p-4 overflow-hidden animate-fade-in"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-3xl max-w-lg w-full my-auto max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 animate-scale-up space-y-4 p-5 sm:p-6"
+              className="bg-white rounded-3xl max-w-lg w-full my-auto max-h-[90dvh] sm:max-h-[90vh] overflow-y-auto overscroll-contain touch-pan-y shadow-2xl border border-slate-200 animate-scale-up space-y-4 p-5 sm:p-6"
             >
               <div className="flex items-center justify-between border-b pb-3 border-slate-100">
                 <div className="flex items-center gap-2">

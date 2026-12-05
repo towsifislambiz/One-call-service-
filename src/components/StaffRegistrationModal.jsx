@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
 import { compressImageToDataUrl } from '../utils/imageCompress';
+import { useModalScrollLock } from '../utils/useModalScrollLock';
 import {
   X,
   User,
@@ -45,6 +46,7 @@ const STAFF_TRADES = [
 export default function StaffRegistrationModal({ isOpen, onClose }) {
   const { lang, dhakaAreas, addStaffApplication, loginStaffMember, addToast } = useService();
   const navigate = useNavigate();
+  useModalScrollLock(isOpen);
 
   // Multi-step form step: 1 | 2 | 3 | 4 (success screen)
   const [currentStep, setCurrentStep] = useState(1);
@@ -240,8 +242,8 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 flex items-end sm:items-center justify-center p-0 sm:p-5">
-      <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-scale-up relative">
+    <div className="fixed inset-0 z-50 bg-slate-950/80 overscroll-none flex items-end sm:items-center justify-center p-0 sm:p-5">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full h-[90dvh] sm:h-auto max-h-[90dvh] sm:max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-scale-up relative">
         
         {/* Top Header */}
         <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-950 text-white p-4 sm:p-7 relative overflow-hidden shrink-0">
@@ -331,7 +333,7 @@ export default function StaffRegistrationModal({ isOpen, onClose }) {
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 sm:p-8 flex-1 min-h-0 overflow-y-auto">
+        <div className="p-4 sm:p-8 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
           {errorMsg && (
             <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 animate-slide-up">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />

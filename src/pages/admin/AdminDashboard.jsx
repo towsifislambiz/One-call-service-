@@ -3391,6 +3391,19 @@ export default function AdminDashboard() {
                   <span className="text-slate-500 block">
                     {selectedInvoiceBooking.customerAddress} ({selectedInvoiceBooking.area})
                   </span>
+                  {(selectedInvoiceBooking.locationUrl || (selectedInvoiceBooking.customerLat && selectedInvoiceBooking.customerLng)) && (
+                    <a
+                      href={
+                        selectedInvoiceBooking.locationUrl ||
+                        `https://www.google.com/maps?q=${selectedInvoiceBooking.customerLat},${selectedInvoiceBooking.customerLng}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-blue hover:underline mt-1"
+                    >
+                      <span>📍 Google Maps লোকেশন দেখুন</span>
+                    </a>
+                  )}
                 </div>
               </div>
 

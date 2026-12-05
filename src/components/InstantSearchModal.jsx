@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
+import { useModalScrollLock } from '../utils/useModalScrollLock';
 import {
   searchServices,
   TRENDING_SEARCHES,
@@ -51,23 +52,18 @@ export default function InstantSearchModal({ isOpen, onClose }) {
   const [history, setHistory] = useState([]);
   const inputRef = useRef(null);
   const navigate = useNavigate();
+  useModalScrollLock(isOpen);
 
   // Load history on mount or open
   useEffect(() => {
     if (isOpen) {
       setHistory(getSearchHistory());
       setSelectedIndex(0);
-      document.body.style.overflow = 'hidden';
       // Auto focus after mount
       setTimeout(() => {
         if (inputRef.current) inputRef.current.focus();
       }, 50);
-    } else {
-      document.body.style.overflow = '';
     }
-    return () => {
-      document.body.style.overflow = '';
-    };
   }, [isOpen]);
 
   // Scored and ranked results
@@ -145,7 +141,7 @@ export default function InstantSearchModal({ isOpen, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch sm:items-start justify-center p-0 sm:p-4 md:p-6 bg-slate-950/80 backdrop-blur-md animate-fade-in overflow-hidden sm:overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-stretch sm:items-start justify-center p-0 sm:p-4 md:p-6 bg-slate-950/80 backdrop-blur-md overscroll-none animate-fade-in overflow-hidden">
       <div className="relative w-full sm:max-w-3xl bg-white rounded-none sm:rounded-3xl shadow-2xl border-0 sm:border border-slate-200 overflow-hidden my-0 sm:my-6 flex flex-col h-full sm:h-auto max-h-full sm:max-h-[88vh] animate-slide-up">
         {/* Search Input Header Bar */}
         <div className="px-3.5 py-3 sm:p-5 border-b border-slate-100 flex items-center gap-2.5 sm:gap-3 bg-slate-50/90 shrink-0">
@@ -226,7 +222,7 @@ export default function InstantSearchModal({ isOpen, onClose }) {
         )}
 
         {/* Content Body: Scrollable Results or Suggestions */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-6 space-y-5 sm:space-y-6">
           {query.trim() ? (
             /* ACTIVE SEARCH RESULTS */
             <div className="space-y-4">

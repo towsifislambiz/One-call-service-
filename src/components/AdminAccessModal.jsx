@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
+import { useModalScrollLock } from '../utils/useModalScrollLock';
 import { ShieldCheck, ArrowRight, X, Bell, LogOut, Lock } from 'lucide-react';
 
 /**
@@ -19,6 +20,7 @@ export default function AdminAccessModal() {
   } = useService();
   const navigate = useNavigate();
   const isEn = lang === 'en';
+  useModalScrollLock(isAdminControlModalOpen);
 
   if (!isAdminControlModalOpen) return null;
 
@@ -38,7 +40,7 @@ export default function AdminAccessModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm overscroll-none animate-fade-in"
       onClick={closeAdminControlModal}
     >
       <div

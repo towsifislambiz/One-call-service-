@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useService, normalizePhoneKey } from '../context/ServiceContext';
+import { useModalScrollLock } from '../utils/useModalScrollLock';
 import {
   Bell,
   X,
@@ -68,6 +69,7 @@ export default function NotificationBell({
 }) {
   const { lang, markNotificationRead, markAllNotificationsRead } = useService();
   const [isOpen, setIsOpen] = useState(false);
+  useModalScrollLock(isOpen);
   const { effectiveRole, readerKey, visibleNotifications, unreadCount } = useFilteredNotifications(role, targetPhone);
 
   const getTypeIcon = (type) => {
@@ -119,11 +121,11 @@ export default function NotificationBell({
       {isOpen && (
         <div
           onClick={() => setIsOpen(false)}
-          className="fixed inset-0 z-50 bg-slate-950/75 flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-50 bg-slate-950/75 overscroll-none flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[85vh] flex flex-col animate-slide-up"
+            className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[85dvh] sm:max-h-[85vh] flex flex-col animate-slide-up"
           >
             {/* Header */}
             <div className="bg-gradient-to-r from-slate-900 via-brand-darkBlue to-slate-900 text-white px-5 py-4 flex items-center justify-between">
@@ -172,7 +174,7 @@ export default function NotificationBell({
             </div>
 
             {/* Notification List */}
-            <div className="p-4 overflow-y-auto space-y-2.5 flex-1 bg-slate-50/70">
+            <div className="p-4 overflow-y-auto overscroll-contain touch-pan-y space-y-2.5 flex-1 min-h-0 bg-slate-50/70">
               {visibleNotifications.length === 0 ? (
                 <div className="py-12 text-center space-y-2 text-slate-400">
                   <Bell className="w-10 h-10 mx-auto text-slate-300" />

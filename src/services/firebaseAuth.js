@@ -14,7 +14,7 @@ import {
   onAuthStateChanged,
   sendPasswordResetEmail,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
 const googleProvider = new GoogleAuthProvider();
@@ -313,6 +313,54 @@ export async function changeAuthPassword({ currentPassword = '', newPassword = '
       errorEn: err?.message || 'Failed to update password.',
     };
   }
+}
+
+export function maskEmailAddress(email = '') {
+  const clean = String(email || '').trim();
+  const [local, domain] = clean.split('@');
+  if (!local || !domain) return clean;
+  if (local.length <= 2) return `${local[0] || '*'}***@${domain}`;
+  return `${local.slice(0, 2)}${'*'.repeat(Math.min(5, local.length - 2))}@${domain}`;
+}
+
+/**
+ * Look up a customer's registered login email via their 11-digit BD mobile number
+ * when they forgot their email ID / password.
+ */
+export async function findCustomerEmailByPhone(phoneInput = '') {
+  const digits = String(phoneInput || '').replace(/\D/g, '');
+  const cleanPhone = digits.length > 11 && digits.startsWith('88') ? digits.slice(2) : digits;
+  if (!cleanPhone || cleanPhone.length < 10) {
+    return { ok: false, errorCode: 'invalid_phone' };
+  }
+  const suffix10 = cleanPhone.slice(-10);
+
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, 'users'));
+      let matched = null;
+      snap.forEach((d) => {
+        if (matched) return;
+        const data = d.data() || {};
+        const pDigits = String(data.phone || '').replace(/\D/g, '');
+        const pNorm = pDigits.length > 11 && pDigits.startsWith('88') ? pDigits.slice(2) : pDigits;
+        if (pNorm && (pNorm === cleanPhone || pNorm.slice(-10) === suffix10) && data.email) {
+          matched = {
+            email: String(data.email).trim(),
+            maskedEmail: maskEmailAddress(data.email),
+            name: data.name || '',
+          };
+        }
+      });
+      if (matched) {
+        return { ok: true, ...matched };
+      }
+    } catch (err) {
+      console.warn('[FirebaseAuth] Phone lookup error:', err?.message);
+    }
+  }
+
+  return { ok: false, errorCode: 'not_found' };
 }
 
 /**

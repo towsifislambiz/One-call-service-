@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useService } from '../context/ServiceContext';
+import { useModalScrollLock } from '../utils/useModalScrollLock';
 import confetti from 'canvas-confetti';
 import {
   X,
@@ -12,6 +13,9 @@ import {
   CheckCircle2,
   PhoneCall,
   HelpCircle,
+  LocateFixed,
+  Loader2,
+  ExternalLink,
 } from 'lucide-react';
 
 export default function CustomRequestModal() {
@@ -24,14 +28,19 @@ export default function CustomRequestModal() {
     dhakaAreas,
     selectedArea,
     setSelectedArea,
+    customerLocation,
+    isDetectingLocation,
+    detectCustomerLocation,
     addCustomRequest,
     brandInfo,
   } = useService();
   const isEn = lang === 'en';
+  useModalScrollLock(isCustomModalOpen);
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
+  const [gpsCoords, setGpsCoords] = useState(null);
   const [description, setDescription] = useState('');
   const [budget, setBudget] = useState('');
   const [urgency, setUrgency] = useState(isEn ? 'Emergency (As fast as possible)' : 'জরুরি (যত দ্রুত সম্ভব)');
@@ -39,16 +48,26 @@ export default function CustomRequestModal() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedData, setSubmittedData] = useState(null);
 
-  React.useEffect(() => {
-    if (isCustomModalOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
+  useEffect(() => {
+    if (isCustomModalOpen && customerLocation?.lat && customerLocation?.lng) {
+      setGpsCoords({
+        lat: customerLocation.lat,
+        lng: customerLocation.lng,
+        mapsUrl: customerLocation.mapsUrl || '',
+      });
+      if (!customerAddress && customerLocation.address) {
+        setCustomerAddress(customerLocation.address);
+      }
     }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isCustomModalOpen]);
+  }, [isCustomModalOpen, customerLocation]);
+
+  const handleAutoDetectLocation = async () => {
+    const res = await detectCustomerLocation({ silent: false, autoSelectArea: true });
+    if (res?.ok) {
+      setGpsCoords({ lat: res.lat, lng: res.lng, mapsUrl: res.mapsUrl || '' });
+      setCustomerAddress(res.address);
+    }
+  };
 
   if (!isCustomModalOpen) return null;
 
@@ -65,6 +84,9 @@ export default function CustomRequestModal() {
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
       customerAddress: customerAddress.trim(),
+      customerLat: gpsCoords?.lat ?? null,
+      customerLng: gpsCoords?.lng ?? null,
+      locationUrl: gpsCoords?.mapsUrl || null,
       area: selectedArea,
       description: description.trim(),
       estimatedBudget: budget.trim() || 'আলোচনা সাপেক্ষে',
@@ -96,8 +118,8 @@ export default function CustomRequestModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/75 animate-fade-in">
-      <div className="relative w-full max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden max-h-[92dvh] sm:max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/75 overscroll-none animate-fade-in">
+      <div className="relative w-full max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden h-[90dvh] sm:h-auto max-h-[90dvh] sm:max-h-[92vh] flex flex-col">
         {/* Header */}
         <div className="bg-gradient-to-r from-emerald-600 to-teal-700 p-4 sm:p-5 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -170,7 +192,7 @@ export default function CustomRequestModal() {
           </div>
         ) : (
           /* Custom Request Form */
-          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
+          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain touch-pan-y flex-1 min-h-0">
             <div className="bg-emerald-50/60 p-3.5 rounded-2xl border border-emerald-100 text-xs text-emerald-800 leading-relaxed">
               {isEn
                 ? '💡 Can\'t find your needed service in the catalog? Need custom item purchase, transport, line standing, or personal errand? Write here, our squad will handle it!'
@@ -268,9 +290,20 @@ export default function CustomRequestModal() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {isEn ? 'Address (Pickup or Delivery Location)' : 'ঠিকানা (পিকআপ বা ডেলিভারি লোকেশন)'}
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-semibold text-slate-700">
+                  {isEn ? 'Address (Pickup or Delivery Location)' : 'ঠিকানা (পিকআপ বা ডেলিভারি লোকেশন)'}
+                </label>
+                <button
+                  type="button"
+                  disabled={isDetectingLocation}
+                  onClick={handleAutoDetectLocation}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] transition-colors disabled:opacity-60 shrink-0"
+                >
+                  {isDetectingLocation ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
+                  <span>{isEn ? 'Auto Location' : '📍 অটো লোকেশন'}</span>
+                </button>
+              </div>
               <input
                 type="text"
                 placeholder={isEn ? 'House, road, landmark...' : 'বাড়ি, রোড বা সুনির্দিষ্ট ল্যান্ডমার্ক...'}
@@ -278,6 +311,24 @@ export default function CustomRequestModal() {
                 onChange={(e) => setCustomerAddress(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
               />
+              {gpsCoords?.lat && gpsCoords?.lng && (
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] bg-emerald-50/80 border border-emerald-200 text-emerald-800 px-2.5 py-1 rounded-xl">
+                  <span className="font-bold truncate">
+                    ✓ GPS ({gpsCoords.lat.toFixed(4)}, {gpsCoords.lng.toFixed(4)})
+                  </span>
+                  {gpsCoords.mapsUrl && (
+                    <a
+                      href={gpsCoords.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-brand-blue hover:underline inline-flex items-center gap-1 shrink-0"
+                    >
+                      <span>{isEn ? 'Map' : 'ম্যাপ'}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Budget & File Upload */}

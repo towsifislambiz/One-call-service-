@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useService } from '../context/ServiceContext';
 import { compressImageToDataUrl } from '../utils/imageCompress';
 import { isDeliveryCategory } from '../utils/serviceRoles';
+import { useModalScrollLock } from '../utils/useModalScrollLock';
+import { isLocationPermissionGranted } from '../utils/locationService';
 import confetti from 'canvas-confetti';
 import {
   X,
@@ -27,6 +29,9 @@ import {
   ArrowRight,
   ChevronRight,
   AlertCircle,
+  LocateFixed,
+  Loader2,
+  ExternalLink,
 } from 'lucide-react';
 
 export default function BookingModal() {
@@ -46,12 +51,16 @@ export default function BookingModal() {
     timeSlots,
     selectedArea,
     setSelectedArea,
+    customerLocation,
+    isDetectingLocation,
+    detectCustomerLocation,
     addNewBooking,
     validateCoupon,
     customerUser,
     brandInfo,
   } = useService();
   const isEn = lang === 'en';
+  useModalScrollLock(isBookingModalOpen);
 
   const navigate = useNavigate();
 
@@ -65,6 +74,15 @@ export default function BookingModal() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [pickupAddress, setPickupAddress] = useState('');
+  const [gpsCoords, setGpsCoords] = useState(() =>
+    customerLocation?.lat && customerLocation?.lng
+      ? {
+          lat: customerLocation.lat,
+          lng: customerLocation.lng,
+          mapsUrl: customerLocation.mapsUrl || '',
+        }
+      : null
+  );
   const [rentalType, setRentalType] = useState('ড্রাইভার সহ - দৈনিক প্যাকেজ');
   const [attachmentName, setAttachmentName] = useState('');
 
@@ -128,6 +146,47 @@ export default function BookingModal() {
     }
   }, [customerUser, isBookingModalOpen]);
 
+  // Auto-fill cached GPS or silently fetch GPS once on Step 2 if permission was already granted
+  useEffect(() => {
+    if (!isBookingModalOpen || modalStep !== 'details') return;
+    if (customerLocation?.lat && customerLocation?.lng) {
+      setGpsCoords({
+        lat: customerLocation.lat,
+        lng: customerLocation.lng,
+        mapsUrl: customerLocation.mapsUrl || '',
+      });
+      if (!customerAddress && customerLocation.address) {
+        setCustomerAddress(customerLocation.address);
+      }
+      return;
+    }
+    let cancelled = false;
+    isLocationPermissionGranted().then((granted) => {
+      if (!granted || cancelled) return;
+      detectCustomerLocation({ silent: true, autoSelectArea: true }).then((res) => {
+        if (cancelled || !res?.ok) return;
+        setGpsCoords({ lat: res.lat, lng: res.lng, mapsUrl: res.mapsUrl || '' });
+        if (!customerAddress && res.address) setCustomerAddress(res.address);
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isBookingModalOpen, modalStep]);
+
+  const handleAutoFillGps = async (targetField = 'delivery') => {
+    const res = await detectCustomerLocation({ silent: false, autoSelectArea: targetField === 'delivery' });
+    if (res?.ok) {
+      setGpsCoords({ lat: res.lat, lng: res.lng, mapsUrl: res.mapsUrl || '' });
+      if (targetField === 'pickup') {
+        setPickupAddress(res.address);
+      } else {
+        setCustomerAddress(res.address);
+      }
+      setDetailsError('');
+    }
+  };
+
   // Reset coupon when modal reopens for a new service
   useEffect(() => {
     if (isBookingModalOpen) {
@@ -136,13 +195,7 @@ export default function BookingModal() {
       setCouponApplied(false);
       setCouponMessage('');
       setBookingSuccessData(null);
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
     }
-    return () => {
-      document.body.style.overflow = '';
-    };
   }, [isBookingModalOpen]);
 
   if (!isBookingModalOpen) return null;
@@ -321,6 +374,9 @@ export default function BookingModal() {
       customerPhone: customerPhone.trim(),
       customerAddress: customerAddress.trim(),
       pickupAddress: pickupAddress.trim() || null,
+      customerLat: gpsCoords?.lat ?? null,
+      customerLng: gpsCoords?.lng ?? null,
+      locationUrl: gpsCoords?.mapsUrl || null,
       area: selectedArea,
       serviceId: currentService.id,
       serviceName: currentService.nameBn || currentService.name,
@@ -379,8 +435,8 @@ export default function BookingModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 animate-fade-in">
-      <div className="relative w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden max-h-[92dvh] sm:max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 overscroll-none animate-fade-in">
+      <div className="relative w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden h-[90dvh] sm:h-auto max-h-[90dvh] sm:max-h-[92vh] flex flex-col">
         {/* Header + Stepper */}
         <div className="bg-gradient-to-r from-[#062E5D] via-brand-darkBlue to-[#0B4F9E] p-4 sm:p-5 text-white shrink-0 space-y-3">
           <div className="flex items-center justify-between gap-3">
@@ -463,7 +519,7 @@ export default function BookingModal() {
 
         {bookingSuccessData ? (
           /* Success Screen */
-          <div className="p-6 sm:p-8 text-center space-y-5 overflow-y-auto">
+          <div className="p-6 sm:p-8 text-center space-y-5 overflow-y-auto overscroll-contain touch-pan-y flex-1 min-h-0">
             <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
               <CheckCircle2 className="w-12 h-12" />
             </div>
@@ -524,7 +580,7 @@ export default function BookingModal() {
           </div>
         ) : modalStep === 'select' ? (
           /* STEP 1: SERVICE SELECTION GRID VIEW */
-          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0 animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain touch-pan-y flex-1 min-h-0 animate-fade-in">
             {/* Search Bar */}
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
@@ -618,7 +674,7 @@ export default function BookingModal() {
           </div>
         ) : modalStep === 'details' ? (
           /* STEP 2: LOCATION, ADDRESS & PREFERRED TIME */
-          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0 animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain touch-pan-y flex-1 min-h-0 animate-fade-in">
             {/* Compact Selected Service Bar */}
             <div className="bg-sky-50/80 p-3.5 rounded-2xl border border-sky-200 flex items-center justify-between gap-3">
               <div className="min-w-0 space-y-0.5">
@@ -754,13 +810,24 @@ export default function BookingModal() {
               {/* Context-Aware Pickup Location for Courier / Moving / Anything */}
               {isPickupDropCategory && (
                 <div>
-                  <label className="block text-xs font-bold text-indigo-800 mb-1 flex items-center gap-1">
-                    <Navigation className="w-3.5 h-3.5 text-indigo-600" />
-                    {isEn ? 'Pickup Address (Where to collect from)' : 'পিকআপ ঠিকানা (যেখান থেকে জিনিস/মালামাল তোলা হবে)'}
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-bold text-indigo-800 flex items-center gap-1">
+                      <Navigation className="w-3.5 h-3.5 text-indigo-600" />
+                      {isEn ? 'Pickup Address (Where to collect from)' : 'পিকআপ ঠিকানা (যেখান থেকে মালামাল তোলা হবে)'}
+                    </label>
+                    <button
+                      type="button"
+                      disabled={isDetectingLocation}
+                      onClick={() => handleAutoFillGps('pickup')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[11px] transition-colors disabled:opacity-60 shrink-0"
+                    >
+                      {isDetectingLocation ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
+                      <span>{isEn ? 'Use GPS' : 'অটো GPS'}</span>
+                    </button>
+                  </div>
                   <input
                     type="text"
-                    placeholder={isEn ? 'e.g. Gulshan 1, Market Gate or Mirpur 10...' : 'যেমন: গুলশান ১, মার্কেট গেট বা মিরপুর ১০...'}
+                    placeholder={isEn ? 'e.g. Kolatoli Road, Coxs Bazar...' : 'যেমন: কলাতলী রোড, হোটেল-মোটেল জোন...'}
                     value={pickupAddress}
                     onChange={(e) => setPickupAddress(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/30 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400/40"
@@ -769,11 +836,30 @@ export default function BookingModal() {
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  {isPickupDropCategory
-                    ? (isEn ? 'Delivery / Destination Address *' : 'ডেলিভারি / গন্তব্যের পূর্ণ ঠিকানা *')
-                    : t('bookingModal.addressLabel')}
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    {isPickupDropCategory
+                      ? (isEn ? 'Delivery / Destination Address *' : 'ডেলিভারি / গন্তব্যের পূর্ণ ঠিকানা *')
+                      : t('bookingModal.addressLabel')}
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isDetectingLocation}
+                    onClick={() => handleAutoFillGps('delivery')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] transition-all active:scale-95 disabled:opacity-60 shrink-0"
+                  >
+                    {isDetectingLocation ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <LocateFixed className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {isDetectingLocation
+                        ? (isEn ? 'Detecting GPS...' : 'লোকেশন খুঁজছে...')
+                        : (isEn ? 'Auto Detect Location' : '📍 বর্তমান লোকেশন নিন')}
+                    </span>
+                  </button>
+                </div>
                 <textarea
                   rows="2"
                   required
@@ -782,6 +868,27 @@ export default function BookingModal() {
                   onChange={(e) => setCustomerAddress(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
                 ></textarea>
+                {gpsCoords?.lat && gpsCoords?.lng && (
+                  <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] bg-emerald-50/80 border border-emerald-200 text-emerald-800 px-2.5 py-1.5 rounded-xl">
+                    <span className="font-bold flex items-center gap-1 truncate">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>
+                        {isEn ? 'Live GPS pin attached' : 'অটো GPS পিন যুক্ত হয়েছে'} ({gpsCoords.lat.toFixed(4)}, {gpsCoords.lng.toFixed(4)})
+                      </span>
+                    </span>
+                    {gpsCoords.mapsUrl && (
+                      <a
+                        href={gpsCoords.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-brand-blue hover:underline inline-flex items-center gap-1 shrink-0"
+                      >
+                        <span>{isEn ? 'Map' : 'ম্যাপ'}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -888,7 +995,7 @@ export default function BookingModal() {
           </div>
         ) : (
           /* STEP 3: ESTIMATED PRICE, PAYMENT & CONFIRM BOOKING */
-          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0 animate-fade-in">
+          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain touch-pan-y flex-1 min-h-0 animate-fade-in">
             {/* Booking Summary Snapshot */}
             <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1.5 text-xs">
               <div className="flex justify-between gap-2">

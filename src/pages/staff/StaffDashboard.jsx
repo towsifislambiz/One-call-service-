@@ -32,9 +32,11 @@ import {
   EyeOff,
   Save,
   Radio,
+  ExternalLink,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import StaffRegistrationModal from '../../components/StaffRegistrationModal';
+import AccountRecoveryModal from '../../components/AccountRecoveryModal';
 import NotificationBell from '../../components/NotificationBell';
 
 export default function StaffDashboard() {
@@ -86,6 +88,7 @@ export default function StaffDashboard() {
   // Visitor Auth UI states
   const [authTab, setAuthTab] = useState('login'); // 'login' | 'register'
   const [isStaffRegisterOpen, setIsStaffRegisterOpen] = useState(false);
+  const [isRecoveryOpen, setIsRecoveryOpen] = useState(false);
   const [staffLoginPhone, setStaffLoginPhone] = useState('');
   const [staffLoginPassword, setStaffLoginPassword] = useState('');
   const [showLoginPw, setShowLoginPw] = useState(false);
@@ -359,9 +362,18 @@ export default function StaffDashboard() {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {lang === 'bn' ? 'পাসওয়ার্ড' : 'Password'} <span className="text-rose-500">*</span>
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-bold text-slate-700">
+                        {lang === 'bn' ? 'পাসওয়ার্ড' : 'Password'} <span className="text-rose-500">*</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setIsRecoveryOpen(true)}
+                        className="text-[11px] font-bold text-amber-700 hover:underline"
+                      >
+                        {lang === 'bn' ? 'আইডি / পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot ID / Password?'}
+                      </button>
+                    </div>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                       <input
@@ -499,6 +511,13 @@ export default function StaffDashboard() {
         <StaffRegistrationModal
           isOpen={isStaffRegisterOpen}
           onClose={() => setIsStaffRegisterOpen(false)}
+        />
+        <AccountRecoveryModal
+          isOpen={isRecoveryOpen}
+          onClose={() => setIsRecoveryOpen(false)}
+          initialRole="staff"
+          defaultStaffPhone={staffLoginPhone}
+          onStaffRecovered={(recoveredPhone) => setStaffLoginPhone(recoveredPhone)}
         />
       </div>
     );
@@ -964,6 +983,18 @@ export default function StaffDashboard() {
                         <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
                         <span>ঠিকানা: <strong>{alertJob.customerAddress}</strong></span>
                       </p>
+                      {(alertJob.locationUrl || (alertJob.customerLat && alertJob.customerLng)) && (
+                        <a
+                          href={alertJob.locationUrl || `https://www.google.com/maps?q=${alertJob.customerLat},${alertJob.customerLng}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-brand-blue border border-sky-200 text-[11px] font-bold transition-colors"
+                        >
+                          <MapPin className="w-3 h-3 text-rose-500" />
+                          <span>Google Maps-এ কাস্টমার লোকেশন দেখুন</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
                       <div className="pt-2 flex items-center gap-2">
                         <a
                           href={`tel:${alertJob.customerPhone}`}
@@ -1042,9 +1073,23 @@ export default function StaffDashboard() {
                             {job.customerPhone}
                           </a>
                         </div>
-                        <div className="sm:col-span-2">
-                          <span className="text-slate-400 block">সম্পূর্ণ ঠিকানা:</span>
-                          <span className="font-semibold text-slate-800">{job.customerAddress}</span>
+                        <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <span className="text-slate-400 block">সম্পূর্ণ ঠিকানা:</span>
+                            <span className="font-semibold text-slate-800">{job.customerAddress}</span>
+                          </div>
+                          {(job.locationUrl || (job.customerLat && job.customerLng)) && (
+                            <a
+                              href={job.locationUrl || `https://www.google.com/maps?q=${job.customerLat},${job.customerLng}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-brand-blue border border-sky-200 font-bold text-xs shrink-0 self-start sm:self-center"
+                            >
+                              <MapPin className="w-3.5 h-3.5 text-rose-500" />
+                              <span>ম্যাপে দেখুন</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
                         </div>
                         {job.notes && (
                           <div className="sm:col-span-2 text-slate-600 bg-white p-2.5 rounded-xl border border-slate-200">

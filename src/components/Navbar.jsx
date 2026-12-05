@@ -25,6 +25,8 @@ import {
   Briefcase,
   Download,
   Smartphone,
+  LocateFixed,
+  Loader2,
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -37,6 +39,8 @@ export default function Navbar() {
     selectedArea,
     setSelectedArea,
     dhakaAreas,
+    isDetectingLocation,
+    detectCustomerLocation,
     searchQuery,
     setSearchQuery,
     services,
@@ -121,7 +125,7 @@ export default function Navbar() {
 
             <span className="hidden md:inline text-white/25">|</span>
 
-            <div className="flex items-center gap-1.5 bg-white/10 hover:bg-white/15 px-2.5 py-1 rounded-lg border border-white/15 transition-colors max-w-[175px] sm:max-w-[240px] min-w-0">
+            <div className="flex items-center gap-1.5 bg-white/10 hover:bg-white/15 px-2.5 py-1 rounded-lg border border-white/15 transition-colors max-w-[205px] sm:max-w-[265px] min-w-0">
               <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <select
                 value={selectedArea}
@@ -135,6 +139,16 @@ export default function Navbar() {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                disabled={isDetectingLocation}
+                onClick={() => detectCustomerLocation({ silent: false, autoSelectArea: true })}
+                title={lang === 'bn' ? 'অটো লোকেশন নিন' : 'Auto Detect GPS Location'}
+                aria-label={lang === 'bn' ? 'অটো লোকেশন নিন' : 'Auto Detect GPS Location'}
+                className="p-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 shrink-0 transition-colors disabled:opacity-50"
+              >
+                {isDetectingLocation ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
+              </button>
             </div>
           </div>
         </div>

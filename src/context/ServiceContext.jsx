@@ -30,11 +30,16 @@ import {
   isInitialized as isFirebaseReady,
 } from '../services/firebase';
 import {
+  getCurrentCustomerLocation,
+  getSavedCustomerLocation,
+} from '../utils/locationService';
+import {
   loginWithGoogle,
   registerWithEmail,
   loginWithEmail,
   logoutUser,
   sendResetPassword,
+  findCustomerEmailByPhone,
   updateAuthUserDisplay,
   changeAuthPassword,
   getAuthErrorMessage,
@@ -279,6 +284,38 @@ export function ServiceProvider({ children }) {
       return 'kolatoli';
     }
   });
+
+  // Live Auto Customer Location (shared across Capacitor Android App & Website)
+  const [customerLocation, setCustomerLocation] = useState(() => getSavedCustomerLocation());
+  const [isDetectingLocation, setIsDetectingLocation] = useState(false);
+
+  const detectCustomerLocation = async ({ silent = false, autoSelectArea = true } = {}) => {
+    setIsDetectingLocation(true);
+    try {
+      const res = await getCurrentCustomerLocation({ lang, availableAreas: dhakaAreas });
+      if (res?.ok) {
+        setCustomerLocation(res);
+        if (autoSelectArea && res.areaId) {
+          setSelectedArea(res.areaId);
+        }
+        if (!silent) {
+          addToast(
+            lang === 'bn'
+              ? `লোকেশন পাওয়া গেছে: ${res.address}`
+              : `Location detected: ${res.address}`,
+            'success'
+          );
+        }
+        return res;
+      }
+      if (!silent && res?.error) {
+        addToast(res.error, 'error');
+      }
+      return res;
+    } finally {
+      setIsDetectingLocation(false);
+    }
+  };
 
   // Language state (bn | en)
   const [lang, setLangState] = useState(() => {
@@ -980,6 +1017,145 @@ export function ServiceProvider({ children }) {
 
     addToast(lang === 'bn' ? 'স্টাফ প্রোফাইল রিয়েল-টাইমে আপডেট হয়েছে!' : 'Staff profile updated in real time!', 'success');
     return { success: true };
+  };
+
+  // Staff Account Recovery (Verify by Phone + NID/Payout, OR Lookup Forgotten Phone/ID by NID/Payout)
+  const verifyStaffRecovery = ({ phone = '', verification = '' }) => {
+    const cleanPhone = normalizePhoneKey(phone);
+    const cleanVerify = String(verification || '').trim();
+    const verifyDigits = cleanVerify.replace(/\D/g, '');
+    const verifyPhone = normalizePhoneKey(cleanVerify);
+
+    if (!cleanVerify || cleanVerify.length < 3) {
+      return {
+        success: false,
+        error:
+          lang === 'bn'
+            ? 'যাচাইয়ের জন্য আপনার NID নম্বর (বা শেষ ৪ ডিজিট) অথবা বিকাশ/নগদ নম্বর দিন।'
+            : 'Enter your NID number (or last 4 digits) or payout bKash/Nagad number to verify.',
+      };
+    }
+
+    const matchRecordVerification = (rec) => {
+      if (!rec) return false;
+      const nidDigits = String(rec.nid || rec.staffNidNumber || '').replace(/\D/g, '');
+      const payoutDigits = normalizePhoneKey(rec.payoutNumber || '');
+      const nidMatch =
+        nidDigits &&
+        verifyDigits.length >= 4 &&
+        (nidDigits === verifyDigits || nidDigits.endsWith(verifyDigits));
+      const payoutMatch =
+        payoutDigits &&
+        verifyPhone &&
+        (payoutDigits === verifyPhone || payoutDigits.endsWith(verifyPhone.slice(-6)));
+      const fallbackNameMatch =
+        !nidDigits &&
+        !payoutDigits &&
+        cleanVerify.length >= 3 &&
+        String(rec.name || rec.fullName || '')
+          .toLowerCase()
+          .includes(cleanVerify.toLowerCase());
+      return Boolean(nidMatch || payoutMatch || fallbackNameMatch);
+    };
+
+    let targetStaff = null;
+    let targetApp = null;
+
+    if (cleanPhone && cleanPhone.length >= 10) {
+      targetStaff = staff.find((s) => normalizePhoneKey(s.phone) === cleanPhone) || null;
+      targetApp = staffApplications.find((a) => normalizePhoneKey(a.phone) === cleanPhone) || null;
+      if (!targetStaff && !targetApp) {
+        return {
+          success: false,
+          error:
+            lang === 'bn'
+              ? 'এই মোবাইল নম্বরে কোনো স্টাফ অ্যাকাউন্ট পাওয়া যায়নি।'
+              : 'No staff account found with this phone number.',
+        };
+      }
+      if (!matchRecordVerification(targetStaff) && !matchRecordVerification(targetApp)) {
+        return {
+          success: false,
+          error:
+            lang === 'bn'
+              ? 'NID নম্বর বা পেমেন্ট (বিকাশ/নগদ) নম্বরটি মেলেনি। সঠিক তথ্য দিয়ে আবার চেষ্টা করুন।'
+              : 'Verification NID or payout number did not match our records.',
+        };
+      }
+    } else {
+      // Lookup forgotten Staff Login ID (phone) using NID / Payout number
+      targetStaff = staff.find((s) => matchRecordVerification(s)) || null;
+      targetApp = staffApplications.find((a) => matchRecordVerification(a)) || null;
+      if (!targetStaff && !targetApp) {
+        return {
+          success: false,
+          error:
+            lang === 'bn'
+              ? 'এই NID বা পেমেন্ট নম্বরে কোনো স্টাফ অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।'
+              : 'No staff account found matching that NID or payout number.',
+        };
+      }
+    }
+
+    const resolvedPhone = targetStaff?.phone || targetApp?.phone || cleanPhone;
+    const resolvedName = targetStaff?.name || targetApp?.fullName || 'ওয়ান কল কর্মী';
+    return {
+      success: true,
+      phone: resolvedPhone,
+      name: resolvedName,
+      hasStaffDoc: Boolean(targetStaff),
+      hasAppDoc: Boolean(targetApp),
+    };
+  };
+
+  // Real-time Staff Forgot Password Reset -> updates both 'staff' & 'staff_applications' in Firestore
+  const resetStaffPasswordRealtime = ({ phone = '', verification = '', newPassword = '' }) => {
+    if (!newPassword || newPassword.length < 6) {
+      return {
+        success: false,
+        error:
+          lang === 'bn'
+            ? 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+            : 'New password must be at least 6 characters.',
+      };
+    }
+
+    const check = verifyStaffRecovery({ phone, verification });
+    if (!check.success) return check;
+
+    const targetPhoneKey = normalizePhoneKey(check.phone);
+    const matchingStaffList = staff.filter((s) => normalizePhoneKey(s.phone) === targetPhoneKey);
+    const matchingAppsList = staffApplications.filter((a) => normalizePhoneKey(a.phone) === targetPhoneKey);
+
+    matchingStaffList.forEach((s) => {
+      syncDocument('staff', s.id, { password: newPassword });
+    });
+    matchingAppsList.forEach((a) => {
+      syncDocument('staff_applications', a.id, { password: newPassword });
+    });
+
+    if (matchingStaffList.length > 0) {
+      setStaff((prev) =>
+        prev.map((s) =>
+          normalizePhoneKey(s.phone) === targetPhoneKey ? { ...s, password: newPassword } : s
+        )
+      );
+    }
+    if (matchingAppsList.length > 0) {
+      setStaffApplications((prev) =>
+        prev.map((a) =>
+          normalizePhoneKey(a.phone) === targetPhoneKey ? { ...a, password: newPassword } : a
+        )
+      );
+    }
+
+    addToast(
+      lang === 'bn'
+        ? `${check.name}-এর স্টাফ পাসওয়ার্ড সফলভাবে রিসেট হয়েছে! এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।`
+        : `Staff password reset for ${check.name}! You can now log in.`,
+      'success'
+    );
+    return { success: true, phone: check.phone, name: check.name };
   };
 
   // Pending Staff clicks "Remind Admin" -> sends instant alert to Admin Panel
@@ -2153,6 +2329,9 @@ export function ServiceProvider({ children }) {
         timeSlots: TIME_SLOTS,
         selectedArea,
         setSelectedArea,
+        customerLocation,
+        isDetectingLocation,
+        detectCustomerLocation,
         searchQuery,
         setSearchQuery,
         activeBookingService,
@@ -2178,11 +2357,14 @@ export function ServiceProvider({ children }) {
         updateCustomerAccountRealtime,
         loginStaffMember,
         updateStaffProfileRealtime,
+        verifyStaffRecovery,
+        resetStaffPasswordRealtime,
         logoutCustomer,
         loginWithGoogle,
         registerWithEmail,
         loginWithEmail,
         sendResetPassword,
+        findCustomerEmailByPhone,
         getAuthErrorMessage,
         toasts,
         addToast,
