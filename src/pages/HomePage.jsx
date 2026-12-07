@@ -325,17 +325,17 @@ export default function HomePage() {
                 );
               })}
 
-              {/* 12th Tile: Anything Custom */}
+              {/* 12th Tile: Custom Request */}
               <button
                 type="button"
                 onClick={openCustomModal}
-                className="bg-gradient-to-br from-slate-900 to-brand-darkBlue text-white rounded-3xl p-3 shadow-sm flex flex-col items-center text-center gap-2 active:scale-95 transition-transform"
+                className="bg-gradient-to-br from-[#062E5D] to-[#0B4F9E] text-white rounded-3xl p-3 shadow-sm flex flex-col items-center text-center gap-2 active:scale-95 transition-transform"
               >
                 <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center">
-                  <Sparkles className="w-6 h-6 text-amber-300" />
+                  <Sparkles className="w-6 h-6 text-sky-200" />
                 </div>
                 <span className="text-[11px] font-bold leading-tight">
-                  {isEn ? 'Request Anything' : 'যেকোনো কিছু'}
+                  {isEn ? 'Custom Request' : 'কাস্টম রিকুয়েস্ট'}
                 </span>
               </button>
             </div>
@@ -770,7 +770,7 @@ export default function HomePage() {
             </p>
           </div>
           <span className="text-[11px] font-bold text-[#0B4F9E] bg-sky-50 px-2.5 py-1 rounded-full border border-sky-200/80 shrink-0">
-            {categories.length} {isEn ? 'Categories' : 'টি ক্যাটাগরি'}
+            {categories.length + 1} {isEn ? 'Categories' : 'টি ক্যাটাগরি'}
           </span>
         </div>
 
@@ -813,22 +813,22 @@ export default function HomePage() {
           <button
             type="button"
             onClick={openCustomModal}
-            className="group text-left bg-emerald-50/80 hover:bg-emerald-50 rounded-2xl p-3 sm:p-4 border border-emerald-200 hover:border-emerald-400 shadow-xs hover:shadow-md active:scale-[0.98] transition-all flex items-center justify-between gap-2.5 sm:gap-3 h-full min-h-[76px] sm:min-h-[84px]"
+            className="group text-left bg-sky-50/90 hover:bg-sky-50 rounded-2xl p-3 sm:p-4 border border-sky-200 hover:border-[#0B4F9E] shadow-xs hover:shadow-md active:scale-[0.98] transition-all flex items-center justify-between gap-2.5 sm:gap-3 h-full min-h-[76px] sm:min-h-[84px]"
           >
             <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-[#062E5D] to-[#0B4F9E] text-white flex items-center justify-center shrink-0 shadow-xs">
                 <Sparkles className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0 flex-1 space-y-0.5">
-                <h3 className="font-bold text-emerald-950 text-[11.5px] sm:text-sm leading-[1.38]">
-                  {isEn ? 'Custom Service' : 'অন্যান্য ও কাস্টম'}
+                <h3 className="font-bold text-[#062E5D] text-[11.5px] sm:text-sm leading-[1.38]">
+                  {isEn ? 'Custom Request' : 'কাস্টম রিকুয়েস্ট'}
                 </h3>
-                <p className="text-[10px] sm:text-xs text-emerald-700 font-medium line-clamp-1">
+                <p className="text-[10px] sm:text-xs text-[#0B4F9E] font-medium line-clamp-1">
                   {isEn ? 'Any special request' : 'বিশেষ কাজের রিকুয়েস্ট'}
                 </p>
               </div>
             </div>
-            <ChevronRight className="w-4 h-4 text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+            <ChevronRight className="w-4 h-4 text-[#0B4F9E] group-hover:translate-x-0.5 transition-all shrink-0" />
           </button>
         </div>
 

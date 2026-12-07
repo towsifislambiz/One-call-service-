@@ -43,7 +43,8 @@ import org.json.JSONObject;
 
 public class NotificationMonitorService extends Service {
     private static final String CHANNEL_BG_ID = "onecall_bg_monitor";
-    private static final String CHANNEL_ALERT_ID = "onecall_messenger_alerts_v2";
+    private static final String CHANNEL_ALERT_ID = "onecall_messenger_alerts_v3";
+    private static final String LEGACY_CHANNEL_ALERT_V2 = "onecall_messenger_alerts_v2";
     private static final int BG_NOTIF_ID = 1001;
     private static final int UPDATE_NOTIF_ID = 2099;
     private static final String KEY_SEEN_IDS = "ocs_seen_notif_ids";
@@ -189,22 +190,31 @@ public class NotificationMonitorService extends Service {
             bgChannel.setShowBadge(false);
             nm.createNotificationChannel(bgChannel);
 
-            Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            try {
+                nm.deleteNotificationChannel(LEGACY_CHANNEL_ALERT_V2);
+            } catch (Throwable ignored) {}
+
+            Uri soundUri;
+            try {
+                soundUri = Uri.parse("android.resource://" + ctx.getPackageName() + "/" + R.raw.onecall_alert);
+            } catch (Throwable ignored) {
+                soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            }
             AudioAttributes audioAttr = new AudioAttributes.Builder()
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                     .build();
 
             NotificationChannel alertChannel = new NotificationChannel(
                     CHANNEL_ALERT_ID,
-                    "One Call Messenger Alerts",
+                    "One Call Alert Chimes",
                     NotificationManager.IMPORTANCE_HIGH
             );
-            alertChannel.setDescription("নতুন অর্ডার, স্টাফ অ্যাসাইন ও অ্যাপ আপডেটের মেসেঞ্জার-স্টাইল পপ-আপ অ্যালার্ট");
+            alertChannel.setDescription("নতুন অর্ডার, স্টাফ অ্যাসাইন ও অ্যাপ আপডেটের সাউন্ডসহ অ্যালার্ট");
             alertChannel.enableVibration(true);
             alertChannel.setVibrationPattern(new long[]{0, 350, 150, 350});
             alertChannel.enableLights(true);
-            alertChannel.setLightColor(Color.parseColor("#10B981"));
+            alertChannel.setLightColor(Color.parseColor("#0284C7"));
             alertChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             alertChannel.setShowBadge(true);
             alertChannel.setSound(soundUri, audioAttr);
@@ -532,6 +542,13 @@ public class NotificationMonitorService extends Service {
             }
             Bitmap largeIcon = cachedLargeIcon;
 
+            Uri alertSoundUri;
+            try {
+                alertSoundUri = Uri.parse("android.resource://" + ctx.getPackageName() + "/" + R.raw.onecall_alert);
+            } catch (Throwable ignored) {
+                alertSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            }
+
             NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ALERT_ID)
                     .setSmallIcon(R.drawable.ic_stat_onecall)
                     .setColor(Color.parseColor("#0284C7"))
@@ -544,7 +561,8 @@ public class NotificationMonitorService extends Service {
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setAutoCancel(true)
                     .setOnlyAlertOnce(false)
-                    .setDefaults(NotificationCompat.DEFAULT_ALL)
+                    .setSound(alertSoundUri)
+                    .setDefaults(NotificationCompat.DEFAULT_VIBRATE | NotificationCompat.DEFAULT_LIGHTS)
                     .setContentIntent(pi);
 
             if (largeIcon != null) {

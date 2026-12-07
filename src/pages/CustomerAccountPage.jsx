@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useService, normalizePhoneKey } from '../context/ServiceContext';
 import { compressImageToDataUrl } from '../utils/imageCompress';
 import {
@@ -45,6 +45,10 @@ import {
   Camera,
   LocateFixed,
   Loader2,
+  Wallet,
+  MessageCircle,
+  Headphones,
+  RotateCcw,
 } from 'lucide-react';
 import StaffRegistrationModal from '../components/StaffRegistrationModal';
 import AccountRecoveryModal from '../components/AccountRecoveryModal';
@@ -75,6 +79,7 @@ export default function CustomerAccountPage() {
     openCustomModal,
     addReview,
     submitCustomerReview,
+    requestBookingRefund,
     addToast,
     lang,
     t,
@@ -86,6 +91,7 @@ export default function CustomerAccountPage() {
   } = useService();
 
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   // Portal View Switcher: 'customer' | 'staff'
   const [userType, setUserType] = useState('customer');
@@ -152,8 +158,19 @@ export default function CustomerAccountPage() {
   // Staff registration modal trigger
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
 
-  // Dashboard Tab state
-  const [activeTab, setActiveTab] = useState('bookings'); // bookings | payments | custom
+  // Dashboard Tab state (bookings | reviews | payments | profile | offers | support | custom)
+  const [activeTab, setActiveTab] = useState('bookings');
+  const [walletFilter, setWalletFilter] = useState('all'); // 'all' | 'payments' | 'refunds'
+  const [selectedTxModal, setSelectedTxModal] = useState(null);
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (!tabParam) return;
+    if (tabParam === 'wallet') setActiveTab('payments');
+    else if (['bookings', 'reviews', 'payments', 'profile', 'offers', 'support', 'custom'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
 
   // Order Details Modal
   const [selectedOrderModal, setSelectedOrderModal] = useState(null);
@@ -172,11 +189,12 @@ export default function CustomerAccountPage() {
   // Inline review modal state (from booking cards)
   const [reviewingBooking, setReviewingBooking] = useState(null);
   const [reviewRating, setReviewRating] = useState(5);
+  const [reviewStaffRating, setReviewStaffRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
+  useModalScrollLock(Boolean(selectedOrderModal || reviewingBooking || selectedTxModal));
 
-  // Dedicated customer review states (direct review from profile)
+  // Dedicated direct review submission modal (existing check)
   const [isWritingReview, setIsWritingReview] = useState(false);
-  useModalScrollLock(Boolean(selectedOrderModal || reviewingBooking));
   const [customReviewService, setCustomReviewService] = useState('যানবাহন ভাড়া ও বুকিং (সিএনজি/কার/বাইক/জিপ/অটো)');
   const [customReviewArea, setCustomReviewArea] = useState('kolatoli');
   const [customReviewRating, setCustomReviewRating] = useState(5);
@@ -352,9 +370,16 @@ export default function CustomerAccountPage() {
     return myBookings.filter((b) => b.status === 'pending' || b.status === 'assigned' || b.status === 'in_progress');
   }, [myBookings]);
 
-  // Completed bookings
+  // Completed / Previous bookings (completed or cancelled)
   const completedBookings = useMemo(() => {
-    return myBookings.filter((b) => b.status === 'completed');
+    return myBookings.filter((b) => b.status === 'completed' || b.status === 'cancelled');
+  }, [myBookings]);
+
+  // Wallet calculations (Paid, Pending, Refunded)
+  const totalRefunded = useMemo(() => {
+    return myBookings
+      .filter((b) => b.refundStatus === 'refunded' || b.paymentStatus === 'refunded')
+      .reduce((sum, b) => sum + (Number(b.refundAmount ?? b.total) || 0), 0);
   }, [myBookings]);
 
   // Filtered bookings based on user selection in Bookings Tab
@@ -451,13 +476,18 @@ export default function CustomerAccountPage() {
       customerName: customerUser?.name || profileName || 'সম্মানিত গ্রাহক',
       customerPhone: customerUser?.phone || profilePhone || reviewingBooking.customerPhone,
       area: reviewingBooking.area || 'kolatoli',
+      serviceId: reviewingBooking.serviceId || null,
       serviceName: reviewingBooking.serviceName,
+      staffId: reviewingBooking.assignedStaffId || null,
+      staffName: reviewingBooking.assignedStaffDetails?.name || null,
       rating: reviewRating,
+      staffRating: reviewStaffRating,
       comment: reviewComment.trim(),
     });
     setReviewingBooking(null);
     setReviewComment('');
     setReviewRating(5);
+    setReviewStaffRating(5);
   };
 
   // Dedicated direct review submission from customer profile
@@ -1489,8 +1519,8 @@ export default function CustomerAccountPage() {
                     : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <CreditCard className="w-4 h-4 shrink-0" />
-                <span>{lang === 'bn' ? 'পেমেন্ট ও ইনভয়েস' : 'Invoices'}</span>
+                <Wallet className="w-4 h-4 shrink-0" />
+                <span>{lang === 'bn' ? 'মাই ওয়ালেট ও পেমেন্ট' : 'My Wallet'}</span>
               </button>
 
               <button
@@ -1503,6 +1533,18 @@ export default function CustomerAccountPage() {
               >
                 <Settings className="w-4 h-4 shrink-0" />
                 <span>{lang === 'bn' ? 'প্রোফাইল ও এলাকা' : 'Profile'}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('support')}
+                className={`pb-3 px-2.5 sm:px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  activeTab === 'support'
+                    ? 'border-brand-blue text-brand-blue font-black'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Headphones className="w-4 h-4 shrink-0 text-emerald-600" />
+                <span>{lang === 'bn' ? 'হেল্প ও সাপোর্ট' : 'Help & Support'}</span>
               </button>
 
               <button
@@ -1559,7 +1601,7 @@ export default function CustomerAccountPage() {
                             : 'text-slate-500 hover:text-slate-800'
                         }`}
                       >
-                        {lang === 'bn' ? `চলমান (${activeBookings.length})` : `Active (${activeBookings.length})`}
+                        {lang === 'bn' ? `চলমান (${activeBookings.length})` : `Current (${activeBookings.length})`}
                       </button>
                       <button
                         type="button"
@@ -1570,7 +1612,7 @@ export default function CustomerAccountPage() {
                             : 'text-slate-500 hover:text-slate-800'
                         }`}
                       >
-                        {lang === 'bn' ? `সম্পন্ন (${completedBookings.length})` : `Done (${completedBookings.length})`}
+                        {lang === 'bn' ? `আগের অর্ডার (${completedBookings.length})` : `Previous (${completedBookings.length})`}
                       </button>
                     </div>
 
@@ -1777,7 +1819,7 @@ export default function CustomerAccountPage() {
                                           💼 অভিজ্ঞতা: <strong>{staffMember.experience || '৪+ বছর প্রফেশনাল'}</strong>
                                         </span>
                                         <span className="text-amber-600 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                                          ★ {staffMember.rating || 4.9}
+                                          ★ {staffMember.rating || 4.9} ({staffMember.ratingCount || staffMember.completedJobs || 1}+)
                                         </span>
                                         {(staffMember.coverageArea || staffMember.assignedArea) && (
                                           <span className="bg-sky-50 text-sky-800 px-2 py-0.5 rounded border border-sky-200 font-medium">
@@ -1847,11 +1889,19 @@ export default function CustomerAccountPage() {
                               {matchedSrv && (
                                 <button
                                   type="button"
-                                  onClick={() => openBookingModal(matchedSrv)}
-                                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                                  onClick={() =>
+                                    openBookingModal(matchedSrv, {
+                                      customerName: b.customerName,
+                                      customerPhone: b.customerPhone,
+                                      customerAddress: b.customerAddress,
+                                      pickupAddress: b.pickupAddress,
+                                      area: b.area,
+                                    })
+                                  }
+                                  className="px-4 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#0B4F9E] border border-sky-200 font-bold text-xs flex items-center gap-1.5 transition-colors"
                                 >
-                                  <RefreshCw className="w-3.5 h-3.5" />
-                                  <span>{lang === 'bn' ? 'পুনরায় বুক করুন' : 'Book Again'}</span>
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span>{lang === 'bn' ? 'আবার বুক করুন' : 'Rebook'}</span>
                                 </button>
                               )}
                             </div>
@@ -1880,28 +1930,57 @@ export default function CustomerAccountPage() {
                               onSubmit={handleReviewSubmit}
                               className="mt-4 p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-3 animate-slide-up"
                             >
-                              <div className="flex items-center justify-between">
-                                <strong className="text-xs text-slate-800">
-                                  {lang === 'bn' ? 'আপনার অভিজ্ঞতা শেয়ার করুন:' : 'Share your experience:'}
-                                </strong>
-                                <div className="flex items-center gap-1">
-                                  {[1, 2, 3, 4, 5].map((star) => (
-                                    <button
-                                      key={star}
-                                      type="button"
-                                      onClick={() => setReviewRating(star)}
-                                      className="p-0.5"
-                                    >
-                                      <Star
-                                        className={`w-5 h-5 ${
-                                          star <= reviewRating
-                                            ? 'text-amber-500 fill-amber-400'
-                                            : 'text-slate-300'
-                                        }`}
-                                      />
-                                    </button>
-                                  ))}
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <strong className="text-xs text-slate-800">
+                                    {lang === 'bn' ? 'সার্ভিস রেটিং দিন:' : 'Rate Service:'}
+                                  </strong>
+                                  <div className="flex items-center gap-1">
+                                    {[1, 2, 3, 4, 5].map((star) => (
+                                      <button
+                                        key={star}
+                                        type="button"
+                                        onClick={() => setReviewRating(star)}
+                                        className="p-0.5"
+                                      >
+                                        <Star
+                                          className={`w-5 h-5 ${
+                                            star <= reviewRating
+                                              ? 'text-amber-500 fill-amber-400'
+                                              : 'text-slate-300'
+                                          }`}
+                                        />
+                                      </button>
+                                    ))}
+                                  </div>
                                 </div>
+                                {b.assignedStaffId && (
+                                  <div className="flex items-center justify-between">
+                                    <strong className="text-xs text-slate-800">
+                                      {lang === 'bn'
+                                        ? `কর্মীর রেটিং (${b.assignedStaffDetails?.name || 'স্টাফ'}):`
+                                        : `Rate Staff (${b.assignedStaffDetails?.name || 'Worker'}):`}
+                                    </strong>
+                                    <div className="flex items-center gap-1">
+                                      {[1, 2, 3, 4, 5].map((star) => (
+                                        <button
+                                          key={star}
+                                          type="button"
+                                          onClick={() => setReviewStaffRating(star)}
+                                          className="p-0.5"
+                                        >
+                                          <Star
+                                            className={`w-5 h-5 ${
+                                              star <= reviewStaffRating
+                                                ? 'text-sky-500 fill-sky-400'
+                                                : 'text-slate-300'
+                                            }`}
+                                          />
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                               <textarea
                                 rows="2"
@@ -2225,114 +2304,175 @@ export default function CustomerAccountPage() {
             )}
 
             {/* ============================================================== */}
-            {/* TAB 2: INVOICES & PAYMENTS                                     */}
+            {/* TAB 2: MY WALLET (PAYMENT HISTORY, REFUNDS & TX DETAILS)       */}
             {/* ============================================================== */}
-            {activeTab === 'payments' && (
-              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200 shadow-sm space-y-6 animate-fade-in">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-                  <div>
-                    <h3 className="font-black text-slate-900 text-base">
-                      {lang === 'bn' ? 'পেমেন্ট ও ইনভয়েস হিস্ট্রি' : 'Payments & Invoices'}
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      {lang === 'bn' ? 'আপনার সকল সম্পন্ন সার্ভিসের বিল ও পরিশোধের বিবরণী।' : 'Overview of all your paid orders and service receipts.'}
-                    </p>
+            {activeTab === 'payments' && (() => {
+              const walletTxList = myBookings.filter((b) => {
+                if (walletFilter === 'refunds') {
+                  return b.refundStatus || b.paymentStatus === 'refunded' || (b.status === 'cancelled' && b.paymentMethod !== 'cod');
+                }
+                if (walletFilter === 'payments') {
+                  return b.paymentStatus === 'paid' || b.paymentStatus === 'pending_verification';
+                }
+                return true;
+              });
+              const pendingVerifyTotal = myBookings
+                .filter((b) => b.paymentStatus === 'pending_verification')
+                .reduce((s, b) => s + (Number(b.total) || 0), 0);
+
+              return (
+              <div className="space-y-4 animate-fade-in">
+                {/* Blue & White Wallet Balance & Summary Banner */}
+                <div className="bg-gradient-to-br from-[#062E5D] via-[#0B4F9E] to-sky-700 rounded-3xl p-5 sm:p-7 text-white shadow-lg space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+                        <Wallet className="w-6 h-6 text-sky-200" />
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-sky-200 block">
+                          {lang === 'bn' ? 'ওয়ান কল মাই ওয়ালেট' : 'One Call My Wallet'}
+                        </span>
+                        <h3 className="text-lg sm:text-xl font-black">
+                          {lang === 'bn' ? 'পেমেন্ট হিস্ট্রি, রিফান্ড ও লেনদেন' : 'Payment History, Refunds & Transactions'}
+                        </h3>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-right">
-                    <span className="text-[10px] text-slate-400 block font-semibold">
-                      {lang === 'bn' ? 'মোট পরিশোধিত' : 'Total Paid'}
-                    </span>
-                    <strong className="text-base font-black text-emerald-600">৳{totalSpent}</strong>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="bg-white/10 border border-white/15 rounded-2xl p-3">
+                      <span className="text-[10px] text-sky-200 block">
+                        {lang === 'bn' ? 'মোট পরিশোধ' : 'Total Paid'}
+                      </span>
+                      <strong className="text-base sm:text-xl font-black">৳{totalSpent}</strong>
+                    </div>
+                    <div className="bg-white/10 border border-white/15 rounded-2xl p-3">
+                      <span className="text-[10px] text-sky-200 block">
+                        {lang === 'bn' ? 'রিফান্ড প্রাপ্ত' : 'Refunded'}
+                      </span>
+                      <strong className="text-base sm:text-xl font-black text-emerald-300">৳{totalRefunded}</strong>
+                    </div>
+                    <div className="bg-white/10 border border-white/15 rounded-2xl p-3">
+                      <span className="text-[10px] text-sky-200 block">
+                        {lang === 'bn' ? 'ভেরিফিকেশন বাকি' : 'Pending'}
+                      </span>
+                      <strong className="text-base sm:text-xl font-black text-amber-300">৳{pendingVerifyTotal}</strong>
+                    </div>
                   </div>
                 </div>
 
-                {myBookings.length === 0 ? (
-                  <div className="text-center py-8 space-y-2">
-                    <CreditCard className="w-10 h-10 text-slate-300 mx-auto" />
-                    <h4 className="text-sm font-bold text-slate-700">
-                      {lang === 'bn' ? 'এখনো কোনো পেমেন্ট রেকর্ড নেই' : 'No Payment Records Yet'}
-                    </h4>
-                    <p className="text-xs text-slate-400">
-                      {lang === 'bn' ? 'প্রথম সার্ভিস সম্পন্ন হওয়ার পর এখানে ইনভয়েস দেখতে পাবেন।' : 'Invoices will appear here once your first service is completed.'}
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    {/* Mobile Clean Cards (< 640px) */}
-                    <div className="sm:hidden space-y-2.5">
-                      {myBookings.map((b) => (
-                        <div key={b.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-brand-blue font-mono">#{b.id}</span>
-                            <span
-                              className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                                b.paymentStatus === 'paid'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-amber-100 text-amber-800'
-                              }`}
-                            >
-                              {b.paymentStatus === 'paid'
-                                ? (lang === 'bn' ? 'পরিশোধিত' : 'Paid')
-                                : (lang === 'bn' ? 'বাকি (COD)' : 'Unpaid (COD)')}
-                            </span>
-                          </div>
-                          <p className="font-bold text-slate-800">{b.serviceName}</p>
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/70">
-                            <span>{b.date} • {String(b.paymentMethod || 'cod').toUpperCase()}</span>
-                            <strong className="text-sm font-black text-slate-900">৳{b.total}</strong>
-                          </div>
-                        </div>
+                {/* Wallet Filter Bar & Transaction List */}
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+                      {[
+                        { id: 'all', bn: 'সব লেনদেন', en: 'All Transactions' },
+                        { id: 'payments', bn: 'পেমেন্ট হিস্ট্রি', en: 'Payment History' },
+                        { id: 'refunds', bn: 'রিফান্ড ও আবেদন', en: 'Refunds' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setWalletFilter(tab.id)}
+                          className={`px-3 py-1.5 rounded-lg transition-colors ${
+                            walletFilter === tab.id ? 'bg-white text-[#062E5D] shadow-xs' : 'text-slate-500'
+                          }`}
+                        >
+                          {lang === 'bn' ? tab.bn : tab.en}
+                        </button>
                       ))}
                     </div>
+                  </div>
 
-                    {/* Desktop/Tablet Table */}
-                    <div className="hidden sm:block overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-slate-200 text-slate-400 uppercase font-bold text-[11px]">
-                            <th className="py-3 px-3">{lang === 'bn' ? 'বুকিং আইডি' : 'Booking ID'}</th>
-                            <th className="py-3 px-3">{lang === 'bn' ? 'সেবা' : 'Service'}</th>
-                            <th className="py-3 px-3">{lang === 'bn' ? 'তারিখ' : 'Date'}</th>
-                            <th className="py-3 px-3">{lang === 'bn' ? 'মাধ্যম' : 'Method'}</th>
-                            <th className="py-3 px-3">{lang === 'bn' ? 'স্ট্যাটাস' : 'Status'}</th>
-                            <th className="py-3 px-3 text-right">{lang === 'bn' ? 'পরিমাণ' : 'Amount'}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {myBookings.map((b) => (
-                            <tr key={b.id}>
-                              <td className="py-3 px-3 font-bold text-brand-blue font-mono">#{b.id}</td>
-                              <td className="py-3 px-3 font-semibold text-slate-800">{b.serviceName}</td>
-                              <td className="py-3 px-3 text-slate-500">{b.date}</td>
-                              <td className="py-3 px-3 uppercase font-bold text-slate-700">
-                                {b.paymentMethod}
-                              </td>
-                              <td className="py-3 px-3">
-                                <span
-                                  className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                                    b.paymentStatus === 'paid'
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : 'bg-amber-100 text-amber-800'
-                                  }`}
-                                >
-                                  {b.paymentStatus === 'paid'
-                                    ? (lang === 'bn' ? 'পরিশোধিত' : 'Paid')
-                                    : (lang === 'bn' ? 'বাকি (COD)' : 'Unpaid (COD)')}
-                                </span>
-                              </td>
-                              <td className="py-3 px-3 text-right font-black text-slate-900">
-                                ৳{b.total}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                  {walletTxList.length === 0 ? (
+                    <div className="text-center py-8 space-y-2">
+                      <Wallet className="w-10 h-10 text-slate-300 mx-auto" />
+                      <h4 className="text-sm font-bold text-slate-700">
+                        {lang === 'bn' ? 'এই তালিকায় কোনো লেনদেন নেই' : 'No Wallet Transactions Found'}
+                      </h4>
+                      <p className="text-xs text-slate-400">
+                        {lang === 'bn' ? 'আপনার সার্ভিস পেমেন্ট ও রিফান্ড এখানে দেখতে পাবেন।' : 'Your order payments and refunds appear here.'}
+                      </p>
                     </div>
-                  </>
-                )}
+                  ) : (
+                    <div className="space-y-2.5">
+                      {walletTxList.map((b) => {
+                        const isRefunded = b.refundStatus === 'refunded' || b.paymentStatus === 'refunded';
+                        const isRefundReq = b.refundStatus === 'requested';
+                        const canRequestRefund =
+                          b.status === 'cancelled' &&
+                          b.paymentMethod !== 'cod' &&
+                          b.paymentStatus === 'paid' &&
+                          !b.refundStatus;
+
+                        return (
+                          <div
+                            key={b.id}
+                            className="p-4 rounded-2xl bg-slate-50 hover:bg-sky-50/40 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
+                          >
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-black text-xs text-[#0B4F9E] font-mono">#{b.id}</span>
+                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                                  {b.paymentMethod || 'cod'}
+                                </span>
+                                {isRefunded ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                    ✓ রিফান্ড সম্পন্ন (৳{b.refundAmount ?? b.total})
+                                  </span>
+                                ) : isRefundReq ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                    ⏳ রিফান্ড প্রক্রিয়াধীন
+                                  </span>
+                                ) : b.paymentStatus === 'paid' ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                    {lang === 'bn' ? '✓ পরিশোধিত' : '✓ Paid'}
+                                  </span>
+                                ) : b.paymentStatus === 'pending_verification' ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                    ⏳ ভেরিফিকেশন চলছে
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold">
+                                    {lang === 'bn' ? 'কাজ শেষে ক্যাশ (COD)' : 'Unpaid (COD)'}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="font-bold text-slate-900 text-xs sm:text-sm truncate">{b.serviceName}</p>
+                              <p className="text-[11px] text-slate-500">
+                                {b.date} • {b.transactionId ? `TrxID: ${b.transactionId}` : `Sender: ${b.paymentSenderNumber || b.customerPhone || 'N/A'}`}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                              <strong className="text-base font-black text-slate-900">৳{b.total}</strong>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTxModal(b)}
+                                className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#0B4F9E] hover:text-white text-[#062E5D] border border-sky-200 font-bold text-[11px] transition-colors"
+                              >
+                                {lang === 'bn' ? 'বিস্তারিত' : 'Details'}
+                              </button>
+                              {canRequestRefund && (
+                                <button
+                                  type="button"
+                                  onClick={() => requestBookingRefund(b.id)}
+                                  className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]"
+                                >
+                                  {lang === 'bn' ? 'রিফান্ড চান' : 'Refund'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* ============================================================== */}
             {/* TAB 3: PROFILE SETTINGS, REAL-TIME PHOTO & PASSWORD UPDATE     */}
@@ -2550,6 +2690,84 @@ export default function CustomerAccountPage() {
                     </button>
                   </div>
                 </form>
+              </div>
+            )}
+
+            {/* ============================================================== */}
+            {/* TAB: HELP & SUPPORT (WHATSAPP LIVE CHAT / COMPLAINT / HOTLINE) */}
+            {/* ============================================================== */}
+            {activeTab === 'support' && (
+              <div className="space-y-4 animate-fade-in">
+                <div className="bg-gradient-to-br from-[#062E5D] via-[#0B4F9E] to-sky-700 rounded-3xl p-6 sm:p-8 text-white shadow-lg space-y-2">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25">
+                    <Headphones className="w-3.5 h-3.5 text-emerald-300" />
+                    24/7 One Call Help Desk
+                  </span>
+                  <h3 className="text-xl font-black">
+                    {lang === 'bn' ? 'হেল্প, সাপোর্ট ও অভিযোগ কেন্দ্র' : 'Help, Support & Customer Complaint'}
+                  </h3>
+                  <p className="text-xs text-sky-100/90 max-w-xl leading-relaxed">
+                    {lang === 'bn'
+                      ? 'কোনো সার্ভিস বা অর্ডার নিয়ে অভিযোগ, রিফান্ড বা জরুরি সহায়তা লাগলে সরাসরি আমাদের WhatsApp-এ মেসেজ দিন অথবা হটলাইনে কল করুন।'
+                      : 'Reach our support team instantly via WhatsApp Live Chat, Hotline Call, or Email.'}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <a
+                    href={`https://wa.me/88${String(brandInfo.whatsapp || brandInfo.hotline || '01869544724').replace(/\D/g, '')}?text=${encodeURIComponent(
+                      `আসসালামু আলাইকুম, আমি ${customerUser?.name || 'গ্রাহক'} (${customerUser?.phone || ''}) — ওয়ান কল সার্ভিস সাপোর্ট/অভিযোগ জানাতে চাই।`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-white rounded-3xl p-5 border border-emerald-200 hover:border-emerald-400 shadow-xs hover:shadow-md transition-all space-y-2.5"
+                  >
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                      <MessageCircle className="w-6 h-6" />
+                    </div>
+                    <h4 className="font-black text-sm text-slate-900">
+                      {lang === 'bn' ? 'WhatsApp লাইভ চ্যাট ও অভিযোগ' : 'WhatsApp Live Chat / Complaint'}
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      {brandInfo.whatsapp || brandInfo.hotline}
+                    </p>
+                    <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-700">
+                      {lang === 'bn' ? 'WhatsApp-এ মেসেজ দিন →' : 'Chat on WhatsApp →'}
+                    </span>
+                  </a>
+
+                  <a
+                    href={`tel:${brandInfo.hotline}`}
+                    className="bg-white rounded-3xl p-5 border border-sky-200 hover:border-[#0B4F9E] shadow-xs hover:shadow-md transition-all space-y-2.5"
+                  >
+                    <div className="w-11 h-11 rounded-2xl bg-sky-50 text-[#0B4F9E] flex items-center justify-center">
+                      <PhoneCall className="w-6 h-6" />
+                    </div>
+                    <h4 className="font-black text-sm text-slate-900">
+                      {lang === 'bn' ? '২৪/৭ সাপোর্ট হটলাইন' : '24/7 Support Number'}
+                    </h4>
+                    <p className="text-xs text-slate-500 font-mono font-bold">{brandInfo.hotline}</p>
+                    <span className="inline-flex items-center gap-1 text-xs font-black text-[#0B4F9E]">
+                      {lang === 'bn' ? 'সরাসরি কল করুন →' : 'Call Support Now →'}
+                    </span>
+                  </a>
+
+                  <a
+                    href={`mailto:${brandInfo.email}`}
+                    className="bg-white rounded-3xl p-5 border border-slate-200 hover:border-[#0B4F9E] shadow-xs hover:shadow-md transition-all space-y-2.5"
+                  >
+                    <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                      <Mail className="w-6 h-6" />
+                    </div>
+                    <h4 className="font-black text-sm text-slate-900">
+                      {lang === 'bn' ? 'অফিসিয়াল সাপোর্ট ইমেইল' : 'Official Email'}
+                    </h4>
+                    <p className="text-xs text-slate-500 truncate">{brandInfo.email}</p>
+                    <span className="inline-flex items-center gap-1 text-xs font-black text-slate-700">
+                      {lang === 'bn' ? 'ইমেইল পাঠান →' : 'Send Email →'}
+                    </span>
+                  </a>
+                </div>
               </div>
             )}
 
@@ -2932,6 +3150,132 @@ export default function CustomerAccountPage() {
               </div>
             </div>
           </div>
+          );
+        })()}
+
+        {/* WALLET TRANSACTION & REFUND DETAILS MODAL */}
+        {selectedTxModal && (() => {
+          const liveTx = bookings.find((bk) => bk.id === selectedTxModal.id) || selectedTxModal;
+          const isPaid = liveTx.paymentStatus === 'paid';
+          const isRefunded = liveTx.paymentStatus === 'refunded' || liveTx.refundStatus === 'refunded';
+          const isRefundPending = liveTx.refundStatus === 'requested';
+          return (
+            <div
+              onClick={() => setSelectedTxModal(null)}
+              className="fixed inset-0 z-50 bg-slate-950/75 overscroll-none flex items-center justify-center p-3 sm:p-4 overflow-hidden animate-fade-in"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white rounded-3xl max-w-md w-full my-auto max-h-[90dvh] overflow-y-auto shadow-2xl border border-slate-200 animate-scale-up space-y-4 p-5 sm:p-6"
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <span className="text-[11px] font-black uppercase tracking-wider text-brand-blue">
+                      {lang === 'bn' ? 'লেনদেন বিবরণী' : 'Transaction Details'}
+                    </span>
+                    <h3 className="text-base font-black text-slate-900">
+                      #{liveTx.id} — {liveTx.serviceName}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTxModal(null)}
+                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] text-slate-500 block font-semibold">
+                      {lang === 'bn' ? 'মোট পরিমাণ' : 'Total Amount'}
+                    </span>
+                    <span className="text-2xl font-black text-[#062E5D]">৳{liveTx.total || 0}</span>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-extrabold ${
+                      isRefunded
+                        ? 'bg-violet-100 text-violet-800 border border-violet-200'
+                        : isRefundPending
+                        ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                        : isPaid
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-700 border border-slate-200'
+                    }`}
+                  >
+                    {isRefunded
+                      ? (lang === 'bn' ? 'রিফান্ড সম্পন্ন' : 'Refunded')
+                      : isRefundPending
+                      ? (lang === 'bn' ? 'রিফান্ড প্রক্রিয়াধীন' : 'Refund Pending')
+                      : isPaid
+                      ? (lang === 'bn' ? 'পরিশোধিত' : 'Paid')
+                      : (lang === 'bn' ? 'বকেয়া / ক্যাশ' : 'Unpaid / COD')}
+                  </span>
+                </div>
+
+                <div className="space-y-2.5 text-xs bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">{lang === 'bn' ? 'পেমেন্ট মেথড:' : 'Method:'}</span>
+                    <span className="font-bold text-slate-900 uppercase">{liveTx.paymentMethod || 'cash'}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">{lang === 'bn' ? 'তারিখ ও সময়:' : 'Date:'}</span>
+                    <span className="font-semibold text-slate-800">
+                      {new Date(liveTx.paymentSubmittedAt || liveTx.createdAt || Date.now()).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}
+                    </span>
+                  </div>
+                  {liveTx.paymentSenderNumber && (
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">{lang === 'bn' ? 'প্রেরক নম্বর:' : 'Sender Number:'}</span>
+                      <span className="font-mono font-bold text-slate-900">{liveTx.paymentSenderNumber}</span>
+                    </div>
+                  )}
+                  {(liveTx.paymentTrxId || liveTx.trxId) && (
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">TrxID:</span>
+                      <span className="font-mono font-black text-brand-blue">{liveTx.paymentTrxId || liveTx.trxId}</span>
+                    </div>
+                  )}
+                  {(liveTx.refundAmount || liveTx.refundReason) && (
+                    <div className="pt-2 border-t border-slate-200 space-y-1">
+                      {liveTx.refundAmount > 0 && (
+                        <div className="flex justify-between gap-2 text-violet-700 font-bold">
+                          <span>{lang === 'bn' ? 'রিফান্ড পরিমাণ:' : 'Refund Amount:'}</span>
+                          <span>৳{liveTx.refundAmount}</span>
+                        </div>
+                      )}
+                      {liveTx.refundReason && (
+                        <p className="text-[11px] text-slate-600">
+                          <strong>{lang === 'bn' ? 'কারণ:' : 'Reason:'}</strong> {liveTx.refundReason}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {liveTx.paymentScreenshot && (
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-600 block">
+                      {lang === 'bn' ? 'পেমেন্ট স্ক্রিনশট প্রমাণ:' : 'Payment Proof Screenshot:'}
+                    </span>
+                    <img
+                      src={liveTx.paymentScreenshot}
+                      alt="Payment proof"
+                      className="w-full max-h-56 object-contain rounded-2xl border border-slate-200 bg-slate-50"
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedTxModal(null)}
+                  className="w-full py-2.5 rounded-xl bg-[#062E5D] hover:bg-[#0B4F9E] text-white font-bold text-xs transition-colors"
+                >
+                  {lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
+                </button>
+              </div>
+            </div>
           );
         })()}
 

@@ -70,6 +70,11 @@ export const DEFAULT_SITE_HEADINGS = {
   emergencyTitle: 'হঠাৎ জরুরি প্রয়োজনে এক কলেই সমাধান',
   emergencySubtitle: 'মধ্যরাতে জরুরি ওষুধ, রোডসাইড হেল্প বা ইলেকট্রিক সমস্যায় যেকোনো সময় কল করুন।',
   hotline: '01869544724',
+  whatsapp: BRAND_INFO.whatsapp,
+  email: BRAND_INFO.email,
+  bkash: BRAND_INFO.bkash,
+  nagad: BRAND_INFO.nagad,
+  rocket: BRAND_INFO.rocket,
   promoBanner: '🎉 নতুন গ্রাহকদের জন্য প্রথম অর্ডারে ৫০ টাকা ছাড়! প্রমো কোড: ONECALL50',
 };
 
@@ -124,7 +129,12 @@ export function ServiceProvider({ children }) {
       } catch (e) {}
       return ALL_SERVICES;
     }
-    return loaded;
+    return Array.isArray(loaded)
+      ? loaded.map((s) => {
+          const base = ALL_SERVICES.find((a) => a.id === s.id);
+          return base ? { ...base, ...s, vehicleImage: s.vehicleImage || base.vehicleImage } : s;
+        })
+      : ALL_SERVICES;
   });
   const [bookings, setBookings] = useState(() => loadStorage('bookings', INITIAL_BOOKINGS));
   const [staff, setStaff] = useState(() => {
@@ -169,6 +179,11 @@ export function ServiceProvider({ children }) {
     return {
       ...BRAND_INFO,
       hotline: saved.hotline || BRAND_INFO.hotline,
+      whatsapp: saved.whatsapp || BRAND_INFO.whatsapp,
+      email: saved.email || BRAND_INFO.email,
+      bkash: saved.bkash || BRAND_INFO.bkash,
+      nagad: saved.nagad || saved.bkash || BRAND_INFO.nagad,
+      rocket: saved.rocket || saved.bkash || BRAND_INFO.rocket,
       promoBanner: saved.promoBanner || BRAND_INFO.promoBanner,
     };
   });
@@ -191,9 +206,14 @@ export function ServiceProvider({ children }) {
     setBrandInfo((prevB) => ({
       ...prevB,
       hotline: newHeadings.hotline || prevB.hotline,
+      whatsapp: newHeadings.whatsapp || prevB.whatsapp,
+      email: newHeadings.email || prevB.email,
+      bkash: newHeadings.bkash || prevB.bkash,
+      nagad: newHeadings.nagad || prevB.nagad,
+      rocket: newHeadings.rocket || prevB.rocket,
       promoBanner: newHeadings.promoBanner || prevB.promoBanner,
     }));
-    addToast('হেডিং ও সাইট কনটেন্ট সফলভাবে আপডেট করা হয়েছে!', 'success');
+    addToast('হেডিং ও যোগাযোগ/পেমেন্ট সেটিংস সফলভাবে আপডেট করা হয়েছে!', 'success');
   };
   const [customerUser, setCustomerUser] = useState(() => {
     const loaded = loadStorage('customer_user', null);
@@ -408,6 +428,14 @@ export function ServiceProvider({ children }) {
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const [bookingPrefill, setBookingPrefill] = useState(null);
+  const [accountingMeta, setAccountingMeta] = useState(() =>
+    loadStorage('accounting_meta', {
+      lastActiveMonth: new Date().toISOString().slice(0, 7),
+      lastPdfDownloadedMonth: '',
+      lastCleanedAt: '',
+    })
+  );
   const [toasts, setToasts] = useState([]);
 
   // Toast Helper
@@ -508,7 +536,14 @@ export function ServiceProvider({ children }) {
     // Live Snapshot: Services Catalog
     const unsubServices = subscribeToCollection('services', (liveServices) => {
       if (Array.isArray(liveServices) && liveServices.length > 0) {
-        setServices(liveServices);
+        setServices(
+          liveServices.map((s) => {
+            const base = ALL_SERVICES.find((a) => a.id === s.id);
+            return base
+              ? { ...base, ...s, vehicleImage: s.vehicleImage || base.vehicleImage }
+              : s;
+          })
+        );
       }
     });
 
@@ -581,6 +616,10 @@ export function ServiceProvider({ children }) {
 
     const unsubSiteConfig = subscribeToCollection('site_config', (docs) => {
       if (!Array.isArray(docs)) return;
+      const metaDoc = docs.find((d) => d.id === 'accounting_meta');
+      if (metaDoc) {
+        setAccountingMeta((prev) => ({ ...prev, ...metaDoc }));
+      }
       const headingsDoc = docs.find((d) => d.id === 'headings');
       if (headingsDoc) {
         const cleanHeadings = { ...DEFAULT_SITE_HEADINGS, ...headingsDoc };
@@ -589,6 +628,11 @@ export function ServiceProvider({ children }) {
         setBrandInfo((prevB) => ({
           ...prevB,
           hotline: cleanHeadings.hotline || prevB.hotline,
+          whatsapp: cleanHeadings.whatsapp || prevB.whatsapp,
+          email: cleanHeadings.email || prevB.email,
+          bkash: cleanHeadings.bkash || prevB.bkash,
+          nagad: cleanHeadings.nagad || cleanHeadings.bkash || prevB.nagad,
+          rocket: cleanHeadings.rocket || cleanHeadings.bkash || prevB.rocket,
           promoBanner: cleanHeadings.promoBanner || prevB.promoBanner,
         }));
       }
@@ -789,14 +833,19 @@ export function ServiceProvider({ children }) {
   }, [services]);
 
   // Modal controls
-  const openBookingModal = (service = null) => {
+  const openBookingModal = (service = null, prefill = null) => {
     setActiveBookingService(service);
+    setBookingPrefill(prefill);
+    if (prefill?.area) {
+      setSelectedArea(prefill.area);
+    }
     setIsBookingModalOpen(true);
   };
 
   const closeBookingModal = () => {
     setIsBookingModalOpen(false);
     setActiveBookingService(null);
+    setBookingPrefill(null);
   };
 
   const openCustomModal = () => setIsCustomModalOpen(true);
@@ -1420,23 +1469,106 @@ export function ServiceProvider({ children }) {
     return newBooking;
   };
 
-  // Update Booking Status
+  // Update Booking Status (Enforces 1-Way Flow + Done Lock & Staff Earnings/Job Sync)
   const updateBookingStatus = (bookingId, status, extraData = {}) => {
     const targetBooking = bookings.find((b) => b.id === bookingId);
-    const patch = { status, ...extraData };
+    if (!targetBooking) return false;
+
+    const currentStatus = targetBooking.status || 'pending';
+    const isLocked = currentStatus === 'completed' || Boolean(targetBooking.isStatusLocked);
+    if (isLocked) {
+      // Allow adding review metadata on an already-completed order without unlocking status
+      if (status === 'completed' && extraData && Object.keys(extraData).length > 0 && extraData.reviewed !== undefined) {
+        setBookings((prev) =>
+          prev.map((b) => (b.id === bookingId ? { ...b, ...extraData } : b))
+        );
+        syncDocument('bookings', bookingId, extraData);
+        return true;
+      }
+      addToast(
+        lang === 'bn'
+          ? `অর্ডার #${bookingId} ইতিমধ্যে সম্পন্ন ও লকড — আর পরিবর্তন করা যাবে না।`
+          : `Order #${bookingId} is completed & locked and cannot be changed.`,
+        'warning'
+      );
+      return false;
+    }
+
+    const stageRank = { pending: 0, assigned: 1, in_progress: 2, completed: 3 };
+    // Prevent rolling backward once rider/staff has accepted/started the job
+    if (status === 'cancelled' && (currentStatus === 'in_progress' || currentStatus === 'completed')) {
+      addToast(
+        lang === 'bn'
+          ? 'স্টাফ কাজ শুরু করার পর অর্ডার বাতিল করা যাবে না।'
+          : 'Cannot cancel once staff has started work.',
+        'warning'
+      );
+      return false;
+    }
+    if (
+      status !== 'cancelled' &&
+      stageRank[status] !== undefined &&
+      stageRank[currentStatus] !== undefined &&
+      stageRank[status] < stageRank[currentStatus]
+    ) {
+      addToast(
+        lang === 'bn'
+          ? 'স্টাফ কাজ গ্রহণ করার পর পূর্বের ধাপে ফেরানো যাবে না।'
+          : 'Cannot revert booking status backward once accepted by staff.',
+        'warning'
+      );
+      return false;
+    }
+
+    const isCompletingNow = status === 'completed';
+    const staffIdToCredit = extraData.completedByStaffId || targetBooking.assignedStaffId || null;
+    const staffShare = Math.round((Number(targetBooking.total) || 0) * 0.7);
+    const shouldCreditStaff = isCompletingNow && Boolean(staffIdToCredit) && !targetBooking.staffCredited;
+
+    const patch = {
+      status,
+      ...extraData,
+      ...(isCompletingNow
+        ? {
+            isStatusLocked: true,
+            completedAt: new Date().toISOString(),
+            completedByStaffId: staffIdToCredit,
+            ...(shouldCreditStaff ? { staffCredited: true, staffCommissionAmount: staffShare } : {}),
+          }
+        : {}),
+    };
+
     setBookings((prev) =>
       prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
     );
-
-    // Sync to Cloud
     syncDocument('bookings', bookingId, patch);
+
+    // Sync Staff completedJobs + totalEarnings to Staff Dashboard & Firestore
+    if (shouldCreditStaff) {
+      const targetStaff = staff.find((s) => s.id === staffIdToCredit);
+      if (targetStaff) {
+        const nextJobs = (Number(targetStaff.completedJobs) || 0) + 1;
+        const nextEarnings = (Number(targetStaff.totalEarnings) || 0) + staffShare;
+        setStaff((prev) =>
+          prev.map((s) =>
+            s.id === staffIdToCredit
+              ? { ...s, completedJobs: nextJobs, totalEarnings: nextEarnings }
+              : s
+          )
+        );
+        syncDocument('staff', staffIdToCredit, {
+          completedJobs: nextJobs,
+          totalEarnings: nextEarnings,
+        });
+      }
+    }
 
     const targetRoleLabels = getServiceRoleLabels(targetBooking, 'bn', services);
     const statusBangla = {
       pending: 'অপেক্ষমাণ',
       assigned: targetRoleLabels.assignedLabelBn,
       in_progress: targetRoleLabels.inProgressLabelBn,
-      completed: targetRoleLabels.isDelivery ? 'ডেলিভারি সম্পন্ন' : 'সম্পন্ন',
+      completed: targetRoleLabels.isDelivery ? 'ডেলিভারি সম্পন্ন (লকড)' : 'কাজ সম্পন্ন (লকড)',
       cancelled: 'বাতিল',
     };
 
@@ -1445,14 +1577,31 @@ export function ServiceProvider({ children }) {
         targetRole: 'user',
         targetPhone: targetBooking.customerPhone,
         bookingId,
-        title: `📦 অর্ডার আপডেট (#${bookingId})`,
-        message: `আপনার সার্ভিস স্ট্যাটাস এখন: ${statusBangla[status] || status}`,
+        title: isCompletingNow
+          ? `✅ কাজ সম্পন্ন হয়েছে (#${bookingId})`
+          : `📦 অর্ডার আপডেট (#${bookingId})`,
+        message: isCompletingNow
+          ? `আপনার "${targetBooking.serviceName}" অর্ডারটি সম্পন্ন হয়েছে! প্রোফাইল থেকে সার্ভিস ও কর্মীর রেটিং দিন।`
+          : `আপনার সার্ভিস স্ট্যাটাস এখন: ${statusBangla[status] || status}`,
         type: 'order',
         silent: true,
       });
     }
 
-    addToast(`বুকিং #${bookingId} স্ট্যাটাস পরিবর্তন: ${statusBangla[status] || status}`, 'info');
+    if (isCompletingNow) {
+      sendNotification({
+        targetRole: 'admin',
+        bookingId,
+        route: '/ocs-hq-portal-2026',
+        title: `🔒 অর্ডার সম্পন্ন ও লকড (#${bookingId})`,
+        message: `${targetBooking.assignedStaffDetails?.name || 'স্টাফ'} কাজটি সম্পন্ন করেছেন (বিল ৳${targetBooking.total || 0})।`,
+        type: 'order',
+        silent: true,
+      });
+    }
+
+    addToast(`বুকিং #${bookingId} স্ট্যাটাস: ${statusBangla[status] || status}`, 'success');
+    return true;
   };
 
   // Assign Staff & Approve for Customer (A-B-C Workflow Policy — User sees Staff Details only after Admin Approval)
@@ -1460,6 +1609,10 @@ export function ServiceProvider({ children }) {
     const assignedMember = staff.find((s) => s.id === staffId);
     if (!assignedMember) return;
     const targetBooking = bookings.find((b) => b.id === bookingId);
+    if (targetBooking?.status === 'completed' || targetBooking?.isStatusLocked) {
+      addToast('এই কাজটি ইতিমধ্যে সম্পন্ন ও লকড — নতুন স্টাফ নির্ধারণ করা যাবে না।', 'warning');
+      return;
+    }
 
     const arrivalTime = customEta || assignedMember.estimatedArrival || '২০ - ৩০ মিনিট';
 
@@ -1613,7 +1766,16 @@ export function ServiceProvider({ children }) {
   };
 
   const assignStaff = (bookingId, staffId, customEta = null) => {
+    const targetBooking = bookings.find((b) => b.id === bookingId);
+    if (targetBooking?.status === 'completed' || targetBooking?.isStatusLocked) {
+      addToast('এই অর্ডারটি সম্পন্ন ও লকড — আর পরিবর্তন করা যাবে না।', 'warning');
+      return;
+    }
     if (!staffId) {
+      if (targetBooking?.status === 'in_progress') {
+        addToast('স্টাফ কাজ শুরু করে দিয়েছেন — এখন অ্যাসাইনমেন্ট বাতিল করা যাবে না।', 'warning');
+        return;
+      }
       const patch = {
         assignedStaffId: null,
         assignedStaffDetails: null,
@@ -1706,6 +1868,56 @@ export function ServiceProvider({ children }) {
       });
     }
     addToast(`অর্ডার #${bookingId} এর পেমেন্ট কনফার্ম করা হয়েছে! গ্রাহকের কাছে নোটিফিকেশন পাঠানো হয়েছে।`, 'success');
+  };
+
+  // Wallet Refund Request (Customer) & Refund Process (Admin)
+  const requestBookingRefund = (bookingId, reason = '') => {
+    const target = bookings.find((b) => b.id === bookingId);
+    if (!target) return;
+    const patch = {
+      refundStatus: 'requested',
+      refundRequestedAt: new Date().toISOString(),
+      refundReason: reason.trim() || 'অর্ডার বাতিলজনিত রিফান্ড অনুরোধ',
+    };
+    setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b)));
+    syncDocument('bookings', bookingId, patch);
+    sendNotification({
+      targetRole: 'admin',
+      bookingId,
+      route: '/ocs-hq-portal-2026',
+      title: `💸 রিফান্ড অনুরোধ (#${bookingId})`,
+      message: `${target.customerName || 'গ্রাহক'} ৳${target.total || 0} রিফান্ডের আবেদন করেছেন।`,
+      type: 'order',
+      silent: true,
+    });
+    addToast(`অর্ডার #${bookingId}-এর রিফান্ড আবেদন জমা হয়েছে!`, 'success');
+  };
+
+  const processBookingRefund = (bookingId, amountOverride = null) => {
+    const target = bookings.find((b) => b.id === bookingId);
+    if (!target) return;
+    const refundAmt = Number(amountOverride ?? target.total ?? 0);
+    const patch = {
+      paymentStatus: 'refunded',
+      refundStatus: 'refunded',
+      refundAmount: refundAmt,
+      refundedAt: new Date().toISOString(),
+    };
+    setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b)));
+    syncDocument('bookings', bookingId, patch);
+    if (target.customerPhone) {
+      sendNotification({
+        targetRole: 'user',
+        targetPhone: target.customerPhone,
+        bookingId,
+        route: '/account?tab=wallet',
+        title: `💰 রিফান্ড সম্পন্ন (৳${refundAmt})`,
+        message: `অর্ডার #${bookingId}-এর ৳${refundAmt} টাকা আপনার ওয়ালেট/অ্যাকাউন্টে রিফান্ড করা হয়েছে।`,
+        type: 'order',
+        silent: true,
+      });
+    }
+    addToast(`অর্ডার #${bookingId}-এ ৳${refundAmt} রিফান্ড সম্পন্ন হয়েছে!`, 'success');
   };
 
   // Add Custom Request
@@ -2160,9 +2372,11 @@ export function ServiceProvider({ children }) {
   // REVIEWS & RATINGS (MAXIMUM 3 REVIEWS STRICT FIFO ARCHITECTURE)
   // -------------------------------------------------------------
 
-  // Client/User posts a review -> enters pending approval queue
+  // Client/User posts a review -> updates BOTH Service & Staff rating cleanly + enters testimonial queue
   const submitCustomerReview = (reviewData) => {
     const newId = `prev-${Date.now()}`;
+    const ratingNum = Math.min(5, Math.max(1, Number(reviewData.rating) || 5));
+    const staffRatingNum = Math.min(5, Math.max(1, Number(reviewData.staffRating || ratingNum) || 5));
     const newPending = {
       id: newId,
       bookingId: reviewData.bookingId || null,
@@ -2170,7 +2384,11 @@ export function ServiceProvider({ children }) {
       customerPhone: reviewData.customerPhone || customerUser?.phone || '',
       area: reviewData.area || customerUser?.area || 'kolatoli',
       serviceName: reviewData.serviceName || 'ওয়ান কল সার্ভিস',
-      rating: Number(reviewData.rating) || 5,
+      serviceId: reviewData.serviceId || null,
+      staffId: reviewData.staffId || null,
+      staffName: reviewData.staffName || null,
+      rating: ratingNum,
+      staffRating: staffRatingNum,
       comment: reviewData.comment || '',
       date: new Date().toISOString().split('T')[0],
       status: 'pending',
@@ -2180,12 +2398,60 @@ export function ServiceProvider({ children }) {
     setPendingReviews((prev) => [newPending, ...prev]);
     syncDocument('pendingReviews', newId, newPending);
 
+    // Update Service average rating & reviewCount in real time
+    if (reviewData.serviceId) {
+      const srv = services.find((s) => s.id === reviewData.serviceId);
+      if (srv) {
+        const prevCount = Number(srv.reviewCount) || 20;
+        const prevAvg = Number(srv.rating) || 4.8;
+        const nextCount = prevCount + 1;
+        const nextAvg = Number(((prevAvg * prevCount + ratingNum) / nextCount).toFixed(1));
+        setServices((prev) =>
+          prev.map((s) =>
+            s.id === srv.id ? { ...s, rating: nextAvg, reviewCount: nextCount } : s
+          )
+        );
+        syncDocument('services', srv.id, { rating: nextAvg, reviewCount: nextCount });
+      }
+    }
+
+    // Update Staff average rating & reviewCount in real time
+    if (reviewData.staffId) {
+      const st = staff.find((m) => m.id === reviewData.staffId);
+      if (st) {
+        const prevCount = Number(st.ratingCount) || Math.max(1, Number(st.completedJobs) || 1);
+        const prevAvg = Number(st.rating) || 4.9;
+        const nextCount = prevCount + 1;
+        const nextAvg = Number(((prevAvg * prevCount + staffRatingNum) / nextCount).toFixed(1));
+        setStaff((prev) =>
+          prev.map((m) =>
+            m.id === st.id ? { ...m, rating: nextAvg, ratingCount: nextCount } : m
+          )
+        );
+        syncDocument('staff', st.id, { rating: nextAvg, ratingCount: nextCount });
+      }
+    }
+
     if (reviewData.bookingId) {
-      updateBookingStatus(reviewData.bookingId, 'completed', { reviewed: true });
+      const targetBk = bookings.find((b) => b.id === reviewData.bookingId);
+      const patch = {
+        reviewed: true,
+        customerRatingGiven: ratingNum,
+        staffRatingGiven: staffRatingNum,
+        customerReviewComment: reviewData.comment || '',
+      };
+      if (targetBk && targetBk.status !== 'completed') {
+        updateBookingStatus(reviewData.bookingId, 'completed', patch);
+      } else {
+        setBookings((prev) =>
+          prev.map((b) => (b.id === reviewData.bookingId ? { ...b, ...patch } : b))
+        );
+        syncDocument('bookings', reviewData.bookingId, patch);
+      }
     }
 
     addToast(
-      'আপনার মূল্যবান রিভিউ জমা হয়েছে! অ্যাডমিন অনুমোদনের পর তা ওয়েবসাইটে প্রদর্শিত হবে।',
+      'আপনার সার্ভিস ও কর্মী রেটিং সফলভাবে সংরক্ষিত হয়েছে! ধন্যবাদ।',
       'success'
     );
     return newPending;
@@ -2266,6 +2532,100 @@ export function ServiceProvider({ children }) {
     }
   };
 
+  const markMonthlyPdfDownloaded = (monthKey = new Date().toISOString().slice(0, 7)) => {
+    const nextMeta = { ...accountingMeta, lastPdfDownloadedMonth: monthKey };
+    setAccountingMeta(nextMeta);
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'accounting_meta', JSON.stringify(nextMeta));
+    } catch {}
+    syncDocument('site_config', 'accounting_meta', nextMeta);
+  };
+
+  // Monthly 1st-of-month Auto-Cleanup: removes previous month(s) bookings/customRequests/old notifications
+  // from both Dashboard & Firestore Database while preserving Services, Staff, Users, Coupons & Settings
+  const purgePreviousMonthRecords = async ({ manual = false } = {}) => {
+    const currentMonthKey = new Date().toISOString().slice(0, 7);
+    const oldBookings = bookings.filter((b) => {
+      const m = String(b?.createdAt || '').slice(0, 7);
+      return m && m < currentMonthKey;
+    });
+    const oldRequests = customRequests.filter((r) => {
+      const m = String(r?.createdAt || '').slice(0, 7);
+      return m && m < currentMonthKey;
+    });
+    const oldNotifications = notifications.filter((n) => {
+      const m = String(n?.createdAt || '').slice(0, 7);
+      return m && m < currentMonthKey && !String(n.id || '').startsWith('NTF-UPD-');
+    });
+
+    if (oldBookings.length > 0) {
+      const rmIds = new Set(oldBookings.map((b) => b.id));
+      setBookings((prev) => prev.filter((b) => !rmIds.has(b.id)));
+      for (const b of oldBookings) {
+        await removeDocument('bookings', b.id);
+      }
+    }
+    if (oldRequests.length > 0) {
+      const rmIds = new Set(oldRequests.map((r) => r.id));
+      setCustomRequests((prev) => prev.filter((r) => !rmIds.has(r.id)));
+      for (const r of oldRequests) {
+        await removeDocument('customRequests', r.id);
+      }
+    }
+    if (oldNotifications.length > 0) {
+      const rmIds = new Set(oldNotifications.map((n) => n.id));
+      setNotifications((prev) => prev.filter((n) => !rmIds.has(n.id)));
+      for (const n of oldNotifications) {
+        await removeDocument('notifications', n.id);
+      }
+    }
+
+    const nextMeta = {
+      ...accountingMeta,
+      lastActiveMonth: currentMonthKey,
+      lastCleanedAt: new Date().toISOString(),
+    };
+    setAccountingMeta(nextMeta);
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'accounting_meta', JSON.stringify(nextMeta));
+    } catch {}
+    syncDocument('site_config', 'accounting_meta', nextMeta);
+
+    const totalCleaned = oldBookings.length + oldRequests.length;
+    if (manual || totalCleaned > 0) {
+      addToast(
+        totalCleaned > 0
+          ? `নতুন মাসের অটো-ক্লিন: আগের মাসের ${totalCleaned}টি পুরোনো রেকর্ড ডাটাবেজ ও ড্যাশবোর্ড থেকে পরিষ্কার করা হয়েছে।`
+          : 'ডাটাবেজ ইতিমধ্যেই চলতি মাসের জন্য পরিষ্কার আছে!',
+        'info'
+      );
+    }
+    return totalCleaned;
+  };
+
+  // Auto-run monthly cleanup automatically whenever a new month starts (1st date onwards)
+  const autoCleanRanForMonthRef = useRef('');
+  useEffect(() => {
+    const currentMonthKey = new Date().toISOString().slice(0, 7);
+    if (autoCleanRanForMonthRef.current === currentMonthKey) return;
+    const hasPreviousMonthData =
+      bookings.some((b) => {
+        const m = String(b?.createdAt || '').slice(0, 7);
+        return m && m < currentMonthKey;
+      }) ||
+      customRequests.some((r) => {
+        const m = String(r?.createdAt || '').slice(0, 7);
+        return m && m < currentMonthKey;
+      });
+    if (
+      (accountingMeta?.lastActiveMonth && accountingMeta.lastActiveMonth < currentMonthKey) ||
+      hasPreviousMonthData
+    ) {
+      autoCleanRanForMonthRef.current = currentMonthKey;
+      purgePreviousMonthRecords({ manual: false });
+    }
+  }, [accountingMeta?.lastActiveMonth, bookings.length, customRequests.length]);
+
   // Reset to initial demo data
   const resetToDemo = () => {
     setServices(ALL_SERVICES);
@@ -2335,6 +2695,7 @@ export function ServiceProvider({ children }) {
         searchQuery,
         setSearchQuery,
         activeBookingService,
+        bookingPrefill,
         isBookingModalOpen,
         openBookingModal,
         closeBookingModal,
@@ -2389,6 +2750,11 @@ export function ServiceProvider({ children }) {
         normalizePhoneKey,
         updateBookingEta,
         confirmPayment,
+        requestBookingRefund,
+        processBookingRefund,
+        accountingMeta,
+        markMonthlyPdfDownloaded,
+        purgePreviousMonthRecords,
         addCustomRequest,
         updateCustomRequestStatus,
         addService,

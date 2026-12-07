@@ -11,7 +11,8 @@
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_onecall",
-      "iconColor": "#0284C7"
+      "iconColor": "#0284C7",
+      "sound": "onecall_alert.wav"
     }
   }
 }

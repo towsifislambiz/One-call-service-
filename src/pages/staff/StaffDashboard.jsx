@@ -759,22 +759,29 @@ export default function StaffDashboard() {
   const completedJobs = myJobs.filter((b) => b.status === 'completed');
   const newJobAlerts = myJobs.filter((b) => b.status === 'assigned');
   const availableUnassignedJobs = bookings.filter((b) => !b.assignedStaffId && b.status === 'pending');
-  const totalEarned = completedJobs.reduce((sum, b) => sum + (b.total ? b.total * 0.7 : 0), 0);
+  const computedCompletedEarned = completedJobs.reduce((sum, b) => sum + (b.total ? b.total * 0.7 : 0), 0);
+  const totalEarned = Math.max(Number(currentStaff.totalEarnings || 0), computedCompletedEarned);
+  const totalCompletedCount = Math.max(Number(currentStaff.completedJobs || 0), completedJobs.length);
   const isAvailable = currentStaff.status !== 'busy' && currentStaff.status !== 'offduty';
 
   const handleStatusChange = (bookingId, nextStatus) => {
     const job = bookings.find((b) => b.id === bookingId);
-    updateBookingStatus(bookingId, nextStatus, {
-      paymentStatus: nextStatus === 'completed' ? 'paid' : 'unpaid',
+    if (!job || job.status === 'completed' || job.isStatusLocked) {
+      addToast('এই কাজটি ইতিমধ্যেই সম্পন্ন ও লক করা হয়েছে — স্ট্যাটাস পরিবর্তন করা যাবে না।', 'warning');
+      return;
+    }
+    const ok = updateBookingStatus(bookingId, nextStatus, {
+      paymentStatus: nextStatus === 'completed' ? 'paid' : job.paymentStatus || 'unpaid',
     });
+    if (!ok) return;
 
     if (nextStatus === 'in_progress') {
       sendNotification({
         targetRole: 'admin',
         bookingId,
         route: '/ocs-hq-portal-2026',
-        title: `✅ স্টাফ কাজ কনফার্ম করেছেন (#${bookingId})`,
-        message: `${currentStaff.name} (${currentStaff.phone}) "${job?.serviceName || 'সার্ভিস'}" অর্ডারটি গ্রহণ করে রওনা দিয়েছেন।`,
+        title: `✅ স্টাফ কাজ গ্রহণ ও শুরু করেছেন (#${bookingId})`,
+        message: `${currentStaff.name} (${currentStaff.phone}) "${job?.serviceName || 'সার্ভিস'}" অর্ডারটি গ্রহণ করে কাজ শুরু করেছেন।`,
         type: 'staff_alert',
         silent: true,
       });
@@ -790,12 +797,22 @@ export default function StaffDashboard() {
           silent: true,
         });
       }
-      addToast('কাজটি কনফার্ম করা হয়েছে! অ্যাডমিন ও গ্রাহককে নোটিফিকেশন পাঠানো হয়েছে।', 'success');
+      addToast('কাজটি গ্রহণ ও শুরু করা হয়েছে! এখন পূর্বের অবস্থায় ফেরানো যাবে না।', 'success');
     }
 
     if (nextStatus === 'completed') {
+      const earnedShare = Math.round((job.total || 0) * 0.7);
+      sendNotification({
+        targetRole: 'admin',
+        bookingId,
+        route: '/ocs-hq-portal-2026',
+        title: `🔒 কাজ সম্পন্ন ও সাবমিট হয়েছে (#${bookingId})`,
+        message: `${currentStaff.name} কাজটি সম্পন্ন করে সাবমিট করেছেন (মোট বিল ৳${job.total || 0}, স্টাফ আয় ৳${earnedShare})। স্ট্যাটাস স্থায়ীভাবে লক করা হয়েছে।`,
+        type: 'staff_alert',
+      });
+      addToast(`সাবমিট সম্পন্ন! ৳${earnedShare} আপনার ড্যাশবোর্ড আয়ে যুক্ত হয়েছে এবং কাজটি লক করা হয়েছে।`, 'success');
       try {
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.7 } });
+        confetti({ particleCount: 55, spread: 65, origin: { y: 0.7 } });
       } catch {}
     }
   };
@@ -900,7 +917,7 @@ export default function StaffDashboard() {
             </div>
             <div className="bg-white/10 rounded-2xl p-3 text-center border border-white/10">
               <span className="text-[10px] text-sky-200 block">সম্পন্ন কাজ</span>
-              <strong className="text-xl font-black text-emerald-300">{completedJobs.length}</strong>
+              <strong className="text-xl font-black text-emerald-300">{totalCompletedCount}</strong>
             </div>
             <div className="bg-white/10 rounded-2xl p-3 text-center border border-white/10">
               <span className="text-[10px] text-sky-200 block">কমিশন আয় (৭০%)</span>
@@ -1113,7 +1130,7 @@ export default function StaffDashboard() {
                               onClick={() => handleStatusChange(job.id, 'in_progress')}
                               className="px-5 py-2 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white text-xs font-bold shadow flex items-center gap-1"
                             >
-                              <span>কাজ / ডেলিভারি শুরু করেছি</span>
+                              <span>✓ কাজ গ্রহণ করে শুরু করুন</span>
                               <ChevronRight className="w-3.5 h-3.5" />
                             </button>
                           )}
@@ -1121,11 +1138,16 @@ export default function StaffDashboard() {
                             <button
                               type="button"
                               onClick={() => handleStatusChange(job.id, 'completed')}
-                              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow flex items-center gap-1.5"
+                              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-600/20 flex items-center gap-1.5"
                             >
-                              <CheckCircle className="w-3.5 h-3.5" />
-                              <span>সম্পন্ন হয়েছে</span>
+                              <CheckCircle className="w-4 h-4" />
+                              <span>✓ কাজ সম্পন্ন হয়েছে — সাবমিট করুন</span>
                             </button>
+                          )}
+                          {job.status === 'completed' && (
+                            <span className="px-4 py-2 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-black inline-flex items-center gap-1.5">
+                              <span>🔒 কাজ সম্পন্ন ও লকড</span>
+                            </span>
                           )}
                         </div>
                       </div>
@@ -1220,13 +1242,13 @@ export default function StaffDashboard() {
                 </span>
                 <h3 className="text-3xl font-black mt-2">৳{Math.round(totalEarned)}</h3>
                 <p className="text-xs text-emerald-100 mt-1">
-                  পেআউট নম্বর: <strong>{currentStaff.payoutNumber || currentStaff.phone}</strong> • সম্পন্ন কাজ: {completedJobs.length}টি
+                  পেআউট নম্বর: <strong>{currentStaff.payoutNumber || currentStaff.phone}</strong> • সম্পন্ন কাজ: {totalCompletedCount}টি
                 </p>
               </div>
               <div className="bg-white/15 rounded-2xl p-3.5 text-xs space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <Award className="w-4 h-4 text-amber-300" />
-                  <span>গড় রেটিং: ★ {currentStaff.rating || 5.0}</span>
+                  <span>গড় রেটিং: ★ {currentStaff.rating || 5.0} ({currentStaff.ratingCount || 0} রিভিউ)</span>
                 </div>
                 <p className="text-[11px] text-emerald-100">১০০% NID ভেরিফাইড পার্টনার</p>
               </div>

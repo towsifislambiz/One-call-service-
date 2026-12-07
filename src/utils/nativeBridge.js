@@ -20,6 +20,62 @@ export async function configureNativeStatusBar() {
   } catch {}
 }
 
+let channelReady = false;
+let audioCtxRef = null;
+
+/**
+ * Plays a clear three-note notification chime inside active app/website tabs
+ * so incoming alerts ring immediately even when OS suppresses foreground channel audio.
+ */
+export function playInAppAlertChime() {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!audioCtxRef) audioCtxRef = new AudioCtx();
+    if (audioCtxRef.state === 'suspended') {
+      audioCtxRef.resume().catch(() => {});
+    }
+    const now = audioCtxRef.currentTime;
+    const notes = [
+      { freq: 1046.5, start: 0, dur: 0.16 },
+      { freq: 1318.51, start: 0.11, dur: 0.18 },
+      { freq: 1567.98, start: 0.22, dur: 0.34 },
+    ];
+    notes.forEach(({ freq, start, dur }) => {
+      const osc = audioCtxRef.createOscillator();
+      const gain = audioCtxRef.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + start);
+      gain.gain.setValueAtTime(0.001, now + start);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      osc.connect(gain);
+      gain.connect(audioCtxRef.destination);
+      osc.start(now + start);
+      osc.stop(now + start + dur + 0.02);
+    });
+  } catch {}
+}
+
+export async function ensureNativeNotificationChannel() {
+  if (!isNative() || channelReady) return;
+  channelReady = true;
+  try {
+    await LocalNotifications.createChannel({
+      id: 'onecall_messenger_alerts_v3',
+      name: 'One Call Alert Chimes',
+      description: 'নতুন অর্ডার, স্টাফ অ্যাসাইন ও গুরুত্বপূর্ণ অ্যালার্ট',
+      importance: 5,
+      visibility: 1,
+      sound: 'onecall_alert.wav',
+      vibration: true,
+      lights: true,
+      lightColor: '#0284C7',
+    });
+  } catch {}
+}
+
 export async function requestNativeNotificationPermission() {
   if (isNative()) {
     try {
@@ -27,6 +83,7 @@ export async function requestNativeNotificationPermission() {
       if (perm?.display !== 'granted') {
         await LocalNotifications.requestPermissions();
       }
+      await ensureNativeNotificationChannel();
     } catch {}
   } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
     try {
@@ -80,8 +137,12 @@ export async function triggerNativePopupNotification({
       .reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 7)
   ) % 1000000 + 2000;
 
+  // Play foreground audio chime across both Web & Native WebView
+  playInAppAlertChime();
+
   if (isNative()) {
     try {
+      await ensureNativeNotificationChannel();
       await LocalNotifications.schedule({
         notifications: [
           {
@@ -90,7 +151,8 @@ export async function triggerNativePopupNotification({
             body: message,
             smallIcon: 'ic_stat_onecall',
             iconColor: '#0284C7',
-            channelId: 'onecall_messenger_alerts_v2',
+            channelId: 'onecall_messenger_alerts_v3',
+            sound: 'onecall_alert.wav',
             extra: { route },
             schedule: { at: new Date(Date.now() + 100) },
           },

@@ -346,19 +346,32 @@ export default function BookingTrackingPage() {
                             💼 {lang === 'bn' ? 'অভিজ্ঞতা:' : 'Exp:'} <strong>{assignedStaff.experience || '৪+ বছর'}</strong>
                           </span>
                           <span className="text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                            ★ {assignedStaff.rating || 4.9}
+                            ★ {assignedStaff.rating || 4.9} ({assignedStaff.ratingCount || 12}+)
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <a
-                      href={`tel:${assignedStaff.phone}`}
-                      className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all active:scale-95 shrink-0"
-                    >
-                      <Phone className="w-4 h-4" />
-                      <span>{lang === 'bn' ? `সরাসরি কল দিন (${assignedStaff.phone})` : `Call Directly (${assignedStaff.phone})`}</span>
-                    </a>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                      {(currentBooking.locationUrl || (currentBooking.customerLat && currentBooking.customerLng)) && (
+                        <a
+                          href={currentBooking.locationUrl || `https://www.google.com/maps?q=${currentBooking.customerLat},${currentBooking.customerLng}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-4 py-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-brand-blue border border-sky-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all shrink-0"
+                        >
+                          <MapPin className="w-4 h-4 text-rose-500" />
+                          <span>{lang === 'bn' ? 'ম্যাপ পিন' : 'Map Pin'}</span>
+                        </a>
+                      )}
+                      <a
+                        href={`tel:${assignedStaff.phone}`}
+                        className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all active:scale-95 shrink-0"
+                      >
+                        <Phone className="w-4 h-4" />
+                        <span>{lang === 'bn' ? `সরাসরি কল দিন (${assignedStaff.phone})` : `Call Directly (${assignedStaff.phone})`}</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
               );

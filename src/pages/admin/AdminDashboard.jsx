@@ -53,6 +53,8 @@ import {
   Send,
   Rocket,
   ExternalLink,
+  Calendar,
+  AlertTriangle,
 } from 'lucide-react';
 
 export default function AdminDashboard() {
@@ -87,6 +89,10 @@ export default function AdminDashboard() {
     rejectOrderStaffClaim,
     updateBookingEta,
     confirmPayment,
+    processBookingRefund,
+    accountingMeta,
+    markMonthlyPdfDownloaded,
+    purgePreviousMonthRecords,
     updateCustomRequestStatus,
     addService,
     updateService,
@@ -271,8 +277,24 @@ export default function AdminDashboard() {
     emergencyTitle: siteHeadings?.emergencyTitle || DEFAULT_SITE_HEADINGS.emergencyTitle,
     emergencySubtitle: siteHeadings?.emergencySubtitle || DEFAULT_SITE_HEADINGS.emergencySubtitle,
     hotline: siteHeadings?.hotline || DEFAULT_SITE_HEADINGS.hotline,
+    whatsapp: siteHeadings?.whatsapp || DEFAULT_SITE_HEADINGS.whatsapp,
+    email: siteHeadings?.email || DEFAULT_SITE_HEADINGS.email,
+    bkash: siteHeadings?.bkash || DEFAULT_SITE_HEADINGS.bkash,
+    nagad: siteHeadings?.nagad || DEFAULT_SITE_HEADINGS.nagad,
+    rocket: siteHeadings?.rocket || DEFAULT_SITE_HEADINGS.rocket,
     promoBanner: siteHeadings?.promoBanner || DEFAULT_SITE_HEADINGS.promoBanner,
   }));
+
+  // Monthly & Daily Ledger State
+  const todayObj = new Date();
+  const currentMonthKey = `${todayObj.getFullYear()}-${String(todayObj.getMonth() + 1).padStart(2, '0')}`;
+  const todayIsoKey = `${currentMonthKey}-${String(todayObj.getDate()).padStart(2, '0')}`;
+  const currentDayOfMonth = todayObj.getDate();
+  const daysInCurrentMonth = new Date(todayObj.getFullYear(), todayObj.getMonth() + 1, 0).getDate();
+  const isLast5DaysOfMonth = currentDayOfMonth >= 25;
+  const isPdfDownloadedThisMonth = accountingMeta?.lastPdfDownloadedMonth === currentMonthKey;
+  const [selectedLedgerDate, setSelectedLedgerDate] = useState(todayIsoKey);
+  const [showMonthlyPdfModal, setShowMonthlyPdfModal] = useState(false);
 
   useEffect(() => {
     if (siteHeadings) {
@@ -316,6 +338,106 @@ export default function AdminDashboard() {
   const totalLiveOrderValue = bookings
     .filter((b) => b.status !== 'cancelled')
     .reduce((sum, b) => sum + (b.total || 0), 0);
+
+  // Extract clean YYYY-MM-DD from any booking (preferring createdAt, then date field)
+  const getBookingDateKey = (b) => {
+    const raw = (b?.date || b?.createdAt || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+    if (b?.createdAt) {
+      const parsed = new Date(b.createdAt);
+      if (!Number.isNaN(parsed.getTime())) {
+        return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+      }
+    }
+    return todayIsoKey;
+  };
+
+  // Current Month Bookings (Live 1-Month Accounting)
+  const monthlyAccountingStats = useMemo(() => {
+    const resolveKey = (b) => {
+      const raw = (b?.date || b?.createdAt || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+      if (b?.createdAt) {
+        const parsed = new Date(b.createdAt);
+        if (!Number.isNaN(parsed.getTime())) {
+          return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+        }
+      }
+      return todayIsoKey;
+    };
+    const monthBookings = bookings.filter((b) => resolveKey(b).startsWith(currentMonthKey));
+    const nonCancelled = monthBookings.filter((b) => b.status !== 'cancelled');
+    const done = monthBookings.filter((b) => b.status === 'completed');
+    const cancelled = monthBookings.filter((b) => b.status === 'cancelled');
+    const refunded = monthBookings.filter((b) => b.paymentStatus === 'refunded' || b.refundStatus === 'refunded');
+
+    const totalGmv = nonCancelled.reduce((s, b) => s + (b.total || 0), 0);
+    const completedIncome = done.reduce((s, b) => s + (b.total || 0), 0);
+    const paidCashOrDigital = nonCancelled
+      .filter((b) => b.paymentStatus === 'paid')
+      .reduce((s, b) => s + (b.total || 0), 0);
+    const dueTotal = nonCancelled
+      .filter((b) => b.paymentStatus !== 'paid' && b.paymentStatus !== 'refunded')
+      .reduce((s, b) => s + (b.total || 0), 0);
+    const staffShare70 = Math.round(completedIncome * 0.7);
+    const companyNet30 = Math.round(completedIncome * 0.3);
+    const refundedAmount = refunded.reduce((s, b) => s + (b.refundAmount || b.total || 0), 0);
+
+    // Group by calendar date in current month (1..daysInCurrentMonth)
+    const dailyMap = {};
+    monthBookings.forEach((b) => {
+      const dk = resolveKey(b);
+      if (!dailyMap[dk]) {
+        dailyMap[dk] = { dateKey: dk, bookings: [], totalValue: 0, completedIncome: 0, count: 0 };
+      }
+      dailyMap[dk].bookings.push(b);
+      dailyMap[dk].count += 1;
+      if (b.status !== 'cancelled') {
+        dailyMap[dk].totalValue += b.total || 0;
+      }
+      if (b.status === 'completed') {
+        dailyMap[dk].completedIncome += b.total || 0;
+      }
+    });
+
+    return {
+      monthBookings,
+      totalCount: monthBookings.length,
+      doneCount: done.length,
+      activeCount: monthBookings.filter((b) => b.status === 'pending' || b.status === 'assigned' || b.status === 'in_progress').length,
+      cancelledCount: cancelled.length,
+      totalGmv,
+      completedIncome,
+      paidCashOrDigital,
+      dueTotal,
+      staffShare70,
+      companyNet30,
+      refundedAmount,
+      dailyMap,
+    };
+  }, [bookings, currentMonthKey, todayIsoKey]);
+
+  const selectedDayLedger = useMemo(() => {
+    const dayData = monthlyAccountingStats.dailyMap[selectedLedgerDate] || {
+      dateKey: selectedLedgerDate,
+      bookings: [],
+      totalValue: 0,
+      completedIncome: 0,
+      count: 0,
+    };
+    const dayOrders = dayData.bookings;
+    const paidDay = dayOrders.filter((b) => b.paymentStatus === 'paid' && b.status !== 'cancelled').reduce((s, b) => s + (b.total || 0), 0);
+    const cashDay = dayOrders.filter((b) => b.paymentMethod === 'cash' && b.status !== 'cancelled').reduce((s, b) => s + (b.total || 0), 0);
+    const digitalDay = dayOrders.filter((b) => b.paymentMethod !== 'cash' && b.status !== 'cancelled').reduce((s, b) => s + (b.total || 0), 0);
+    return {
+      ...dayData,
+      paidDay,
+      cashDay,
+      digitalDay,
+      staffShare70: Math.round(dayData.completedIncome * 0.7),
+      companyNet30: Math.round(dayData.completedIncome * 0.3),
+    };
+  }, [monthlyAccountingStats, selectedLedgerDate]);
 
   // Real-time 7-day Revenue Chart computed directly from actual bookings
   const weeklyRevenueData = useMemo(() => {
@@ -449,6 +571,7 @@ export default function AdminDashboard() {
 
   const NAV_ITEMS = [
     { id: 'overview', label: lang === 'bn' ? 'ওভারভিউ ও রিপোর্ট' : 'Overview & Reports', icon: BarChart3 },
+    { id: 'daily-ledger', label: lang === 'bn' ? 'দৈনিক হিসাব (ক্যালেন্ডার)' : 'Daily Ledger', icon: Calendar },
     { id: 'bookings', label: lang === 'bn' ? 'অর্ডার ও ডিসপ্যাচ' : 'Orders & Dispatch', icon: ClipboardList, count: bookings.length },
     { id: 'custom', label: lang === 'bn' ? 'কাস্টম রিকুয়েস্ট' : 'Custom Requests', icon: Sparkles, count: customRequests.length },
     { id: 'services', label: lang === 'bn' ? 'সার্ভিস ক্যাটালগ' : 'Service Catalog', icon: Layers, count: services.length },
@@ -471,8 +594,8 @@ export default function AdminDashboard() {
     { id: 'marketing', label: lang === 'bn' ? 'কুপন ও মার্কেটিং' : 'Coupons & Promo', icon: Ticket, count: coupons.length },
     { id: 'notifications', label: lang === 'bn' ? 'নোটিফিকেশন ও অ্যালার্ট' : 'Notifications', icon: Bell, count: (notifications || []).length },
     { id: 'app-update', label: lang === 'bn' ? 'অ্যাপ আপডেট কন্ট্রোল' : 'App Update Control', icon: Rocket },
-    { id: 'headings', label: lang === 'bn' ? 'হেডিং ও কনটেন্ট' : 'Headings & Content', icon: Edit },
-    { id: 'reports', label: lang === 'bn' ? 'আয়-ব্যয় অডিট' : 'Audit & Export', icon: FileText },
+    { id: 'headings', label: lang === 'bn' ? 'হেডিং, নম্বর ও সেটিংস' : 'Headings & Contact Settings', icon: Edit },
+    { id: 'reports', label: lang === 'bn' ? 'মাসিক হিসাব ও PDF' : 'Monthly Accounts & PDF', icon: FileText },
   ];
 
   // Explicit Admin Log Out Action (stops admin real-time notifications & locks panel)
@@ -970,6 +1093,54 @@ export default function AdminDashboard() {
 
           {/* Main Dashboard Content Panel */}
           <div className="flex-1 min-w-0 space-y-6">
+            {/* LAST 5 DAYS OF MONTH: MANDATORY PDF DOWNLOAD ALERT BANNER */}
+            {isLast5DaysOfMonth && (
+              <div
+                className={`rounded-3xl p-4 sm:p-5 border-2 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden ${
+                  isPdfDownloadedThisMonth
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                    : 'bg-gradient-to-r from-rose-600 via-red-600 to-orange-600 border-amber-300 text-white animate-fade-in'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                      isPdfDownloadedThisMonth ? 'bg-emerald-600 text-white' : 'bg-white/20 text-amber-200 animate-pulse'
+                    }`}
+                  >
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-sm sm:text-base">
+                      {isPdfDownloadedThisMonth
+                        ? `✓ এই মাসের (${currentMonthKey}) হিসাবের PDF ডাউনলোড সম্পন্ন হয়েছে`
+                        : `⚠️ জরুরি সতর্কতা: মাস শেষ হওয়ার আর মাত্র ${Math.max(1, daysInCurrentMonth - currentDayOfMonth + 1)} দিন বাকি!`}
+                    </h3>
+                    <p className={`text-xs mt-0.5 leading-relaxed ${isPdfDownloadedThisMonth ? 'text-emerald-700' : 'text-rose-100'}`}>
+                      {isPdfDownloadedThisMonth
+                        ? 'আগামী মাসের ১ তারিখে ডেটাবেস হালকা রাখতে এই মাসের অর্ডার ডেটা অটো-ক্লিন হয়ে যাবে। চাইলে আবার PDF ডাউনলোড করতে পারেন।'
+                        : 'দয়া করে মাস শেষ হওয়ার আগেই এই মাসের হিসাবের PDF ডাউনলোড করে সংরক্ষণ করুন — না হলে আগামী মাসের ১ তারিখে ডেটাবেস ক্যাপাসিটি বাঁচাতে সব পুরোনো ডেটা অটোমেটিক ক্লিন হয়ে হারিয়ে যাবে!'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('reports');
+                    setShowMonthlyPdfModal(true);
+                  }}
+                  className={`px-4 py-2.5 rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-1.5 shrink-0 transition-transform active:scale-95 ${
+                    isPdfDownloadedThisMonth
+                      ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
+                      : 'bg-white text-rose-700 hover:bg-amber-50'
+                  }`}
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>{isPdfDownloadedThisMonth ? 'আবার PDF দেখুন' : 'এখনই PDF ডাউনলোড করুন'}</span>
+                </button>
+              </div>
+            )}
+
             {/* TAB: OVERVIEW & ANALYTICS */}
             {activeTab === 'overview' && (
               <div className="space-y-6 animate-fade-in">
@@ -1095,6 +1266,188 @@ export default function AdminDashboard() {
               </div>
             )}
 
+            {/* TAB: DAILY LEDGER (30-DAY CALENDAR VIEW PER DAY) */}
+            {activeTab === 'daily-ledger' && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                    <div>
+                      <h2 className="text-lg font-black text-[#062E5D] flex items-center gap-2">
+                        <Calendar className="w-5 h-5 text-brand-blue" />
+                        <span>প্রতিদিনের লাইভ হিসাব ({currentMonthKey})</span>
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        রাত ১২টার পর নতুন দিনের ফ্রেশ হিসাব শুরু হয়; তবে ক্যালেন্ডারের যেকোনো তারিখে ক্লিক করে সেই দিনের হিসাব দেখতে পারবেন। মাসের শেষে ১ তারিখে পুরোনো ডেটা অটো-ক্লিন হয়ে যাবে।
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLedgerDate(todayIsoKey)}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold border transition-colors ${
+                          selectedLedgerDate === todayIsoKey
+                            ? 'bg-brand-blue text-white border-brand-blue'
+                            : 'bg-sky-50 text-brand-blue border-sky-200 hover:bg-sky-100'
+                        }`}
+                      >
+                        আজকের দিন ({currentDayOfMonth} তারিখ)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('reports')}
+                        className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>মাসিক PDF</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Interactive 1–30/31 Calendar Date Picker */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2.5">
+                      <span className="text-xs font-black text-slate-700">
+                        📅 তারিখ নির্বাচন করুন (১ – {daysInCurrentMonth} তারিখ)
+                      </span>
+                      <span className="text-[11px] font-bold text-slate-500">
+                        নির্বাচিত তারিখ: <strong className="text-brand-blue">{selectedLedgerDate}</strong>
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-10 gap-2">
+                      {Array.from({ length: daysInCurrentMonth }, (_, idx) => {
+                        const dayNum = idx + 1;
+                        const dk = `${currentMonthKey}-${String(dayNum).padStart(2, '0')}`;
+                        const stat = monthlyAccountingStats.dailyMap[dk];
+                        const hasOrders = Boolean(stat && stat.count > 0);
+                        const isSelected = selectedLedgerDate === dk;
+                        const isToday = dk === todayIsoKey;
+                        const isFuture = dayNum > currentDayOfMonth;
+
+                        return (
+                          <button
+                            key={dk}
+                            type="button"
+                            onClick={() => setSelectedLedgerDate(dk)}
+                            className={`p-2 rounded-2xl border text-center transition-all flex flex-col items-center justify-center min-h-[58px] ${
+                              isSelected
+                                ? 'bg-gradient-to-br from-[#062E5D] to-[#0B4F9E] text-white border-[#062E5D] shadow-md scale-[1.03]'
+                                : isToday
+                                ? 'bg-sky-50 border-brand-blue text-[#062E5D] ring-2 ring-sky-200'
+                                : hasOrders
+                                ? 'bg-emerald-50/70 border-emerald-200 text-slate-800 hover:border-emerald-400'
+                                : isFuture
+                                ? 'bg-slate-50/50 border-slate-100 text-slate-400 hover:bg-slate-50'
+                                : 'bg-white border-slate-200 text-slate-700 hover:border-sky-300'
+                            }`}
+                          >
+                            <span className="text-xs font-black flex items-center gap-1">
+                              {dayNum}
+                              {isToday && (
+                                <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-300' : 'bg-brand-blue'}`} />
+                              )}
+                            </span>
+                            <span
+                              className={`text-[9px] font-bold mt-0.5 truncate max-w-full ${
+                                isSelected ? 'text-sky-200' : hasOrders ? 'text-emerald-700' : 'text-slate-400'
+                              }`}
+                            >
+                              {hasOrders ? `৳${stat.totalValue}` : '৳0'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Selected Day Water-Clear KPIs */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">নির্বাচিত দিনের মোট অর্ডার</span>
+                    <h3 className="text-2xl font-black text-[#062E5D]">{selectedDayLedger.count} টি</h3>
+                    <span className="text-[11px] text-slate-500">তারিখ: {selectedLedgerDate}</span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-sky-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">মোট অর্ডার মূল্য</span>
+                    <h3 className="text-2xl font-black text-brand-blue">৳{selectedDayLedger.totalValue.toLocaleString()}</h3>
+                    <span className="text-[11px] text-emerald-600 font-semibold">
+                      পরিশোধিত: ৳{selectedDayLedger.paidDay.toLocaleString()}
+                    </span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-emerald-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">স্টাফ কমিশন (৭০%)</span>
+                    <h3 className="text-2xl font-black text-emerald-700">৳{selectedDayLedger.staffShare70.toLocaleString()}</h3>
+                    <span className="text-[11px] text-slate-500">সম্পন্ন কাজের ওপর</span>
+                  </div>
+
+                  <div className="bg-gradient-to-br from-[#062E5D] to-[#0B4F9E] p-5 rounded-3xl text-white shadow-md space-y-1">
+                    <span className="text-[11px] font-bold text-sky-200 block">কোম্পানি নিট আয় (৩০%)</span>
+                    <h3 className="text-2xl font-black">৳{selectedDayLedger.companyNet30.toLocaleString()}</h3>
+                    <span className="text-[11px] text-sky-200">
+                      ক্যাশ: ৳{selectedDayLedger.cashDay} • ডিজিটাল: ৳{selectedDayLedger.digitalDay}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Selected Day Itemized Orders */}
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 className="font-black text-slate-900 text-sm sm:text-base">
+                      {selectedLedgerDate} তারিখের বিস্তারিত লেনদেন ({selectedDayLedger.bookings.length} টি)
+                    </h3>
+                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-50 text-brand-blue border border-sky-200">
+                      {selectedLedgerDate === todayIsoKey ? 'লাইভ আজকের পেজ' : 'সংরক্ষিত পূর্বের দিন'}
+                    </span>
+                  </div>
+
+                  {selectedDayLedger.bookings.length === 0 ? (
+                    <div className="text-center py-10 text-slate-400 text-xs space-y-1">
+                      <p className="font-bold text-slate-600">{selectedLedgerDate} তারিখে কোনো অর্ডার রেকর্ড হয়নি।</p>
+                      <p>নতুন অর্ডার আসার সাথে সাথেই এই দিনের হিসাবে যুক্ত হয়ে যাবে।</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {selectedDayLedger.bookings.map((b) => (
+                        <div
+                          key={b.id}
+                          className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-black text-brand-blue">#{b.id}</span>
+                              <span className="font-bold text-slate-900">{b.serviceName}</span>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-slate-600 uppercase">
+                                {b.paymentMethod || 'cash'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500">
+                              গ্রাহক: {b.customerName} ({b.customerPhone}) • এরিয়া: {getAreaName(b.area)}
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-between sm:justify-end gap-3">
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                                b.status === 'completed'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : b.status === 'cancelled'
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : 'bg-sky-100 text-sky-800'
+                              }`}
+                            >
+                              {b.status === 'completed' ? '🔒 সম্পন্ন ও লকড' : b.status}
+                            </span>
+                            <strong className="text-sm font-black text-[#062E5D]">৳{b.total || 0}</strong>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* TAB: BOOKINGS & DISPATCH MANAGER */}
             {activeTab === 'bookings' && (
               <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-5 animate-fade-in">
@@ -1191,8 +1544,12 @@ export default function AdminDashboard() {
                               <span className="text-[10px] text-brand-blue">{staffMember?.phone}</span>
                             </div>
                             <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 shrink-0">
-                              অনুমোদিত ✓
+                              {b.status === 'completed' || b.isStatusLocked ? '🔒 সম্পন্ন ও লকড' : 'অনুমোদিত ✓'}
                             </span>
+                          </div>
+                        ) : (b.status === 'completed' || b.isStatusLocked) ? (
+                          <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-black">
+                            🔒 কাজ সম্পন্ন ও লক করা হয়েছে
                           </div>
                         ) : (
                           <select
@@ -1207,17 +1564,23 @@ export default function AdminDashboard() {
                           </select>
                         )}
                         <div className="flex items-center justify-between gap-2 pt-1">
-                          <select
-                            value={b.status}
-                            onChange={(e) => updateBookingStatus(b.id, e.target.value)}
-                            className="flex-1 text-xs font-bold px-2.5 py-1.5 rounded-xl border bg-white border-slate-200"
-                          >
-                            <option value="pending">পেন্ডিং</option>
-                            <option value="assigned">অ্যাসাইনড</option>
-                            <option value="in_progress">চলমান</option>
-                            <option value="completed">সম্পন্ন</option>
-                            <option value="cancelled">বাতিল</option>
-                          </select>
+                          {(b.status === 'completed' || b.isStatusLocked) ? (
+                            <span className="flex-1 text-center text-xs font-black px-2.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300">
+                              🔒 Done & Locked (পরিবর্তনযোগ্য নয়)
+                            </span>
+                          ) : (
+                            <select
+                              value={b.status}
+                              onChange={(e) => updateBookingStatus(b.id, e.target.value)}
+                              className="flex-1 text-xs font-bold px-2.5 py-1.5 rounded-xl border bg-white border-slate-200"
+                            >
+                              <option value="pending" disabled={b.status === 'assigned' || b.status === 'in_progress'}>পেন্ডিং</option>
+                              <option value="assigned" disabled={b.status === 'in_progress'}>অ্যাসাইনড</option>
+                              <option value="in_progress">চলমান</option>
+                              <option value="completed">সম্পন্ন</option>
+                              <option value="cancelled" disabled={b.status === 'assigned' || b.status === 'in_progress'}>বাতিল</option>
+                            </select>
+                          )}
                           {(b.paymentMethod === 'bkash' || b.paymentMethod === 'nagad' || b.paymentMethod === 'rocket' || b.paymentScreenshot || b.paymentSenderNumber) && (
                             <button
                               type="button"
@@ -1361,18 +1724,20 @@ export default function AdminDashboard() {
                                     </select>
                                   </div>
 
-                                  <select
-                                    value={b.assignedStaffId || ''}
-                                    onChange={(e) => assignStaff(b.id, e.target.value)}
-                                    className="w-full bg-white border border-slate-200 text-slate-700 text-[10px] px-1.5 py-0.5 rounded focus:outline-none"
-                                  >
-                                    <option value="">-- স্টাফ পরিবর্তন করুন --</option>
-                                    {staff.map((s) => (
-                                      <option key={s.id} value={s.id}>
-                                        {s.name} ({s.experience || '৪+ বছর'})
-                                      </option>
-                                    ))}
-                                  </select>
+                                  {!(b.status === 'completed' || b.isStatusLocked) && (
+                                    <select
+                                      value={b.assignedStaffId || ''}
+                                      onChange={(e) => assignStaff(b.id, e.target.value)}
+                                      className="w-full bg-white border border-slate-200 text-slate-700 text-[10px] px-1.5 py-0.5 rounded focus:outline-none"
+                                    >
+                                      <option value="">-- স্টাফ পরিবর্তন করুন --</option>
+                                      {staff.map((s) => (
+                                        <option key={s.id} value={s.id}>
+                                          {s.name} ({s.experience || '৪+ বছর'})
+                                        </option>
+                                      ))}
+                                    </select>
+                                  )}
                                 </div>
                               );
                             })() : b.staffApprovalStatus === 'pending_admin' && b.pendingStaffId ? (
@@ -1425,17 +1790,23 @@ export default function AdminDashboard() {
                             )}
                           </td>
                           <td className="py-3 px-2.5">
-                            <select
-                              value={b.status}
-                              onChange={(e) => updateBookingStatus(b.id, e.target.value)}
-                              className="text-xs font-bold px-2 py-1.5 rounded-lg border bg-white border-slate-200 focus:outline-none"
-                            >
-                              <option value="pending">পেন্ডিং</option>
-                              <option value="assigned">অ্যাসাইনড</option>
-                              <option value="in_progress">চলমান</option>
-                              <option value="completed">সম্পন্ন</option>
-                              <option value="cancelled">বাতিল</option>
-                            </select>
+                            {(b.status === 'completed' || b.isStatusLocked) ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-300 whitespace-nowrap">
+                                🔒 Done & Locked
+                              </span>
+                            ) : (
+                              <select
+                                value={b.status}
+                                onChange={(e) => updateBookingStatus(b.id, e.target.value)}
+                                className="text-xs font-bold px-2 py-1.5 rounded-lg border bg-white border-slate-200 focus:outline-none"
+                              >
+                                <option value="pending" disabled={b.status === 'assigned' || b.status === 'in_progress'}>পেন্ডিং</option>
+                                <option value="assigned" disabled={b.status === 'in_progress'}>অ্যাসাইনড</option>
+                                <option value="in_progress">চলমান</option>
+                                <option value="completed">সম্পন্ন</option>
+                                <option value="cancelled" disabled={b.status === 'assigned' || b.status === 'in_progress'}>বাতিল</option>
+                              </select>
+                            )}
                           </td>
                           <td className="py-3 px-2.5 text-right">
                             <button
@@ -2641,6 +3012,20 @@ export default function AdminDashboard() {
                               </button>
                             </td>
                             <td className="py-3 px-3 text-center space-x-1.5 whitespace-nowrap">
+                              {b.refundStatus === 'refunded' || b.paymentStatus === 'refunded' ? (
+                                <span className="px-2.5 py-1 rounded-full bg-violet-100 text-violet-800 text-[10px] font-black border border-violet-200 inline-block">
+                                  💸 রিফান্ড সম্পন্ন
+                                </span>
+                              ) : (b.refundStatus === 'requested' || (b.paymentStatus === 'paid' && b.status === 'cancelled')) && (
+                                <button
+                                  type="button"
+                                  onClick={() => processBookingRefund(b.id)}
+                                  className="px-2.5 py-1 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black transition-colors inline-flex items-center gap-1 shadow-xs"
+                                  title="রিফান্ড প্রসেস করে গ্রাহককে নোটিফিকেশন দিন"
+                                >
+                                  <span>💸 রিফান্ড দিন</span>
+                                </button>
+                              )}
                               {(b.paymentMethod === 'bkash' || b.paymentMethod === 'nagad' || b.paymentMethod === 'rocket' || b.paymentScreenshot || b.paymentSenderNumber) && (
                                 <button
                                   type="button"
@@ -2897,7 +3282,7 @@ export default function AdminDashboard() {
                         </label>
                         <input
                           type="text"
-                          value={headingsDraft.hotline}
+                          value={headingsDraft.hotline || ''}
                           onChange={(e) => setHeadingsDraft({ ...headingsDraft, hotline: e.target.value })}
                           placeholder="01869544724"
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm font-mono font-bold bg-white"
@@ -2906,11 +3291,76 @@ export default function AdminDashboard() {
 
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'হোয়াটসঅ্যাপ সাপোর্ট / লাইভ চ্যাট নম্বর' : 'WhatsApp Number'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.whatsapp || ''}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, whatsapp: e.target.value })}
+                          placeholder="01869544724"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-xs sm:text-sm font-mono font-bold bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'অফিসিয়াল সাপোর্ট ইমেইল' : 'Support Email'}
+                        </label>
+                        <input
+                          type="email"
+                          value={headingsDraft.email || ''}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, email: e.target.value })}
+                          placeholder="support@onecallservicebd.com"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm font-semibold bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'বিকাশ পেমেন্ট নম্বর (bKash)' : 'bKash Number'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.bkash || ''}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, bkash: e.target.value })}
+                          placeholder="01869544724"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 focus:border-pink-500 focus:ring-2 focus:ring-pink-500/20 text-xs sm:text-sm font-mono font-bold bg-pink-50/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'নগদ পেমেন্ট নম্বর (Nagad)' : 'Nagad Number'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.nagad || ''}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, nagad: e.target.value })}
+                          placeholder="01869544724"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-orange-200 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 text-xs sm:text-sm font-mono font-bold bg-orange-50/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'রকেট পেমেন্ট নম্বর (Rocket)' : 'Rocket Number'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.rocket || ''}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, rocket: e.target.value })}
+                          placeholder="01869544724"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-purple-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-xs sm:text-sm font-mono font-bold bg-purple-50/30"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
                           {lang === 'bn' ? 'টপ এনাউন্সমেন্ট / অফার ব্যানার' : 'Top Promo Banner'}
                         </label>
                         <input
                           type="text"
-                          value={headingsDraft.promoBanner}
+                          value={headingsDraft.promoBanner || ''}
                           onChange={(e) => setHeadingsDraft({ ...headingsDraft, promoBanner: e.target.value })}
                           placeholder="🎉 নতুন গ্রাহকদের জন্য প্রথম অর্ডারে ৫০ টাকা ছাড়! প্রমো কোড: ONECALL50"
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 text-xs sm:text-sm bg-white"
@@ -3261,82 +3711,200 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            {/* TAB: FINANCIAL REPORTS & ACCOUNTS */}
+            {/* TAB: FINANCIAL REPORTS & 1-MONTH WATER-CLEAR ACCOUNTING + PDF */}
             {activeTab === 'reports' && (
               <div className="space-y-6 animate-fade-in">
-                {/* Financial Summary Cards */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-slate-400 block">মোট বিক্রয় (GMV)</span>
-                    <h3 className="text-2xl font-black text-brand-darkBlue">
-                      ৳{bookings.reduce((sum, b) => sum + (b.total || 0), 0)}
-                    </h3>
-                    <span className="text-[11px] text-emerald-600 font-semibold">মোট বুকিং মান</span>
+                {/* 1-Month Master Accounting Header Card */}
+                <div className="bg-gradient-to-r from-[#062E5D] via-[#0B4F9E] to-sky-700 rounded-3xl p-5 sm:p-7 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15 text-sky-100">
+                      মাসিক লাইভ হিসাব ({currentMonthKey})
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-black mt-2">
+                      এক নজরে পুরো ১ মাসের সম্পূর্ণ আয়-ব্যয়ের হিসাব
+                    </h2>
+                    <p className="text-xs text-sky-100 mt-1 max-w-xl">
+                      পানির মতো সহজ হিসাব: মোট অর্ডার, সম্পন্ন কাজ, স্টাফ পেআউট (৭০%), কোম্পানি লাভ (৩০%) ও রিফান্ড। প্রতি মাসের ১ তারিখে ডেটাবেস হালকা রাখতে গত মাসের ডেটা অটো-ক্লিন হয়ে যায়।
+                    </p>
                   </div>
-
-                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-slate-400 block">টেকনিশিয়ান পাওনা (৭০%)</span>
-                    <h3 className="text-2xl font-black text-emerald-700">
-                      ৳{Math.round(actualCompletedRevenue * 0.7)}
-                    </h3>
-                    <span className="text-[11px] text-slate-500">সম্পন্ন কাজের পারিশ্রমিক</span>
-                  </div>
-
-                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-slate-400 block">প্ল্যাটফর্ম রেভিনিউ (৩০%)</span>
-                    <h3 className="text-2xl font-black text-brand-blue">
-                      ৳{Math.round(actualCompletedRevenue * 0.3)}
-                    </h3>
-                    <span className="text-[11px] text-brand-blue font-semibold">কোম্পানি নিট মার্জিন</span>
-                  </div>
-
-                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-slate-400 block">মোট লাইভ অর্ডার আয়</span>
-                    <h3 className="text-2xl font-black text-purple-700">৳{totalLiveOrderValue.toLocaleString()}</h3>
-                    <span className="text-[11px] text-purple-600 font-semibold">টার্গেট রানরেট</span>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markMonthlyPdfDownloaded(currentMonthKey);
+                        setShowMonthlyPdfModal(true);
+                      }}
+                      className="px-4 py-2.5 rounded-2xl bg-white text-[#062E5D] hover:bg-sky-50 text-xs font-black shadow-md flex items-center gap-1.5 transition-transform active:scale-95"
+                    >
+                      <Printer className="w-4 h-4 text-brand-blue" />
+                      <span>মাসিক PDF ডাউনলোড / প্রিন্ট</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportCSV}
+                      className="px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/25 text-xs font-bold flex items-center gap-1.5"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>CSV</span>
+                    </button>
                   </div>
                 </div>
 
-                {/* Audit & Category Report */}
-                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                {/* Water-Clear 1-Month KPI Grid */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">এই মাসের মোট অর্ডার</span>
+                    <h3 className="text-2xl font-black text-[#062E5D]">{monthlyAccountingStats.totalCount} টি</h3>
+                    <span className="text-[11px] text-slate-500">
+                      সম্পন্ন: {monthlyAccountingStats.doneCount} • বাতিল: {monthlyAccountingStats.cancelledCount}
+                    </span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-sky-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">এই মাসের মোট বিক্রয়</span>
+                    <h3 className="text-2xl font-black text-brand-blue">
+                      ৳{monthlyAccountingStats.totalGmv.toLocaleString()}
+                    </h3>
+                    <span className="text-[11px] text-emerald-600 font-semibold">
+                      সম্পন্ন অর্ডার: ৳{monthlyAccountingStats.completedIncome.toLocaleString()}
+                    </span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-emerald-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">স্টাফ পারিশ্রমিক (৭০%)</span>
+                    <h3 className="text-2xl font-black text-emerald-700">
+                      ৳{monthlyAccountingStats.staffShare70.toLocaleString()}
+                    </h3>
+                    <span className="text-[11px] text-slate-500">রাইডার ও টেকনিশিয়ান পাওনা</span>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-indigo-200 shadow-sm space-y-1">
+                    <span className="text-[11px] font-bold text-slate-400 block">কোম্পানি নিট আয় (৩০%)</span>
+                    <h3 className="text-2xl font-black text-indigo-700">
+                      ৳{monthlyAccountingStats.companyNet30.toLocaleString()}
+                    </h3>
+                    <span className="text-[11px] text-rose-600 font-semibold">
+                      রিফান্ড: ৳{monthlyAccountingStats.refundedAmount.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Auto-Clean Database Notice & Manual Cleanup Action */}
+                <div className="bg-amber-50 border border-amber-200 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs text-amber-900 space-y-0.5">
+                    <strong className="block text-sm font-black">
+                      🧹 অটোমেটিক মাসিক ডেটা ক্লিনআপ চালু আছে (১ তারিখে)
+                    </strong>
+                    <p className="text-amber-800">
+                      প্রতি মাসের ১ তারিখে ডেটাবেস স্পেস খালি রাখতে পূর্ববর্তী মাসের পুরোনো অর্ডার ও নোটিফিকেশন ড্যাশবোর্ড ও Firebase উভয় জায়গা থেকে অটোমেটিক ক্লিন হয়ে যাবে (সার্ভিস ও স্টাফ তালিকা অক্ষত থাকবে)। মাসের ২৫–৩১ তারিখ ড্যাশবোর্ডের উপরে PDF সতর্কবার্তা দেখাবে।
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await purgePreviousMonthRecords({ manual: true });
+                      addToast(
+                        res.removed > 0
+                          ? `✓ পূর্ববর্তী মাসের ${res.removed}টি পুরোনো ডেটা ক্লিন করা হয়েছে।`
+                          : 'পূর্ববর্তী মাসের কোনো পুরোনো ডেটা বাকি নেই — সব ক্লিন!',
+                        'info'
+                      );
+                    }}
+                    className="px-4 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shadow-xs shrink-0"
+                  >
+                    পুরোনো মাসের ডেটা ক্লিন করুন
+                  </button>
+                </div>
+
+                {/* Quick Day-by-Day 1-Month Breakdown Table */}
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                     <div>
-                      <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                        <FileText className="w-5 h-5 text-brand-blue" />
-                        ক্যাটাগরি ভিত্তিক পারফরম্যান্স অডিট রিপোর্ট
-                      </h2>
-                      <p className="text-xs text-slate-500">
-                        কোন ক্যাটাগরি থেকে সবচেয়ে বেশি অর্ডার ও আয় হচ্ছে তার বিশ্লেষণ
-                      </p>
+                      <h3 className="font-black text-slate-900 text-base">
+                        📅 এই মাসের প্রতিদিনের সারসংক্ষেপ ({currentMonthKey})
+                      </h3>
+                      <p className="text-xs text-slate-500">যেদিনগুলোর অর্ডার আছে তা নিচে সাজানো রয়েছে — বিস্তারিত দেখতে &ldquo;দৈনিক হিসাব&rdquo; ট্যাবে ক্লিক করুন।</p>
                     </div>
                     <button
-                      onClick={handleExportCSV}
-                      className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white text-xs font-bold shadow flex items-center gap-1.5 transition-colors self-start sm:self-auto"
+                      type="button"
+                      onClick={() => setActiveTab('daily-ledger')}
+                      className="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-brand-blue border border-sky-200 text-xs font-bold self-start"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      সম্পূর্ণ CSV ডাউনলোড
+                      দৈনিক ক্যালেন্ডার খুলুন →
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {categories.slice(0, 8).map((cat) => {
-                      const catBookings = bookings.filter((b) => b.category === cat.id);
+                  {Object.keys(monthlyAccountingStats.dailyMap).length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-8">
+                      এই মাসে এখনো কোনো অর্ডার নেই।
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold">
+                          <tr>
+                            <th className="py-2.5 px-3">তারিখ</th>
+                            <th className="py-2.5 px-3 text-center">অর্ডার</th>
+                            <th className="py-2.5 px-3 text-right">মোট বিক্রয়</th>
+                            <th className="py-2.5 px-3 text-right">স্টাফ ৭০%</th>
+                            <th className="py-2.5 px-3 text-right">কোম্পানি ৩০%</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {Object.values(monthlyAccountingStats.dailyMap)
+                            .sort((a, b) => b.dateKey.localeCompare(a.dateKey))
+                            .map((d) => (
+                              <tr
+                                key={d.dateKey}
+                                onClick={() => {
+                                  setSelectedLedgerDate(d.dateKey);
+                                  setActiveTab('daily-ledger');
+                                }}
+                                className="hover:bg-sky-50/60 cursor-pointer transition-colors"
+                              >
+                                <td className="py-2.5 px-3 font-mono font-bold text-brand-blue">{d.dateKey}</td>
+                                <td className="py-2.5 px-3 text-center font-bold">{d.count} টি</td>
+                                <td className="py-2.5 px-3 text-right font-black text-slate-900">৳{d.totalValue.toLocaleString()}</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-emerald-700">৳{Math.round(d.completedIncome * 0.7).toLocaleString()}</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-indigo-700">৳{Math.round(d.completedIncome * 0.3).toLocaleString()}</td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* Category Audit */}
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                      <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+                        <FileText className="w-5 h-5 text-brand-blue" />
+                        ক্যাটাগরি ভিত্তিক পারফরম্যান্স অডিট
+                      </h2>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {categories.map((cat) => {
+                      const catBookings = monthlyAccountingStats.monthBookings.filter((b) => b.category === cat.id);
                       const catRevenue = catBookings.reduce((sum, b) => sum + (b.total || 0), 0);
                       return (
                         <div
                           key={cat.id}
-                          className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between"
+                          className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between"
                         >
                           <div>
-                            <h4 className="font-bold text-slate-900 text-sm">{cat.nameBn}</h4>
+                            <h4 className="font-bold text-slate-900 text-xs sm:text-sm">{cat.nameBn}</h4>
                             <span className="text-[11px] text-slate-500">
-                              মোট অর্ডার: {catBookings.length} টি • সার্ভিসের সংখ্যা: {cat.servicesCount}
+                              এই মাসে অর্ডার: {catBookings.length} টি
                             </span>
                           </div>
                           <div className="text-right">
                             <span className="text-sm font-black text-slate-900 block">৳{catRevenue}</span>
                             <span className="text-[10px] text-emerald-600 font-bold">
-                              {catBookings.length > 0 ? 'সক্রিয়' : 'রেডি'}
+                              {catBookings.length > 0 ? 'সক্রিয়' : '০ অর্ডার'}
                             </span>
                           </div>
                         </div>
@@ -4400,6 +4968,103 @@ export default function AdminDashboard() {
                     আবেদন স্ট্যাটাস: {selectedFullApplicantModal.status}
                   </span>
                 )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL: PRINTABLE MONTHLY PDF ACCOUNTING REPORT                 */}
+        {/* ============================================================== */}
+        {showMonthlyPdfModal && (
+          <div className="fixed inset-0 z-[55] flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto animate-fade-in">
+            <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl p-5 sm:p-8 border border-slate-200 space-y-5 my-auto max-h-[92vh] overflow-y-auto print:max-h-none print:shadow-none print:border-none print:p-0">
+              <div className="flex items-start justify-between border-b border-slate-200 pb-4">
+                <div>
+                  <span className="text-xs font-black uppercase tracking-wider text-brand-blue">
+                    One Call Service BD — Monthly Statement
+                  </span>
+                  <h2 className="text-xl font-black text-slate-900 mt-0.5">
+                    মাসিক আয়-ব্যয় ও অর্ডার হিসাব ({currentMonthKey})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    প্রস্তুতের তারিখ: {new Date().toLocaleString('bn-BD')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMonthlyPdfModal(false)}
+                  className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 print:hidden"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 block">মোট অর্ডার</span>
+                  <strong className="text-lg font-black text-slate-900">{monthlyAccountingStats.totalCount} টি</strong>
+                </div>
+                <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+                  <span className="text-sky-700 block">মোট বিক্রয় মূল্য</span>
+                  <strong className="text-lg font-black text-[#062E5D]">৳{monthlyAccountingStats.totalGmv.toLocaleString()}</strong>
+                </div>
+                <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+                  <span className="text-emerald-700 block">স্টাফ ৭০%</span>
+                  <strong className="text-lg font-black text-emerald-700">৳{monthlyAccountingStats.staffShare70.toLocaleString()}</strong>
+                </div>
+                <div className="p-3 rounded-2xl bg-indigo-50 border border-indigo-200">
+                  <span className="text-indigo-700 block">কোম্পানি নিট ৩০%</span>
+                  <strong className="text-lg font-black text-indigo-700">৳{monthlyAccountingStats.companyNet30.toLocaleString()}</strong>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                    <tr>
+                      <th className="py-2 px-3">তারিখ</th>
+                      <th className="py-2 px-3">আইডি ও সার্ভিস</th>
+                      <th className="py-2 px-3">গ্রাহক</th>
+                      <th className="py-2 px-3">স্ট্যাটাস</th>
+                      <th className="py-2 px-3 text-right">বিল</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {monthlyAccountingStats.monthBookings.map((b) => (
+                      <tr key={b.id}>
+                        <td className="py-2 px-3 font-mono text-[11px]">{getBookingDateKey(b)}</td>
+                        <td className="py-2 px-3">
+                          <span className="font-mono font-bold text-brand-blue">#{b.id}</span> • {b.serviceName}
+                        </td>
+                        <td className="py-2 px-3">{b.customerName} ({b.customerPhone})</td>
+                        <td className="py-2 px-3 uppercase text-[10px] font-bold">{b.status}</td>
+                        <td className="py-2 px-3 text-right font-black">৳{b.total || 0}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowMonthlyPdfModal(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                >
+                  বন্ধ করুন
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markMonthlyPdfDownloaded(currentMonthKey);
+                    window.print();
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-[#062E5D] hover:bg-[#0B4F9E] text-white text-xs font-black shadow flex items-center gap-1.5"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>PDF সেভ / প্রিন্ট করুন</span>
+                </button>
               </div>
             </div>
           </div>

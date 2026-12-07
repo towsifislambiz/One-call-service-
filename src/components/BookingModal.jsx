@@ -46,6 +46,7 @@ export default function BookingModal() {
     isBookingModalOpen,
     closeBookingModal,
     activeBookingService,
+    bookingPrefill,
     services,
     dhakaAreas,
     timeSlots,
@@ -85,6 +86,14 @@ export default function BookingModal() {
   );
   const [rentalType, setRentalType] = useState('ড্রাইভার সহ - দৈনিক প্যাকেজ');
   const [attachmentName, setAttachmentName] = useState('');
+
+  // Parcel & Courier Dedicated Fields (Book a Parcel Delivery)
+  const [pickupLandmark, setPickupLandmark] = useState('');
+  const [receiverName, setReceiverName] = useState('');
+  const [receiverPhone, setReceiverPhone] = useState('');
+  const [deliveryLandmark, setDeliveryLandmark] = useState('');
+  const [parcelType, setParcelType] = useState('General Parcel');
+  const [parcelDescription, setParcelDescription] = useState('');
 
   const [selectedDate, setSelectedDate] = useState(() => {
     const today = new Date().toISOString().split('T')[0];
@@ -126,13 +135,22 @@ export default function BookingModal() {
     }
   }, [activeBookingService, isBookingModalOpen]);
 
-  // Pre-fill saved user details if logged in
+  // Pre-fill saved user details or Rebook prefill if logged in / rebooking
   useEffect(() => {
     if (isBookingModalOpen) {
+      if (bookingPrefill) {
+        if (bookingPrefill.customerName) setCustomerName(bookingPrefill.customerName);
+        if (bookingPrefill.customerPhone) setCustomerPhone(bookingPrefill.customerPhone);
+        if (bookingPrefill.customerAddress) setCustomerAddress(bookingPrefill.customerAddress);
+        if (bookingPrefill.pickupAddress) setPickupAddress(bookingPrefill.pickupAddress);
+        if (bookingPrefill.notes) setNotes(bookingPrefill.notes);
+      }
       if (customerUser) {
         if (!customerName && customerUser.name) setCustomerName(customerUser.name);
         if (!customerPhone && customerUser.phone) setCustomerPhone(customerUser.phone);
-        if (!customerAddress && customerUser.address) setCustomerAddress(customerUser.address);
+        if (!bookingPrefill?.customerAddress && !customerAddress && customerUser.address) {
+          setCustomerAddress(customerUser.address);
+        }
       }
       try {
         const savedUserStr = localStorage.getItem('ocs_v2_customer_user');
@@ -140,11 +158,13 @@ export default function BookingModal() {
           const savedUser = JSON.parse(savedUserStr);
           if (!customerName && savedUser.name) setCustomerName(savedUser.name);
           if (!customerPhone && savedUser.phone) setCustomerPhone(savedUser.phone);
-          if (!customerAddress && savedUser.address) setCustomerAddress(savedUser.address);
+          if (!bookingPrefill?.customerAddress && !customerAddress && savedUser.address) {
+            setCustomerAddress(savedUser.address);
+          }
         }
       } catch (e) {}
     }
-  }, [customerUser, isBookingModalOpen]);
+  }, [customerUser, isBookingModalOpen, bookingPrefill]);
 
   // Auto-fill cached GPS or silently fetch GPS once on Step 2 if permission was already granted
   useEffect(() => {
@@ -204,6 +224,9 @@ export default function BookingModal() {
     services.find((s) => s.id === selectedServiceId) || activeBookingService || services[0];
 
   const isDeliveryService = isDeliveryCategory(currentService, services);
+
+  const isParcelCategory = currentService?.categoryId === 'parcel-courier';
+  const isPersonalAssistance = currentService?.categoryId === 'personal-assistance';
 
   const isPickupDropCategory = [
     'parcel-courier',
@@ -290,6 +313,26 @@ export default function BookingModal() {
 
   const handleProceedToConfirm = () => {
     setDetailsError('');
+    if (isParcelCategory) {
+      if (
+        !customerName.trim() ||
+        !customerPhone.trim() ||
+        !pickupAddress.trim() ||
+        !receiverName.trim() ||
+        !receiverPhone.trim() ||
+        !customerAddress.trim() ||
+        !parcelDescription.trim()
+      ) {
+        setDetailsError(
+          isEn
+            ? 'Please fill Sender Name, Sender Mobile, Pickup Location, Receiver Name, Receiver Mobile, Delivery Location & Parcel Description.'
+            : 'পার্সেল বুকিংয়ের জন্য প্রেরক ও প্রাপকের নাম, মোবাইল, পিকআপ-ডেলিভারি ঠিকানা ও পার্সেলের বিবরণ পূরণ করুন।'
+        );
+        return;
+      }
+      setModalStep('confirm');
+      return;
+    }
     if (!customerName.trim() || !customerPhone.trim() || !customerAddress.trim()) {
       setDetailsError(
         isEn
@@ -357,7 +400,10 @@ export default function BookingModal() {
     setIsSubmitting(true);
 
     let combinedNotes = notes.trim();
-    if (isPickupDropCategory && pickupAddress.trim()) {
+    if (isParcelCategory) {
+      const parcelSummary = `[পার্সেল: ${parcelType} | বিবরণ: ${parcelDescription.trim()}] [প্রাপক: ${receiverName.trim()} (${receiverPhone.trim()})]${pickupLandmark.trim() ? ` [পিকআপ ল্যান্ডমার্ক: ${pickupLandmark.trim()}]` : ''}${deliveryLandmark.trim() ? ` [ডেলিভারি ল্যান্ডমার্ক: ${deliveryLandmark.trim()}]` : ''}`;
+      combinedNotes = `${parcelSummary} ${combinedNotes}`.trim();
+    } else if (isPickupDropCategory && pickupAddress.trim()) {
       combinedNotes = `[পিকআপ: ${pickupAddress.trim()}] ` + combinedNotes;
     }
     if (isVehicleRental) {
@@ -374,6 +420,18 @@ export default function BookingModal() {
       customerPhone: customerPhone.trim(),
       customerAddress: customerAddress.trim(),
       pickupAddress: pickupAddress.trim() || null,
+      ...(isParcelCategory
+        ? {
+            senderName: customerName.trim(),
+            senderPhone: customerPhone.trim(),
+            pickupLandmark: pickupLandmark.trim() || null,
+            receiverName: receiverName.trim(),
+            receiverPhone: receiverPhone.trim(),
+            deliveryLandmark: deliveryLandmark.trim() || null,
+            parcelType,
+            parcelDescription: parcelDescription.trim(),
+          }
+        : {}),
       customerLat: gpsCoords?.lat ?? null,
       customerLng: gpsCoords?.lng ?? null,
       locationUrl: gpsCoords?.mapsUrl || null,
@@ -736,7 +794,357 @@ export default function BookingModal() {
               </div>
             )}
 
-            {/* Customer Details */}
+            {/* Dedicated Parcel Delivery Form OR Personal Assistance Booking OR Standard Details */}
+            {isParcelCategory ? (
+              <div className="space-y-4">
+                <div className="bg-sky-50/90 border border-sky-200 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-black text-[#0B4F9E] uppercase tracking-wider block">
+                      One Call Service · Parcel &amp; Courier
+                    </span>
+                    <h4 className="font-black text-base text-[#062E5D]">
+                      {isEn ? 'Book a Parcel Delivery' : 'পার্সেল ডেলিভারি বুকিং ফরম'}
+                    </h4>
+                  </div>
+                  <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+                    Instant Parcel
+                  </span>
+                </div>
+
+                {/* Step 1 — Pickup Information */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+                  <h5 className="font-black text-xs sm:text-sm text-[#062E5D] border-b border-slate-100 pb-2">
+                    {isEn ? 'Step 1 — Pickup Information' : 'ধাপ ১ — পিকআপ ও প্রেরকের তথ্য'}
+                  </h5>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        {isEn ? 'Sender Name *' : 'প্রেরকের নাম (Sender Name) *'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder={isEn ? "Enter sender's full name" : 'প্রেরকের পূর্ণ নাম'}
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        {isEn ? 'Sender Mobile Number *' : 'প্রেরকের মোবাইল নম্বর *'}
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        placeholder="01XXXXXXXXX"
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-bold text-slate-700">
+                        {isEn ? 'Pickup Location *' : 'পিকআপ ঠিকানা (Pickup Location) *'}
+                      </label>
+                      <button
+                        type="button"
+                        disabled={isDetectingLocation}
+                        onClick={() => handleAutoFillGps('pickup')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0B4F9E] border border-sky-200 font-bold text-[11px]"
+                      >
+                        {isDetectingLocation ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
+                        <span>{isEn ? 'Auto GPS' : 'অটো GPS'}</span>
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      placeholder={isEn ? 'Area, Road, House / Building' : 'এলাকা, রোড, বাসা / বিল্ডিং'}
+                      value={pickupAddress}
+                      onChange={(e) => setPickupAddress(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      {isEn ? 'Pickup Landmark' : 'পিকআপ ল্যান্ডমার্ক (ঐচ্ছিক)'}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={isEn ? 'Nearby landmark (optional)' : 'পাশের পরিচিত স্থান (ঐচ্ছিক)'}
+                      value={pickupLandmark}
+                      onChange={(e) => setPickupLandmark(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                    />
+                  </div>
+                </div>
+
+                {/* Step 2 — Receiver Information */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+                  <h5 className="font-black text-xs sm:text-sm text-[#062E5D] border-b border-slate-100 pb-2">
+                    {isEn ? 'Step 2 — Receiver Information' : 'ধাপ ২ — প্রাপকের তথ্য (Receiver Info)'}
+                  </h5>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        {isEn ? 'Receiver Name *' : 'প্রাপকের নাম (Receiver Name) *'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder={isEn ? "Enter receiver's name" : 'প্রাপকের পূর্ণ নাম'}
+                        value={receiverName}
+                        onChange={(e) => setReceiverName(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        {isEn ? 'Receiver Mobile Number *' : 'প্রাপকের মোবাইল নম্বর *'}
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        placeholder="01XXXXXXXXX"
+                        value={receiverPhone}
+                        onChange={(e) => setReceiverPhone(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-bold text-slate-700">
+                        {isEn ? 'Delivery Location *' : 'ডেলিভারি ঠিকানা (Delivery Location) *'}
+                      </label>
+                      <button
+                        type="button"
+                        disabled={isDetectingLocation}
+                        onClick={() => handleAutoFillGps('delivery')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px]"
+                      >
+                        {isDetectingLocation ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
+                        <span>{isEn ? 'Auto GPS' : 'অটো GPS'}</span>
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      placeholder={isEn ? 'Area, Road, House / Building' : 'এলাকা, রোড, বাসা / বিল্ডিং'}
+                      value={customerAddress}
+                      onChange={(e) => setCustomerAddress(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      {isEn ? 'Delivery Landmark' : 'ডেলিভারি ল্যান্ডমার্ক (ঐচ্ছিক)'}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={isEn ? 'Nearby landmark (optional)' : 'পাশের পরিচিত স্থান (ঐচ্ছিক)'}
+                      value={deliveryLandmark}
+                      onChange={(e) => setDeliveryLandmark(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                    />
+                  </div>
+                </div>
+
+                {/* Step 3 — Parcel Details */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+                  <h5 className="font-black text-xs sm:text-sm text-[#062E5D] border-b border-slate-100 pb-2">
+                    {isEn ? 'Step 3 — Parcel Details' : 'ধাপ ৩ — পার্সেলের বিবরণ'}
+                  </h5>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-2">
+                      {isEn ? 'Parcel Type *' : 'পার্সেলের ধরন *'}
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {['General Parcel', 'Document', 'Gift', 'Food / Cake', 'Other'].map((type) => (
+                        <label
+                          key={type}
+                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer text-xs font-bold transition-all ${
+                            parcelType === type
+                              ? 'border-[#0B4F9E] bg-sky-50 text-[#062E5D] ring-1 ring-[#0B4F9E]/20'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="parcelType"
+                            checked={parcelType === type}
+                            onChange={() => setParcelType(type)}
+                            className="accent-[#0B4F9E]"
+                          />
+                          <span>{type}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      {isEn ? 'Parcel Description *' : 'পার্সেলের বিবরণ (ওজন / কী আইটেম) *'}
+                    </label>
+                    <textarea
+                      rows="2"
+                      required
+                      placeholder={isEn ? 'e.g. Document envelope, 1kg gift box, fragile care...' : 'যেমন: জরুরি ফাইল, ১ কেজি বক্স বা সাবধানে নিতে হবে...'}
+                      value={parcelDescription}
+                      onChange={(e) => setParcelDescription(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        {t('bookingModal.areaLabel')}
+                      </label>
+                      <select
+                        value={selectedArea}
+                        onChange={(e) => setSelectedArea(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
+                      >
+                        {dhakaAreas.map((area) => (
+                          <option key={area.id} value={area.id}>
+                            {getAreaName(area)} (৳{area.fee || area.deliveryCharge || 60})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        {t('bookingModal.dateLabel')}
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={selectedDate}
+                        onChange={(e) => setSelectedDate(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : isPersonalAssistance ? (
+              <div className="space-y-4">
+                <div className="bg-sky-50/90 border border-sky-200 rounded-2xl p-3.5">
+                  <h4 className="font-black text-base text-[#062E5D]">
+                    {isEn ? 'Personal Assistance Booking' : 'পার্সোনাল অ্যাসিস্ট্যান্স বুকিং'}
+                  </h4>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    {isEn ? 'Book your assistance service in a few steps.' : 'সহজ কয়েকটি ধাপে আপনার প্রয়োজনীয় সহায়তা বুক করুন।'}
+                  </p>
+                </div>
+
+                {/* ১. Select Service */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5">
+                  <h5 className="font-black text-xs sm:text-sm text-[#062E5D]">
+                    {isEn ? '১. Select Service' : '১. সার্ভিস নির্বাচন করুন (Select Service)'}
+                  </h5>
+                  <div className="space-y-2">
+                    {[
+                      { id: 'assist-errands', label: 'Bill Payment', labelBn: 'বিল পরিশোধ (Bill Payment)' },
+                      { id: 'assist-elderly-hospital', label: 'Hospital Escort', labelBn: 'হাসপাতাল সঙ্গী (Hospital Escort)' },
+                      { id: 'assist-queue-paper', label: 'Queue Support', labelBn: 'লাইনে দাঁড়ানো সহায়তা (Queue Support)' },
+                    ].map((opt) => {
+                      const matchedSrv = services.find((s) => s.id === opt.id);
+                      const isChecked = currentService?.id === opt.id;
+                      return (
+                        <label
+                          key={opt.id}
+                          className={`flex items-center justify-between gap-2.5 p-3 rounded-xl border cursor-pointer text-xs font-bold transition-all ${
+                            isChecked
+                              ? 'border-[#0B4F9E] bg-sky-50 text-[#062E5D] ring-1 ring-[#0B4F9E]/25'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <input
+                              type="radio"
+                              name="assistServiceOpt"
+                              checked={isChecked}
+                              onChange={() => setSelectedServiceId(opt.id)}
+                              className="accent-[#0B4F9E]"
+                            />
+                            <span>{isEn ? opt.label : opt.labelBn}</span>
+                          </div>
+                          {matchedSrv && (
+                            <span className="text-[11px] font-black text-[#0B4F9E]">৳{matchedSrv.price}</span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* ২. Customer Information */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+                  <h5 className="font-black text-xs sm:text-sm text-[#062E5D]">
+                    {isEn ? '২. Customer Information' : '২. গ্রাহকের তথ্য (Customer Information)'}
+                  </h5>
+                  <input
+                    type="text"
+                    required
+                    placeholder={isEn ? 'Customer Name' : 'আপনার নাম লিখুন'}
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    placeholder={isEn ? 'Mobile Number' : 'মোবাইল নম্বর (018xxxxxxxx)'}
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                  />
+                </div>
+
+                {/* ৩. Service Location */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h5 className="font-black text-xs sm:text-sm text-[#062E5D]">
+                      {isEn ? '৩. Service Location' : '৩. সেবার স্থান (Service Location)'}
+                    </h5>
+                    <button
+                      type="button"
+                      disabled={isDetectingLocation}
+                      onClick={() => handleAutoFillGps('delivery')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px]"
+                    >
+                      {isDetectingLocation ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
+                      <span>{isEn ? 'Auto GPS' : '📍 বর্তমান লোকেশন'}</span>
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    placeholder={isEn ? 'Full Address / Hospital / Office' : 'পূর্ণ ঠিকানা / হাসপাতাল / অফিসের নাম'}
+                    value={customerAddress}
+                    onChange={(e) => setCustomerAddress(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                  />
+                </div>
+
+                {/* ৪. Booking Date */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-2">
+                  <h5 className="font-black text-xs sm:text-sm text-[#062E5D]">
+                    {isEn ? '৪. Booking Date' : '৪. বুকিংয়ের তারিখ (Booking Date)'}
+                  </h5>
+                  <input
+                    type="date"
+                    required
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                  />
+                </div>
+              </div>
+            ) : (
             <div className="space-y-3.5">
               <h5 className="font-bold text-sm text-slate-800 flex items-center gap-1.5 border-b pb-2 border-slate-100">
                 <User className="w-4 h-4 text-brand-blue" />
@@ -807,7 +1215,7 @@ export default function BookingModal() {
                 </div>
               </div>
 
-              {/* Context-Aware Pickup Location for Courier / Moving / Anything */}
+              {/* Context-Aware Pickup Location for Moving / Anything */}
               {isPickupDropCategory && (
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
@@ -891,6 +1299,7 @@ export default function BookingModal() {
                 )}
               </div>
             </div>
+            )}
 
             {/* Context-Aware Prescription / Shopping List Upload */}
             {isEmergencyOrGrocery && (
@@ -1078,7 +1487,14 @@ export default function BookingModal() {
                 </button>
               </div>
 
-              {paymentMethod !== 'cod' && (
+              {paymentMethod !== 'cod' && (() => {
+                const methodNumber =
+                  paymentMethod === 'nagad'
+                    ? brandInfo.nagad || brandInfo.bkash || brandInfo.hotline || '01869544724'
+                    : paymentMethod === 'rocket'
+                    ? brandInfo.rocket || brandInfo.bkash || brandInfo.hotline || '01869544724'
+                    : brandInfo.bkash || brandInfo.hotline || '01869544724';
+                return (
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs space-y-3 animate-fade-in">
                   <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
                     <div>
@@ -1086,7 +1502,7 @@ export default function BookingModal() {
                         {paymentMethod.toUpperCase()} পার্সোনাল / মার্চেন্ট নম্বর:
                       </span>
                       <strong className="text-slate-900 font-mono text-sm">
-                        {brandInfo.bkash || brandInfo.hotline || '01869544724'}
+                        {methodNumber}
                       </strong>
                       <span className="text-[10px] text-emerald-600 font-bold block">
                         (Send Money অথবা Make Payment করুন)
@@ -1095,8 +1511,8 @@ export default function BookingModal() {
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard.writeText(brandInfo.bkash || '01869544724');
-                        alert('নম্বরটি কপি করা হয়েছে: ' + (brandInfo.bkash || '01869544724'));
+                        navigator.clipboard.writeText(methodNumber);
+                        alert('নম্বরটি কপি করা হয়েছে: ' + methodNumber);
                       }}
                       className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold shrink-0 transition-colors"
                     >
@@ -1181,7 +1597,8 @@ export default function BookingModal() {
                     ℹ️ অর্ডার সাবমিট করার পর আমাদের অ্যাডমিন পেমেন্ট স্লিপ ও প্রেরক নম্বর ভেরিফাই করে আপনার পেমেন্ট নিশ্চিত (Confirm) করবেন।
                   </p>
                 </div>
-              )}
+                );
+              })()}
             </div>
 
             {/* Promo Code Input */}

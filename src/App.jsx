@@ -36,6 +36,7 @@ function ScrollToTop() {
 import HomePage from './pages/HomePage';
 
 // Code-split pages for lightning-fast initial load
+const ServicesPage = React.lazy(() => import('./pages/ServicesPage'));
 const CategoryPage = React.lazy(() => import('./pages/CategoryPage'));
 const BookingTrackingPage = React.lazy(() => import('./pages/BookingTrackingPage'));
 const CustomerAccountPage = React.lazy(() => import('./pages/CustomerAccountPage'));
@@ -121,6 +122,7 @@ function AppContent() {
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/services" element={<ServicesPage />} />
             <Route path="/category/:categoryId" element={<CategoryPage />} />
             <Route path="/track" element={<BookingTrackingPage />} />
             <Route path="/track/:bookingId" element={<BookingTrackingPage />} />
