@@ -94,6 +94,7 @@ export default function BookingModal() {
   const [deliveryLandmark, setDeliveryLandmark] = useState('');
   const [parcelType, setParcelType] = useState('General Parcel');
   const [parcelDescription, setParcelDescription] = useState('');
+  const [assistDuration, setAssistDuration] = useState('2 Hours');
 
   const [selectedDate, setSelectedDate] = useState(() => {
     const today = new Date().toISOString().split('T')[0];
@@ -232,6 +233,7 @@ export default function BookingModal() {
     'parcel-courier',
     'anything-delivery',
     'moving-services',
+    'vehicle-rental',
   ].includes(currentService?.categoryId);
 
   const isVehicleRental = currentService?.categoryId === 'vehicle-rental';
@@ -333,6 +335,14 @@ export default function BookingModal() {
       setModalStep('confirm');
       return;
     }
+    if (isVehicleRental && !pickupAddress.trim()) {
+      setDetailsError(
+        isEn
+          ? 'Please enter From (pickup location) and To (destination) to continue.'
+          : 'গাড়ি ভাড়ার জন্য কোথা থেকে উঠবেন (From) এবং কোথায় যাবেন (To) দুটি ঠিকানাই লিখুন।'
+      );
+      return;
+    }
     if (!customerName.trim() || !customerPhone.trim() || !customerAddress.trim()) {
       setDetailsError(
         isEn
@@ -349,6 +359,14 @@ export default function BookingModal() {
     setPaymentError('');
     setDetailsError('');
 
+    if (isVehicleRental && !pickupAddress.trim()) {
+      setDetailsError(
+        isEn
+          ? 'Please enter From (pickup location) and To (destination) to continue.'
+          : 'গাড়ি ভাড়ার জন্য কোথা থেকে উঠবেন (From) এবং কোথায় যাবেন (To) দুটি ঠিকানাই লিখুন।'
+      );
+      return;
+    }
     if (!customerName.trim() || !customerPhone.trim() || !customerAddress.trim()) {
       setModalStep('details');
       setDetailsError(
@@ -403,11 +421,13 @@ export default function BookingModal() {
     if (isParcelCategory) {
       const parcelSummary = `[পার্সেল: ${parcelType} | বিবরণ: ${parcelDescription.trim()}] [প্রাপক: ${receiverName.trim()} (${receiverPhone.trim()})]${pickupLandmark.trim() ? ` [পিকআপ ল্যান্ডমার্ক: ${pickupLandmark.trim()}]` : ''}${deliveryLandmark.trim() ? ` [ডেলিভারি ল্যান্ডমার্ক: ${deliveryLandmark.trim()}]` : ''}`;
       combinedNotes = `${parcelSummary} ${combinedNotes}`.trim();
-    } else if (isPickupDropCategory && pickupAddress.trim()) {
+    } else if (isPersonalAssistance) {
+      combinedNotes = `[সময়কাল/Duration: ${assistDuration}] ${combinedNotes}`.trim();
+    } else if (isPickupDropCategory && currentService?.categoryId !== 'vehicle-rental' && pickupAddress.trim()) {
       combinedNotes = `[পিকআপ: ${pickupAddress.trim()}] ` + combinedNotes;
     }
     if (isVehicleRental) {
-      combinedNotes = `[ভাড়ার ধরন: ${rentalType}] ` + combinedNotes;
+      combinedNotes = `[ভাড়ার ধরন: ${rentalType}]${pickupAddress.trim() ? ` [From (উঠবেন): ${pickupAddress.trim()} → To (যাবেন): ${customerAddress.trim()}]` : ''} ` + combinedNotes;
     }
     if (attachmentName) {
       combinedNotes += ` [ফাইল সংযুক্ত: ${attachmentName}]`;
@@ -509,7 +529,11 @@ export default function BookingModal() {
                     : modalStep === 'select'
                     ? (isEn ? 'Step 1: Select Service' : 'ধাপ ১: সেবা নির্বাচন করুন')
                     : modalStep === 'details'
-                    ? (isEn ? 'Step 2: Location, Address & Time' : 'ধাপ ২: ঠিকানা ও সময় দিন')
+                    ? isParcelCategory
+                      ? (isEn ? 'Book a Parcel Delivery' : 'পার্সেল ডেলিভারি ফর্ম')
+                      : isPersonalAssistance
+                      ? (isEn ? 'Personal Assistance Booking' : 'পার্সোনাল অ্যাসিস্ট্যান্স বুকিং')
+                      : (isEn ? 'Step 2: Location, Address & Time' : 'ধাপ ২: ঠিকানা ও সময় দিন')
                     : (isEn ? 'Step 3: Price & Confirm Booking' : 'ধাপ ৩: মূল্য ও কনফার্ম বুকিং')}
                 </h3>
                 <p className="text-[11px] sm:text-xs text-sky-100 truncate">
@@ -1143,6 +1167,100 @@ export default function BookingModal() {
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
                   />
                 </div>
+
+                {/* ৫. Preferred Time */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-2">
+                  <h5 className="font-black text-xs sm:text-sm text-[#062E5D]">
+                    {isEn ? '৫. Preferred Time' : '৫. পছন্দের সময় (Preferred Time)'}
+                  </h5>
+                  <select
+                    value={selectedTimeSlot}
+                    onChange={(e) => setSelectedTimeSlot(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                  >
+                    {timeSlots.map((slot, idx) => {
+                      const lbl = getTimeSlotLabel(slot);
+                      return (
+                        <option key={idx} value={lbl}>
+                          {lbl}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                {/* ৬. Duration */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-2">
+                  <h5 className="font-black text-xs sm:text-sm text-[#062E5D]">
+                    {isEn ? '৬. Duration' : '৬. সময়কাল (Duration)'}
+                  </h5>
+                  <select
+                    value={assistDuration}
+                    onChange={(e) => setAssistDuration(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                  >
+                    <option value="1 Hour">{isEn ? '1 Hour' : '১ ঘণ্টা (1 Hour)'}</option>
+                    <option value="2 Hours">{isEn ? '2 Hours' : '২ ঘণ্টা (2 Hours)'}</option>
+                    <option value="3 Hours">{isEn ? '3 Hours' : '৩ ঘণ্টা (3 Hours)'}</option>
+                    <option value="Half Day (4 Hours)">{isEn ? 'Half Day (4 Hours)' : 'হাফ-ডে / ৪ ঘণ্টা'}</option>
+                    <option value="Full Day (8 Hours)">{isEn ? 'Full Day (8 Hours)' : 'ফুল-ডে / ৮ ঘণ্টা'}</option>
+                  </select>
+                </div>
+
+                {/* ৭. Additional Instructions */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-2">
+                  <h5 className="font-black text-xs sm:text-sm text-[#062E5D]">
+                    {isEn ? '৭. Additional Instructions' : '৭. অতিরিক্ত নির্দেশনা (Additional Instructions)'}
+                  </h5>
+                  <textarea
+                    rows="3"
+                    placeholder={isEn ? 'Describe what assistance you need...' : 'কী ধরনের সহায়তা প্রয়োজন বিস্তারিত লিখুন...'}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B4F9E]/30"
+                  />
+                </div>
+
+                {/* ৮. Payment Method */}
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5">
+                  <h5 className="font-black text-xs sm:text-sm text-[#062E5D]">
+                    {isEn ? '৮. Payment Method' : '৮. পেমেন্ট পদ্ধতি (Payment Method)'}
+                  </h5>
+                  <div className="space-y-2">
+                    <label
+                      className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer text-xs font-bold transition-all ${
+                        paymentMethod === 'cod'
+                          ? 'border-[#0B4F9E] bg-sky-50 text-[#062E5D] ring-1 ring-[#0B4F9E]/25'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="assistPayMethod"
+                        checked={paymentMethod === 'cod'}
+                        onChange={() => setPaymentMethod('cod')}
+                        className="accent-[#0B4F9E]"
+                      />
+                      <span>{isEn ? 'Cash / Pay After Service' : 'ক্যাশ / কাজ শেষে পরিশোধ (Cash)'}</span>
+                    </label>
+                    <label
+                      className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer text-xs font-bold transition-all ${
+                        paymentMethod !== 'cod'
+                          ? 'border-[#0B4F9E] bg-sky-50 text-[#062E5D] ring-1 ring-[#0B4F9E]/25'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="assistPayMethod"
+                        checked={paymentMethod !== 'cod'}
+                        onChange={() => setPaymentMethod('bkash')}
+                        className="accent-[#0B4F9E]"
+                      />
+                      <span>{isEn ? 'Online Payment (bKash / Nagad / Rocket)' : 'অনলাইন পেমেন্ট (বিকাশ / নগদ / রকেট)'}</span>
+                    </label>
+                  </div>
+                </div>
               </div>
             ) : (
             <div className="space-y-3.5">
@@ -1215,13 +1333,15 @@ export default function BookingModal() {
                 </div>
               </div>
 
-              {/* Context-Aware Pickup Location for Moving / Anything */}
+              {/* Context-Aware From / Pickup Location for Vehicle Rental, Moving, Anything */}
               {isPickupDropCategory && (
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <label className="block text-xs font-bold text-indigo-800 flex items-center gap-1">
                       <Navigation className="w-3.5 h-3.5 text-indigo-600" />
-                      {isEn ? 'Pickup Address (Where to collect from)' : 'পিকআপ ঠিকানা (যেখান থেকে মালামাল তোলা হবে)'}
+                      {isVehicleRental
+                        ? (isEn ? 'From — Pickup Location (Where to pick up) *' : 'From — কোথা থেকে উঠবেন (পিকআপ ঠিকানা) *')
+                        : (isEn ? 'Pickup Address (Where to collect from)' : 'পিকআপ ঠিকানা (যেখান থেকে মালামাল তোলা হবে)')}
                     </label>
                     <button
                       type="button"
@@ -1235,7 +1355,12 @@ export default function BookingModal() {
                   </div>
                   <input
                     type="text"
-                    placeholder={isEn ? 'e.g. Kolatoli Road, Coxs Bazar...' : 'যেমন: কলাতলী রোড, হোটেল-মোটেল জোন...'}
+                    required={isVehicleRental}
+                    placeholder={
+                      isVehicleRental
+                        ? (isEn ? "e.g. Kolatoli Mor, Hotel Motel Zone, Cox's Bazar..." : 'যেমন: কলাতলী মোড়, হোটেল-মোটেল জোন, কক্সবাজার...')
+                        : (isEn ? 'e.g. Kolatoli Road, Coxs Bazar...' : 'যেমন: কলাতলী রোড, হোটেল-মোটেল জোন...')
+                    }
                     value={pickupAddress}
                     onChange={(e) => setPickupAddress(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/30 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400/40"
@@ -1246,7 +1371,9 @@ export default function BookingModal() {
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
                   <label className="block text-xs font-semibold text-slate-700">
-                    {isPickupDropCategory
+                    {isVehicleRental
+                      ? (isEn ? 'To — Drop-off / Destination *' : 'To — কোথায় যাবেন (গন্তব্যের ঠিকানা) *')
+                      : isPickupDropCategory
                       ? (isEn ? 'Delivery / Destination Address *' : 'ডেলিভারি / গন্তব্যের পূর্ণ ঠিকানা *')
                       : t('bookingModal.addressLabel')}
                   </label>
@@ -1328,59 +1455,63 @@ export default function BookingModal() {
               </div>
             )}
 
-            {/* Time Slot Selection */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-brand-blue" />
-                {t('bookingModal.timeSlotLabel')}
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {timeSlots.map((slot, index) => {
-                  const label = getTimeSlotLabel(slot);
-                  const isSelected = selectedTimeSlot === label;
-                  const isExpress =
-                    label &&
-                    (label.includes('জরুরি') ||
-                      label.includes('Emergency') ||
-                      label.includes('Express'));
-                  return (
-                    <button
-                      key={index}
-                      type="button"
-                      onClick={() => setSelectedTimeSlot(label)}
-                      className={`text-left p-2.5 sm:p-3 rounded-xl border text-xs font-medium transition-all ${
-                        isSelected
-                          ? 'border-brand-blue bg-brand-ice/80 text-brand-darkBlue ring-2 ring-brand-blue/30 font-bold'
-                          : 'border-slate-200 hover:bg-slate-50 text-slate-700'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span>{label}</span>
-                        {isExpress && (
-                          <span className="text-[9px] bg-rose-500 text-white font-bold px-1.5 py-0.5 rounded-full shrink-0">
-                            Express
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            {/* Time Slot Selection & Special Instructions (hidden for Personal Assistance which has its own 5-8 sections) */}
+            {!isPersonalAssistance && (
+              <>
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-brand-blue" />
+                    {t('bookingModal.timeSlotLabel')}
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {timeSlots.map((slot, index) => {
+                      const label = getTimeSlotLabel(slot);
+                      const isSelected = selectedTimeSlot === label;
+                      const isExpress =
+                        label &&
+                        (label.includes('জরুরি') ||
+                          label.includes('Emergency') ||
+                          label.includes('Express'));
+                      return (
+                        <button
+                          key={index}
+                          type="button"
+                          onClick={() => setSelectedTimeSlot(label)}
+                          className={`text-left p-2.5 sm:p-3 rounded-xl border text-xs font-medium transition-all ${
+                            isSelected
+                              ? 'border-brand-blue bg-brand-ice/80 text-brand-darkBlue ring-2 ring-brand-blue/30 font-bold'
+                              : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span>{label}</span>
+                            {isExpress && (
+                              <span className="text-[9px] bg-rose-500 text-white font-bold px-1.5 py-0.5 rounded-full shrink-0">
+                                Express
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-            {/* Special Instructions */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {t('bookingModal.notesLabel')}
-              </label>
-              <input
-                type="text"
-                placeholder={t('bookingModal.notesPlaceholder')}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
-              />
-            </div>
+                {/* Special Instructions */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t('bookingModal.notesLabel')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={t('bookingModal.notesPlaceholder')}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
+                  />
+                </div>
+              </>
+            )}
 
             {/* Step 2 Navigation Buttons */}
             <div className="flex items-center gap-2.5 pt-2 pb-1">

@@ -151,12 +151,59 @@ function AppContent() {
   );
 }
 
+// Global resilient ErrorBoundary so a runtime render error never shows a blank white screen
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Unexpected error' };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('[AppErrorBoundary]', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-5">
+          <div className="max-w-md w-full bg-white rounded-3xl p-6 border border-slate-200 shadow-lg text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-sky-50 text-[#0B4F9E] font-black text-xl flex items-center justify-center mx-auto border border-sky-200">
+              !
+            </div>
+            <h2 className="text-lg font-black text-slate-900">সাময়িক ত্রুটি দেখা দিয়েছে</h2>
+            <p className="text-xs text-slate-500">
+              চিন্তার কিছু নেই — নিচের বাটনে ক্লিক করলে অ্যাপটি আবার স্বাভাবিকভাবে চালু হবে।
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, message: '' });
+                window.location.href = '/';
+              }}
+              className="w-full py-3 rounded-2xl bg-[#0B4F9E] hover:bg-[#062E5D] text-white font-bold text-xs shadow"
+            >
+              হোম পেজে ফিরে যান
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <ServiceProvider>
-      <Router>
-        <AppContent />
-      </Router>
-    </ServiceProvider>
+    <AppErrorBoundary>
+      <ServiceProvider>
+        <Router>
+          <AppContent />
+        </Router>
+      </ServiceProvider>
+    </AppErrorBoundary>
   );
 }

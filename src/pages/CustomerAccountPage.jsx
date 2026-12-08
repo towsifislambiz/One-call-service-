@@ -80,6 +80,7 @@ export default function CustomerAccountPage() {
     addReview,
     submitCustomerReview,
     requestBookingRefund,
+    cancelBookingByCustomer,
     addToast,
     lang,
     t,
@@ -172,8 +173,9 @@ export default function CustomerAccountPage() {
     }
   }, [searchParams]);
 
-  // Order Details Modal
+  // Order Details Modal & Cancel Confirm state
   const [selectedOrderModal, setSelectedOrderModal] = useState(null);
+  const [confirmCancelOrderId, setConfirmCancelOrderId] = useState(null);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -1924,6 +1926,82 @@ export default function CustomerAccountPage() {
                             )}
                           </div>
 
+                          {/* Customer Order Cancel Control (Pending = Self Cancel | Staff Booked = Locked + WhatsApp Cancel) */}
+                          {b.status !== 'completed' && b.status !== 'cancelled' && (() => {
+                            const hasAssignedStaff = Boolean(
+                              b.assignedStaffId ||
+                                b.staffApprovalStatus === 'pending_admin' ||
+                                b.status === 'assigned' ||
+                                b.status === 'in_progress'
+                            );
+                            const waDigits = String(brandInfo?.whatsapp || brandInfo?.hotline || '01869544724')
+                              .replace(/[^\d]/g, '')
+                              .replace(/^88/, '');
+                            const waText = encodeURIComponent(
+                              `আসসালামু আলাইকুম, আমি আমার অর্ডার #${b.id} (${b.serviceName}) বাতিল করতে চাই। আমার নাম: ${b.customerName || ''}, মোবাইল: ${b.customerPhone || ''}।`
+                            );
+                            return (
+                              <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                                {!hasAssignedStaff && b.status === 'pending' ? (
+                                  confirmCancelOrderId === b.id ? (
+                                    <div className="w-full flex flex-wrap items-center justify-between gap-2 bg-rose-50 border border-rose-200 p-2.5 rounded-xl">
+                                      <span className="text-[11px] font-bold text-rose-800">
+                                        {lang === 'bn' ? 'সত্যিই অর্ডারটি বাতিল করতে চান?' : 'Confirm cancelling this order?'}
+                                      </span>
+                                      <div className="flex items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            cancelBookingByCustomer(b.id);
+                                            setConfirmCancelOrderId(null);
+                                          }}
+                                          className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black"
+                                        >
+                                          {lang === 'bn' ? 'হ্যাঁ, বাতিল করুন' : 'Yes, Cancel'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmCancelOrderId(null)}
+                                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-bold"
+                                        >
+                                          {lang === 'bn' ? 'থাক' : 'Keep'}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmCancelOrderId(b.id)}
+                                      className="px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold transition-colors"
+                                    >
+                                      {lang === 'bn' ? 'অর্ডার বাতিল করুন' : 'Cancel Order'}
+                                    </button>
+                                  )
+                                ) : (
+                                  <div className="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 p-2.5 rounded-xl">
+                                    <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-slate-700">
+                                      <Lock className="w-3.5 h-3.5 text-amber-600" />
+                                      <span>
+                                        {lang === 'bn'
+                                          ? 'স্টাফ বুকিং হওয়ায় সরাসরি বাতিল লকড'
+                                          : 'Cancel Locked (Staff Assigned)'}
+                                      </span>
+                                    </span>
+                                    <a
+                                      href={`https://wa.me/88${waDigits}?text=${waText}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-xs"
+                                    >
+                                      <MessageCircle className="w-3.5 h-3.5" />
+                                      <span>{lang === 'bn' ? 'WhatsApp-এ বাতিলের অনুরোধ' : 'Request Cancel on WhatsApp'}</span>
+                                    </a>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
+
                           {/* Inline Review Form */}
                           {reviewingBooking?.id === b.id && (
                             <form
@@ -3131,7 +3209,59 @@ export default function CustomerAccountPage() {
                 </div>
               )}
 
-              {/* Action Buttons */}
+              {/* Action Buttons (including WhatsApp Cancel Lock inside modal too) */}
+              {liveOrder.status !== 'completed' && liveOrder.status !== 'cancelled' && (() => {
+                const modalHasStaff = Boolean(
+                  liveOrder.assignedStaffId ||
+                    liveOrder.staffApprovalStatus === 'pending_admin' ||
+                    liveOrder.status === 'assigned' ||
+                    liveOrder.status === 'in_progress'
+                );
+                const waDigits = String(brandInfo?.whatsapp || brandInfo?.hotline || '01869544724')
+                  .replace(/[^\d]/g, '')
+                  .replace(/^88/, '');
+                const waText = encodeURIComponent(
+                  `আসসালামু আলাইকুম, আমি আমার অর্ডার #${liveOrder.id} (${liveOrder.serviceName}) বাতিল করতে চাই। আমার নাম: ${liveOrder.customerName || ''}, মোবাইল: ${liveOrder.customerPhone || ''}।`
+                );
+                return (
+                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    {!modalHasStaff && liveOrder.status === 'pending' ? (
+                      <>
+                        <span className="text-[11px] font-semibold text-slate-600">
+                          {lang === 'bn' ? 'স্টাফ নির্ধারণের আগে বাতিল করতে পারেন:' : 'Cancel before staff assignment:'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            cancelBookingByCustomer(liveOrder.id);
+                            setSelectedOrderModal(null);
+                          }}
+                          className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold"
+                        >
+                          {lang === 'bn' ? 'অর্ডার বাতিল করুন' : 'Cancel Order'}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-slate-700">
+                          <Lock className="w-3.5 h-3.5 text-amber-600" />
+                          <span>{lang === 'bn' ? 'সরাসরি বাতিল লকড — WhatsApp-এ যোগাযোগ করুন' : 'Cancel Locked — Contact WhatsApp'}</span>
+                        </span>
+                        <a
+                          href={`https://wa.me/88${waDigits}?text=${waText}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>WhatsApp</span>
+                        </a>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
+
               <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
                 <a
                   href={`tel:${brandInfo.hotline}`}

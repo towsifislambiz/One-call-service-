@@ -52,6 +52,7 @@ export default function StaffDashboard() {
     logoutCustomer,
     toggleStaffStatus,
     updateBookingStatus,
+    computeBookingSplit,
     requestStaffClaim,
     remindAdminForStaffApproval,
     updateStaffProfileRealtime,
@@ -759,7 +760,7 @@ export default function StaffDashboard() {
   const completedJobs = myJobs.filter((b) => b.status === 'completed');
   const newJobAlerts = myJobs.filter((b) => b.status === 'assigned');
   const availableUnassignedJobs = bookings.filter((b) => !b.assignedStaffId && b.status === 'pending');
-  const computedCompletedEarned = completedJobs.reduce((sum, b) => sum + (b.total ? b.total * 0.7 : 0), 0);
+  const computedCompletedEarned = completedJobs.reduce((sum, b) => sum + computeBookingSplit(b).staffAmount, 0);
   const totalEarned = Math.max(Number(currentStaff.totalEarnings || 0), computedCompletedEarned);
   const totalCompletedCount = Math.max(Number(currentStaff.completedJobs || 0), completedJobs.length);
   const isAvailable = currentStaff.status !== 'busy' && currentStaff.status !== 'offduty';
@@ -801,7 +802,8 @@ export default function StaffDashboard() {
     }
 
     if (nextStatus === 'completed') {
-      const earnedShare = Math.round((job.total || 0) * 0.7);
+      const splitInfo = computeBookingSplit(job);
+      const earnedShare = splitInfo.staffAmount;
       sendNotification({
         targetRole: 'admin',
         bookingId,
@@ -920,7 +922,7 @@ export default function StaffDashboard() {
               <strong className="text-xl font-black text-emerald-300">{totalCompletedCount}</strong>
             </div>
             <div className="bg-white/10 rounded-2xl p-3 text-center border border-white/10">
-              <span className="text-[10px] text-sky-200 block">কমিশন আয় (৭০%)</span>
+              <span className="text-[10px] text-sky-200 block">কমিশন আয় (সার্ভিস ভিত্তিক)</span>
               <strong className="text-xl font-black text-amber-300">৳{Math.round(totalEarned)}</strong>
             </div>
             <div className="bg-white/10 rounded-2xl p-3 text-center border border-white/10">
@@ -1071,11 +1073,18 @@ export default function StaffDashboard() {
                           <h4 className="font-bold text-slate-900 text-base mt-1">{job.serviceName}</h4>
                         </div>
                         <div className="text-left sm:text-right">
-                          <span className="text-[11px] text-slate-400 block">আপনার ৭০% আয় / মোট বিল</span>
-                          <span className="text-base font-black text-emerald-600">
-                            ৳{Math.round((job.total || 0) * 0.7)}
-                          </span>{' '}
-                          <span className="text-xs text-slate-500">(মোট ৳{job.total})</span>
+                          {(() => {
+                            const jSplit = computeBookingSplit(job);
+                            return (
+                              <>
+                                <span className="text-[11px] text-slate-400 block">আপনার {jSplit.staffPct}% আয় / মোট বিল</span>
+                                <span className="text-base font-black text-emerald-600">
+                                  ৳{jSplit.staffAmount}
+                                </span>{' '}
+                                <span className="text-xs text-slate-500">(মোট ৳{job.total})</span>
+                              </>
+                            );
+                          })()}
                         </div>
                       </div>
 
@@ -1090,10 +1099,18 @@ export default function StaffDashboard() {
                             {job.customerPhone}
                           </a>
                         </div>
+                        {job.pickupAddress && (
+                          <div className="sm:col-span-2 bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-200/80">
+                            <span className="text-indigo-700 font-bold block text-[11px]">📍 পিকআপ / কোথা থেকে (From):</span>
+                            <span className="font-semibold text-slate-900">{job.pickupAddress}</span>
+                            {job.pickupLandmark && <span className="text-[11px] text-slate-500 block">ল্যান্ডমার্ক: {job.pickupLandmark}</span>}
+                          </div>
+                        )}
                         <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div>
-                            <span className="text-slate-400 block">সম্পূর্ণ ঠিকানা:</span>
+                            <span className="text-slate-400 block">{job.pickupAddress ? '📍 গন্তব্য / কোথায় যাবেন (To):' : 'সম্পূর্ণ ঠিকানা:'}</span>
                             <span className="font-semibold text-slate-800">{job.customerAddress}</span>
+                            {job.deliveryLandmark && <span className="text-[11px] text-slate-500 block">ল্যান্ডমার্ক: {job.deliveryLandmark}</span>}
                           </div>
                           {(job.locationUrl || (job.customerLat && job.customerLng)) && (
                             <a
@@ -1238,7 +1255,7 @@ export default function StaffDashboard() {
             <div className="bg-gradient-to-r from-emerald-600 to-teal-700 rounded-3xl p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <span className="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-white/20">
-                  ৭০% স্টাফ কমিশন ওয়ালেট
+                  সার্ভিস অনুযায়ী স্টাফ কমিশন ওয়ালেট
                 </span>
                 <h3 className="text-3xl font-black mt-2">৳{Math.round(totalEarned)}</h3>
                 <p className="text-xs text-emerald-100 mt-1">
@@ -1258,25 +1275,28 @@ export default function StaffDashboard() {
               <h3 className="font-black text-sm text-slate-900">সম্পন্ন কাজের ও আয়ের তালিকা ({completedJobs.length})</h3>
               {completedJobs.length === 0 ? (
                 <p className="text-xs text-slate-500 py-6 text-center">
-                  এখনো কোনো কাজ সম্পন্ন হয়নি। প্রথম কাজ সম্পন্ন হলেই এখানে ৭০% কমিশন হিসাব দেখতে পাবেন।
+                  এখনো কোনো কাজ সম্পন্ন হয়নি। প্রথম কাজ সম্পন্ন হলেই সার্ভিস রেট অনুযায়ী আপনার আয় এখানে যুক্ত হবে।
                 </p>
               ) : (
                 <div className="space-y-2.5">
-                  {completedJobs.map((cj) => (
-                    <div key={cj.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs">
-                      <div className="min-w-0">
-                        <span className="font-mono font-black text-brand-blue">#{cj.id}</span>
-                        <h4 className="font-bold text-slate-900 truncate">{cj.serviceName}</h4>
-                        <span className="text-[11px] text-slate-500">{cj.date} • {cj.customerName}</span>
+                  {completedJobs.map((cj) => {
+                    const cjSplit = computeBookingSplit(cj);
+                    return (
+                      <div key={cj.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs">
+                        <div className="min-w-0">
+                          <span className="font-mono font-black text-brand-blue">#{cj.id}</span>
+                          <h4 className="font-bold text-slate-900 truncate">{cj.serviceName}</h4>
+                          <span className="text-[11px] text-slate-500">{cj.date} • {cj.customerName}</span>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <strong className="text-sm font-black text-emerald-600 block">
+                            +৳{cjSplit.staffAmount} ({cjSplit.staffPct}%)
+                          </strong>
+                          <span className="text-[10px] text-slate-400">মোট বিল ৳{cj.total}</span>
+                        </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <strong className="text-sm font-black text-emerald-600 block">
-                          +৳{Math.round((cj.total || 0) * 0.7)}
-                        </strong>
-                        <span className="text-[10px] text-slate-400">মোট বিল ৳{cj.total}</span>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

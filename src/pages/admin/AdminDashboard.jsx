@@ -79,9 +79,6 @@ export default function AdminDashboard() {
     pendingReviews,
     approveReview,
     deleteReview,
-    firebaseStatus,
-    lastSyncTime,
-    syncToCloudNow,
     updateBookingStatus,
     assignStaff,
     bookAndAlertStaff,
@@ -90,9 +87,14 @@ export default function AdminDashboard() {
     updateBookingEta,
     confirmPayment,
     processBookingRefund,
+    unlockInProgressBooking,
     accountingMeta,
     markMonthlyPdfDownloaded,
     purgePreviousMonthRecords,
+    DEFAULT_COMMISSION_RULES,
+    commissionRules,
+    updateCommissionRules,
+    computeBookingSplit,
     updateCustomRequestStatus,
     addService,
     updateService,
@@ -109,6 +111,7 @@ export default function AdminDashboard() {
     addToast,
     lang,
     t,
+    getAreaName,
     siteHeadings,
     updateSiteHeadings,
     DEFAULT_SITE_HEADINGS,
@@ -282,6 +285,7 @@ export default function AdminDashboard() {
     bkash: siteHeadings?.bkash || DEFAULT_SITE_HEADINGS.bkash,
     nagad: siteHeadings?.nagad || DEFAULT_SITE_HEADINGS.nagad,
     rocket: siteHeadings?.rocket || DEFAULT_SITE_HEADINGS.rocket,
+    emergencyUnlockPasscode: siteHeadings?.emergencyUnlockPasscode || DEFAULT_SITE_HEADINGS.emergencyUnlockPasscode,
     promoBanner: siteHeadings?.promoBanner || DEFAULT_SITE_HEADINGS.promoBanner,
   }));
 
@@ -295,6 +299,27 @@ export default function AdminDashboard() {
   const isPdfDownloadedThisMonth = accountingMeta?.lastPdfDownloadedMonth === currentMonthKey;
   const [selectedLedgerDate, setSelectedLedgerDate] = useState(todayIsoKey);
   const [showMonthlyPdfModal, setShowMonthlyPdfModal] = useState(false);
+
+  // Emergency Unlock Modal for In-Progress Orders
+  const [emergencyUnlockTarget, setEmergencyUnlockTarget] = useState(null);
+  const [emergencyPasscodeInput, setEmergencyPasscodeInput] = useState('');
+  const [emergencyUnlockReason, setEmergencyUnlockReason] = useState('');
+  const [emergencyUnlockError, setEmergencyUnlockError] = useState('');
+
+  // 3-Part Payments Hub & Service-Wise Commission Rules State
+  const [paymentSubTab, setPaymentSubTab] = useState('total_sale'); // total_sale | staff_sale | admin_payment
+  const [staffSaleServiceFilter, setStaffSaleServiceFilter] = useState('all');
+  const [staffSalePeriod, setStaffSalePeriod] = useState('month'); // month | today | all
+  const [commissionDraft, setCommissionDraft] = useState(() => ({
+    ...DEFAULT_COMMISSION_RULES,
+    ...(commissionRules || {}),
+  }));
+
+  useEffect(() => {
+    if (commissionRules) {
+      setCommissionDraft({ ...DEFAULT_COMMISSION_RULES, ...commissionRules });
+    }
+  }, [commissionRules, DEFAULT_COMMISSION_RULES]);
 
   useEffect(() => {
     if (siteHeadings) {
@@ -379,8 +404,9 @@ export default function AdminDashboard() {
     const dueTotal = nonCancelled
       .filter((b) => b.paymentStatus !== 'paid' && b.paymentStatus !== 'refunded')
       .reduce((s, b) => s + (b.total || 0), 0);
-    const staffShare70 = Math.round(completedIncome * 0.7);
-    const companyNet30 = Math.round(completedIncome * 0.3);
+    const staffShare70 = done.reduce((s, b) => s + computeBookingSplit(b).staffAmount, 0);
+    const companyNet30 = done.reduce((s, b) => s + computeBookingSplit(b).adminAmount, 0);
+    const vatTotalMonth = done.reduce((s, b) => s + computeBookingSplit(b).vatAmount, 0);
     const refundedAmount = refunded.reduce((s, b) => s + (b.refundAmount || b.total || 0), 0);
 
     // Group by calendar date in current month (1..daysInCurrentMonth)
@@ -388,7 +414,16 @@ export default function AdminDashboard() {
     monthBookings.forEach((b) => {
       const dk = resolveKey(b);
       if (!dailyMap[dk]) {
-        dailyMap[dk] = { dateKey: dk, bookings: [], totalValue: 0, completedIncome: 0, count: 0 };
+        dailyMap[dk] = {
+          dateKey: dk,
+          bookings: [],
+          totalValue: 0,
+          completedIncome: 0,
+          staffShare: 0,
+          adminShare: 0,
+          vatShare: 0,
+          count: 0,
+        };
       }
       dailyMap[dk].bookings.push(b);
       dailyMap[dk].count += 1;
@@ -396,7 +431,11 @@ export default function AdminDashboard() {
         dailyMap[dk].totalValue += b.total || 0;
       }
       if (b.status === 'completed') {
+        const sp = computeBookingSplit(b);
         dailyMap[dk].completedIncome += b.total || 0;
+        dailyMap[dk].staffShare += sp.staffAmount;
+        dailyMap[dk].adminShare += sp.adminAmount;
+        dailyMap[dk].vatShare += sp.vatAmount;
       }
     });
 
@@ -412,10 +451,11 @@ export default function AdminDashboard() {
       dueTotal,
       staffShare70,
       companyNet30,
+      vatTotalMonth,
       refundedAmount,
       dailyMap,
     };
-  }, [bookings, currentMonthKey, todayIsoKey]);
+  }, [bookings, currentMonthKey, todayIsoKey, commissionRules]);
 
   const selectedDayLedger = useMemo(() => {
     const dayData = monthlyAccountingStats.dailyMap[selectedLedgerDate] || {
@@ -423,6 +463,9 @@ export default function AdminDashboard() {
       bookings: [],
       totalValue: 0,
       completedIncome: 0,
+      staffShare: 0,
+      adminShare: 0,
+      vatShare: 0,
       count: 0,
     };
     const dayOrders = dayData.bookings;
@@ -434,8 +477,9 @@ export default function AdminDashboard() {
       paidDay,
       cashDay,
       digitalDay,
-      staffShare70: Math.round(dayData.completedIncome * 0.7),
-      companyNet30: Math.round(dayData.completedIncome * 0.3),
+      staffShare70: dayData.staffShare || 0,
+      companyNet30: dayData.adminShare || 0,
+      vatShare: dayData.vatShare || 0,
     };
   }, [monthlyAccountingStats, selectedLedgerDate]);
 
@@ -993,26 +1037,6 @@ export default function AdminDashboard() {
               iconClassName="w-4 h-4 text-amber-600"
               label={lang === 'bn' ? 'অ্যালার্ট' : 'Alerts'}
             />
-            {/* Live Real-Time Firebase Cloud Badge */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-              <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  firebaseStatus === 'connected' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'
-                }`}
-              ></span>
-              <span className="text-[11px] font-bold text-slate-700">
-                {firebaseStatus === 'connected'
-                  ? (lang === 'bn' ? 'ফায়ারবেস ক্লাউড সিঙ্কড' : 'Firebase Cloud Synced')
-                  : (lang === 'bn' ? 'লোকাল মোড' : 'Local Offline')}
-              </span>
-              <button
-                onClick={syncToCloudNow}
-                title={lang === 'bn' ? 'এখনই ক্লাউড ডাটাবেসে ফোর্স সিঙ্ক করুন' : 'Force sync to Firebase Cloud'}
-                className="text-[10px] text-brand-blue hover:text-brand-darkBlue font-black underline ml-0.5"
-              >
-                {lang === 'bn' ? 'সিঙ্ক করুন' : 'Sync'}
-              </button>
-            </div>
 
             <button
               onClick={handleExportCSV}
@@ -1377,16 +1401,16 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="bg-white p-5 rounded-3xl border border-emerald-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-slate-400 block">স্টাফ কমিশন (৭০%)</span>
+                    <span className="text-[11px] font-bold text-slate-400 block">স্টাফ কমিশন (সার্ভিস রেট)</span>
                     <h3 className="text-2xl font-black text-emerald-700">৳{selectedDayLedger.staffShare70.toLocaleString()}</h3>
                     <span className="text-[11px] text-slate-500">সম্পন্ন কাজের ওপর</span>
                   </div>
 
                   <div className="bg-gradient-to-br from-[#062E5D] to-[#0B4F9E] p-5 rounded-3xl text-white shadow-md space-y-1">
-                    <span className="text-[11px] font-bold text-sky-200 block">কোম্পানি নিট আয় (৩০%)</span>
+                    <span className="text-[11px] font-bold text-sky-200 block">অ্যাডমিন আয় + ভ্যাট (আলাদা)</span>
                     <h3 className="text-2xl font-black">৳{selectedDayLedger.companyNet30.toLocaleString()}</h3>
                     <span className="text-[11px] text-sky-200">
-                      ক্যাশ: ৳{selectedDayLedger.cashDay} • ডিজিটাল: ৳{selectedDayLedger.digitalDay}
+                      ভ্যাট (আলাদা): ৳{(selectedDayLedger.vatShare || 0).toLocaleString()} • ক্যাশ: ৳{selectedDayLedger.cashDay}
                     </span>
                   </div>
                 </div>
@@ -1566,19 +1590,39 @@ export default function AdminDashboard() {
                         <div className="flex items-center justify-between gap-2 pt-1">
                           {(b.status === 'completed' || b.isStatusLocked) ? (
                             <span className="flex-1 text-center text-xs font-black px-2.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300">
-                              🔒 Done & Locked (পরিবর্তনযোগ্য নয়)
+                              🔒 Final Done &amp; Locked (পরিবর্তনযোগ্য নয়)
                             </span>
+                          ) : b.status === 'in_progress' && !b.emergencyUnlocked ? (
+                            <div className="flex-1 flex items-center justify-between gap-1.5 bg-amber-50 border border-amber-300 rounded-xl px-2.5 py-1.5">
+                              <span className="text-[11px] font-black text-amber-900">
+                                🔒 চলমান অবস্থায় লকড
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEmergencyUnlockError('');
+                                  setEmergencyPasscodeInput('');
+                                  setEmergencyUnlockReason('');
+                                  setEmergencyUnlockTarget(b);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-black shadow-xs shrink-0"
+                              >
+                                🔑 জরুরি আনলক
+                              </button>
+                            </div>
                           ) : (
                             <select
                               value={b.status}
                               onChange={(e) => updateBookingStatus(b.id, e.target.value)}
-                              className="flex-1 text-xs font-bold px-2.5 py-1.5 rounded-xl border bg-white border-slate-200"
+                              className={`flex-1 text-xs font-bold px-2.5 py-1.5 rounded-xl border ${
+                                b.emergencyUnlocked ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-white border-slate-200'
+                              }`}
                             >
-                              <option value="pending" disabled={b.status === 'assigned' || b.status === 'in_progress'}>পেন্ডিং</option>
-                              <option value="assigned" disabled={b.status === 'in_progress'}>অ্যাসাইনড</option>
+                              <option value="pending" disabled={!b.emergencyUnlocked && b.status === 'assigned'}>পেন্ডিং</option>
+                              <option value="assigned">অ্যাসাইনড</option>
                               <option value="in_progress">চলমান</option>
                               <option value="completed">সম্পন্ন</option>
-                              <option value="cancelled" disabled={b.status === 'assigned' || b.status === 'in_progress'}>বাতিল</option>
+                              <option value="cancelled" disabled={!b.emergencyUnlocked && b.status === 'assigned'}>বাতিল</option>
                             </select>
                           )}
                           {(b.paymentMethod === 'bkash' || b.paymentMethod === 'nagad' || b.paymentMethod === 'rocket' || b.paymentScreenshot || b.paymentSenderNumber) && (
@@ -1724,7 +1768,7 @@ export default function AdminDashboard() {
                                     </select>
                                   </div>
 
-                                  {!(b.status === 'completed' || b.isStatusLocked) && (
+                                  {!(b.status === 'completed' || b.isStatusLocked || (b.status === 'in_progress' && !b.emergencyUnlocked)) && (
                                     <select
                                       value={b.assignedStaffId || ''}
                                       onChange={(e) => assignStaff(b.id, e.target.value)}
@@ -1792,20 +1836,47 @@ export default function AdminDashboard() {
                           <td className="py-3 px-2.5">
                             {(b.status === 'completed' || b.isStatusLocked) ? (
                               <span className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-300 whitespace-nowrap">
-                                🔒 Done & Locked
+                                🔒 Final Done &amp; Locked
                               </span>
+                            ) : b.status === 'in_progress' && !b.emergencyUnlocked ? (
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
+                                  🔒 চলমান (লকড)
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEmergencyUnlockError('');
+                                    setEmergencyPasscodeInput('');
+                                    setEmergencyUnlockReason('');
+                                    setEmergencyUnlockTarget(b);
+                                  }}
+                                  className="block w-full text-center px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-black shadow-2xs whitespace-nowrap"
+                                >
+                                  🔑 পাসকোডে আনলক
+                                </button>
+                              </div>
                             ) : (
-                              <select
-                                value={b.status}
-                                onChange={(e) => updateBookingStatus(b.id, e.target.value)}
-                                className="text-xs font-bold px-2 py-1.5 rounded-lg border bg-white border-slate-200 focus:outline-none"
-                              >
-                                <option value="pending" disabled={b.status === 'assigned' || b.status === 'in_progress'}>পেন্ডিং</option>
-                                <option value="assigned" disabled={b.status === 'in_progress'}>অ্যাসাইনড</option>
-                                <option value="in_progress">চলমান</option>
-                                <option value="completed">সম্পন্ন</option>
-                                <option value="cancelled" disabled={b.status === 'assigned' || b.status === 'in_progress'}>বাতিল</option>
-                              </select>
+                              <div className="space-y-1">
+                                {b.emergencyUnlocked && (
+                                  <span className="block text-[9px] font-black text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 whitespace-nowrap">
+                                    🔓 জরুরি আনলকড
+                                  </span>
+                                )}
+                                <select
+                                  value={b.status}
+                                  onChange={(e) => updateBookingStatus(b.id, e.target.value)}
+                                  className={`text-xs font-bold px-2 py-1.5 rounded-lg border focus:outline-none ${
+                                    b.emergencyUnlocked ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-white border-slate-200'
+                                  }`}
+                                >
+                                  <option value="pending" disabled={!b.emergencyUnlocked && b.status === 'assigned'}>পেন্ডিং</option>
+                                  <option value="assigned">অ্যাসাইনড</option>
+                                  <option value="in_progress">চলমান</option>
+                                  <option value="completed">সম্পন্ন</option>
+                                  <option value="cancelled" disabled={!b.emergencyUnlocked && b.status === 'assigned'}>বাতিল</option>
+                                </select>
+                              </div>
                             )}
                           </td>
                           <td className="py-3 px-2.5 text-right">
@@ -2918,141 +2989,593 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            {/* TAB: PAYMENT MANAGEMENT */}
-            {activeTab === 'payments' && (
+            {/* TAB: PAYMENT MANAGEMENT (3-PART HUB: TOTAL SALE | STAFF SALE | ADMIN PAYMENT & VAT) */}
+            {activeTab === 'payments' && (() => {
+              const nonCancelledBookings = bookings.filter((b) => b.status !== 'cancelled');
+              const completedOrPaidBookings = bookings.filter(
+                (b) => b.status === 'completed' || (b.paymentStatus === 'paid' && b.status !== 'cancelled')
+              );
+              const totalSaleAll = nonCancelledBookings.reduce((s, b) => s + (b.total || 0), 0);
+              const totalMonthSale = monthlyAccountingStats.totalGmv;
+              const filterByStaffPeriod = (list) => {
+                if (staffSalePeriod === 'today') {
+                  return list.filter((b) => getBookingDateKey(b) === todayIsoKey);
+                }
+                if (staffSalePeriod === 'month') {
+                  return list.filter((b) => getBookingDateKey(b).startsWith(currentMonthKey));
+                }
+                return list;
+              };
+              const periodBookings = filterByStaffPeriod(nonCancelledBookings);
+              const serviceFilteredBookings =
+                staffSaleServiceFilter === 'all'
+                  ? periodBookings
+                  : periodBookings.filter((b) => (b.category || b.categoryId) === staffSaleServiceFilter);
+
+              const staffSummaryRows = staff.map((member) => {
+                const memberOrders = serviceFilteredBookings.filter((b) => b.assignedStaffId === member.id);
+                const memberCompleted = memberOrders.filter((b) => b.status === 'completed');
+                const memberActive = memberOrders.filter((b) => b.status === 'assigned' || b.status === 'in_progress');
+                const workValueCompleted = memberCompleted.reduce((s, b) => s + (b.total || 0), 0);
+                const workValueTotal = memberOrders.reduce((s, b) => s + (b.total || 0), 0);
+                const earnedPayable = memberCompleted.reduce((s, b) => s + computeBookingSplit(b).staffAmount, 0);
+                const projectedPayable = memberOrders.reduce((s, b) => s + computeBookingSplit(b).staffAmount, 0);
+                return {
+                  ...member,
+                  totalJobs: memberOrders.length,
+                  completedCount: memberCompleted.length,
+                  activeCount: memberActive.length,
+                  workValueCompleted,
+                  workValueTotal,
+                  earnedPayable,
+                  projectedPayable,
+                };
+              });
+
+              const monthCompletedOrPaid = completedOrPaidBookings.filter((b) =>
+                getBookingDateKey(b).startsWith(currentMonthKey)
+              );
+              const monthAdminEarnings = monthCompletedOrPaid.reduce((s, b) => s + computeBookingSplit(b).adminAmount, 0);
+              const monthVatAmount = monthCompletedOrPaid.reduce((s, b) => s + computeBookingSplit(b).vatAmount, 0);
+              const allTimeAdminEarnings = completedOrPaidBookings.reduce((s, b) => s + computeBookingSplit(b).adminAmount, 0);
+              const allTimeVatAmount = completedOrPaidBookings.reduce((s, b) => s + computeBookingSplit(b).vatAmount, 0);
+
+              const handleCommissionRuleField = (catId, field, rawVal) => {
+                const val = Math.max(0, Math.min(100, Number(rawVal) || 0));
+                setCommissionDraft((prev) => {
+                  const cur = prev[catId] || { staffPct: 70, adminPct: 30, vatPct: 0 };
+                  const next = { ...cur, [field]: val };
+                  if (field === 'staffPct') {
+                    const remaining = Math.max(0, 100 - val - (Number(next.vatPct) || 0));
+                    next.adminPct = remaining;
+                  } else if (field === 'vatPct') {
+                    const remaining = Math.max(0, 100 - (Number(next.staffPct) || 0) - val);
+                    next.adminPct = remaining;
+                  } else if (field === 'adminPct') {
+                    const remaining = Math.max(0, 100 - val - (Number(next.vatPct) || 0));
+                    next.staffPct = remaining;
+                  }
+                  return { ...prev, [catId]: next };
+                });
+              };
+
+              return (
               <div className="space-y-6 animate-fade-in">
-                {/* Payment Channel KPI Cards */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-slate-400 block">ক্যাশ অন ডেলিভারি (COD)</span>
-                    <h3 className="text-2xl font-black text-slate-900">৳{paymentStats.codTotal}</h3>
-                    <span className="text-[11px] text-slate-500">সার্ভিস শেষে হ্যান্ড ক্যাশ</span>
-                  </div>
-
-                  <div className="bg-white p-5 rounded-3xl border border-pink-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-pink-600 block">বিকাশ পেমেন্ট (bKash)</span>
-                    <h3 className="text-2xl font-black text-pink-700">৳{paymentStats.bkashTotal}</h3>
-                    <span className="text-[11px] text-pink-600/80">ডিজিটাল ওয়ালেট</span>
-                  </div>
-
-                  <div className="bg-white p-5 rounded-3xl border border-orange-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-orange-600 block">নগদ পেমেন্ট (Nagad)</span>
-                    <h3 className="text-2xl font-black text-orange-700">৳{paymentStats.nagadTotal}</h3>
-                    <span className="text-[11px] text-orange-600/80">ডাকবিভাগ ডিজিটাল</span>
-                  </div>
-
-                  <div className="bg-white p-5 rounded-3xl border border-purple-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-purple-600 block">রকেট পেমেন্ট (Rocket)</span>
-                    <h3 className="text-2xl font-black text-purple-700">৳{paymentStats.rocketTotal}</h3>
-                    <span className="text-[11px] text-purple-600/80">ডিবিবিএল রকেট</span>
-                  </div>
+                {/* 3-Part Payment Navigation Pill Bar */}
+                <div className="bg-white rounded-3xl p-2 border border-slate-200/80 shadow-sm grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentSubTab('total_sale')}
+                    className={`py-2.5 px-3 rounded-2xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
+                      paymentSubTab === 'total_sale'
+                        ? 'bg-gradient-to-r from-[#062E5D] to-[#0B4F9E] text-white shadow'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>১. Total Sale ও কমিশন %</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentSubTab('staff_sale')}
+                    className={`py-2.5 px-3 rounded-2xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
+                      paymentSubTab === 'staff_sale'
+                        ? 'bg-emerald-600 text-white shadow'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>২. Staff Sale (স্টাফ হিসাব)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentSubTab('admin_payment')}
+                    className={`py-2.5 px-3 rounded-2xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
+                      paymentSubTab === 'admin_payment'
+                        ? 'bg-indigo-600 text-white shadow'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>৩. Admin Payment ও VAT</span>
+                  </button>
                 </div>
 
-                {/* Transactions Table */}
-                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                    <div>
-                      <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                        <CreditCard className="w-5 h-5 text-emerald-600" />
-                        পেমেন্ট ট্রানজাকশন হিস্ট্রি ও ট্র্যাকিং
-                      </h2>
-                      <p className="text-xs text-slate-500">
-                        পরিশোধিত: ৳{paymentStats.paidTotal} • অপরিশোধিত/বাকি: ৳{paymentStats.unpaidTotal}
-                      </p>
+                {/* ====================================================== */}
+                {/* PART 1: TOTAL SALE + COMMISSION RULES + TRANSACTIONS   */}
+                {/* ====================================================== */}
+                {paymentSubTab === 'total_sale' && (
+                  <div className="space-y-6">
+                    {/* Payment Channel & Total Sale KPIs */}
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
+                      <div className="col-span-2 md:col-span-1 bg-gradient-to-br from-[#062E5D] to-[#0B4F9E] p-5 rounded-3xl text-white shadow-md space-y-1">
+                        <span className="text-[11px] font-bold text-sky-200 block">মোট সেল (Total Sale)</span>
+                        <h3 className="text-2xl font-black">৳{totalSaleAll.toLocaleString()}</h3>
+                        <span className="text-[11px] text-sky-200">এই মাসে: ৳{totalMonthSale.toLocaleString()}</span>
+                      </div>
+                      <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
+                        <span className="text-[11px] font-bold text-slate-400 block">ক্যাশ (COD)</span>
+                        <h3 className="text-xl font-black text-slate-900">৳{paymentStats.codTotal}</h3>
+                        <span className="text-[11px] text-slate-500">হ্যান্ড ক্যাশ</span>
+                      </div>
+                      <div className="bg-white p-5 rounded-3xl border border-pink-200 shadow-sm space-y-1">
+                        <span className="text-[11px] font-bold text-pink-600 block">বিকাশ (bKash)</span>
+                        <h3 className="text-xl font-black text-pink-700">৳{paymentStats.bkashTotal}</h3>
+                        <span className="text-[11px] text-pink-600/80">ডিজিটাল ওয়ালেট</span>
+                      </div>
+                      <div className="bg-white p-5 rounded-3xl border border-orange-200 shadow-sm space-y-1">
+                        <span className="text-[11px] font-bold text-orange-600 block">নগদ (Nagad)</span>
+                        <h3 className="text-xl font-black text-orange-700">৳{paymentStats.nagadTotal}</h3>
+                        <span className="text-[11px] text-orange-600/80">ডাকবিভাগ ডিজিটাল</span>
+                      </div>
+                      <div className="bg-white p-5 rounded-3xl border border-purple-200 shadow-sm space-y-1">
+                        <span className="text-[11px] font-bold text-purple-600 block">রকেট (Rocket)</span>
+                        <h3 className="text-xl font-black text-purple-700">৳{paymentStats.rocketTotal}</h3>
+                        <span className="text-[11px] text-purple-600/80">ডিবিবিএল রকেট</span>
+                      </div>
+                    </div>
+
+                    {/* Service-Wise Staff % / Admin % / VAT % Controller */}
+                    <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                        <div>
+                          <h3 className="text-base font-black text-[#062E5D]">
+                            সার্ভিস অনুযায়ী পেমেন্ট ভাগ: Staff % • Admin % • VAT %
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            প্রতিটি সার্ভিসের জন্য স্টাফ কত %, অ্যাডমিন কত % এবং আলাদা VAT কত % হবে তা এখান থেকে পরিবর্তন করতে পারবেন (অটো ক্যালকুলেশন হবে)।
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCommissionDraft(DEFAULT_COMMISSION_RULES);
+                              updateCommissionRules(DEFAULT_COMMISSION_RULES);
+                              addToast('ডিফল্ট সার্ভিস কমিশন সেটিংস ফিরিয়ে আনা হয়েছে।', 'info');
+                            }}
+                            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                          >
+                            ডিফল্ট রিসেট
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateCommissionRules(commissionDraft);
+                              addToast('সার্ভিস অনুযায়ী Staff %, Admin % এবং VAT % সফলভাবে সেভ ও আপডেট হয়েছে!', 'success');
+                            }}
+                            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow flex items-center gap-1.5"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>কমিশন ও ভ্যাট সেভ করুন</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold">
+                            <tr>
+                              <th className="py-2.5 px-3">সার্ভিস ক্যাটাগরি</th>
+                              <th className="py-2.5 px-3 text-center">স্টাফ (%)</th>
+                              <th className="py-2.5 px-3 text-center">অ্যাডমিন (%)</th>
+                              <th className="py-2.5 px-3 text-center">VAT (%)</th>
+                              <th className="py-2.5 px-3 text-center">মোট (%)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {categories.map((cat) => {
+                              const rule = commissionDraft[cat.id] || DEFAULT_COMMISSION_RULES[cat.id] || DEFAULT_COMMISSION_RULES.default;
+                              const sumPct = (Number(rule.staffPct) || 0) + (Number(rule.adminPct) || 0) + (Number(rule.vatPct) || 0);
+                              return (
+                                <tr key={cat.id} className="hover:bg-slate-50/70">
+                                  <td className="py-2.5 px-3">
+                                    <strong className="text-slate-900 block">{cat.nameBn}</strong>
+                                    <span className="text-[10px] text-slate-400">{cat.name}</span>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      max="100"
+                                      value={rule.staffPct}
+                                      onChange={(e) => handleCommissionRuleField(cat.id, 'staffPct', e.target.value)}
+                                      className="w-16 px-2 py-1 text-center font-black rounded-lg border border-emerald-200 bg-emerald-50/50 text-emerald-800"
+                                    />
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      max="100"
+                                      value={rule.adminPct}
+                                      onChange={(e) => handleCommissionRuleField(cat.id, 'adminPct', e.target.value)}
+                                      className="w-16 px-2 py-1 text-center font-black rounded-lg border border-sky-200 bg-sky-50/50 text-[#062E5D]"
+                                    />
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      max="100"
+                                      value={rule.vatPct}
+                                      onChange={(e) => handleCommissionRuleField(cat.id, 'vatPct', e.target.value)}
+                                      className="w-16 px-2 py-1 text-center font-black rounded-lg border border-amber-200 bg-amber-50/50 text-amber-800"
+                                    />
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center">
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                        sumPct === 100
+                                          ? 'bg-emerald-100 text-emerald-800'
+                                          : 'bg-rose-100 text-rose-700'
+                                      }`}
+                                    >
+                                      {sumPct}%
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    {/* Transactions Table */}
+                    <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                        <div>
+                          <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                            <CreditCard className="w-5 h-5 text-emerald-600" />
+                            পেমেন্ট ট্রানজাকশন হিস্ট্রি ও ৩-ভাগে হিসাব
+                          </h2>
+                          <p className="text-xs text-slate-500">
+                            পরিশোধিত: ৳{paymentStats.paidTotal} • অপরিশোধিত/বাকি: ৳{paymentStats.unpaidTotal}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
+                            <tr>
+                              <th className="py-3 px-3">অর্ডার আইডি</th>
+                              <th className="py-3 px-3">গ্রাহক ও সার্ভিস</th>
+                              <th className="py-3 px-3">পদ্ধতি</th>
+                              <th className="py-3 px-3 text-right">মোট বিল</th>
+                              <th className="py-3 px-3 text-center">স্টাফ / অ্যাডমিন / ভ্যাট</th>
+                              <th className="py-3 px-3 text-center">স্ট্যাটাস</th>
+                              <th className="py-3 px-3 text-center">অ্যাকশন</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {bookings.map((b) => {
+                              const sp = computeBookingSplit(b);
+                              return (
+                              <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
+                                <td className="py-3 px-3 font-mono font-bold text-brand-blue">
+                                  #{b.id}
+                                </td>
+                                <td className="py-3 px-3">
+                                  <strong className="text-slate-800 block">{b.customerName}</strong>
+                                  <span className="text-slate-400 text-[11px]">{b.customerPhone} • {b.serviceName}</span>
+                                </td>
+                                <td className="py-3 px-3 uppercase font-bold text-slate-700">
+                                  <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px]">
+                                    {b.paymentMethod}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3 text-right font-black text-slate-900">
+                                  ৳{b.total}
+                                </td>
+                                <td className="py-3 px-3 text-center text-[10px] font-bold whitespace-nowrap">
+                                  <span className="text-emerald-700">৳{sp.staffAmount} ({sp.staffPct}%)</span>
+                                  {' • '}
+                                  <span className="text-indigo-700">৳{sp.adminAmount} ({sp.adminPct}%)</span>
+                                  {sp.vatPct > 0 && (
+                                    <span className="text-amber-700"> • VAT ৳{sp.vatAmount}</span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-3 text-center">
+                                  <button
+                                    onClick={() => {
+                                      if (b.paymentStatus === 'paid') {
+                                        updateBookingStatus(b.id, b.status, { paymentStatus: 'unpaid' });
+                                      } else {
+                                        confirmPayment(b.id);
+                                      }
+                                    }}
+                                    className={`px-2.5 py-1 rounded-full text-[10px] font-black transition-colors ${
+                                      b.paymentStatus === 'paid'
+                                        ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                        : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                                    }`}
+                                    title="ক্লিক করে পেমেন্ট কনফার্ম / পরিবর্তন করুন"
+                                  >
+                                    {b.paymentStatus === 'paid' ? 'পরিশোধিত ✓' : 'কনফার্ম করুন'}
+                                  </button>
+                                </td>
+                                <td className="py-3 px-3 text-center space-x-1.5 whitespace-nowrap">
+                                  {b.refundStatus === 'refunded' || b.paymentStatus === 'refunded' ? (
+                                    <span className="px-2.5 py-1 rounded-full bg-violet-100 text-violet-800 text-[10px] font-black border border-violet-200 inline-block">
+                                      💸 রিফান্ড সম্পন্ন
+                                    </span>
+                                  ) : (b.refundStatus === 'requested' || (b.paymentStatus === 'paid' && b.status === 'cancelled')) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => processBookingRefund(b.id)}
+                                      className="px-2.5 py-1 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black transition-colors inline-flex items-center gap-1 shadow-xs"
+                                      title="রিফান্ড প্রসেস করে গ্রাহককে নোটিফিকেশন দিন"
+                                    >
+                                      <span>💸 রিফান্ড দিন</span>
+                                    </button>
+                                  )}
+                                  {(b.paymentMethod === 'bkash' || b.paymentMethod === 'nagad' || b.paymentMethod === 'rocket' || b.paymentScreenshot || b.paymentSenderNumber) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedPaymentProofBooking(b)}
+                                      className="px-2.5 py-1 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold transition-colors inline-flex items-center gap-1 border border-pink-200"
+                                      title="গ্রাহকের পেমেন্ট স্ক্রিনশট ও প্রেরক নম্বর দেখুন"
+                                    >
+                                      <Camera className="w-3.5 h-3.5 text-pink-600" />
+                                      <span>প্রুফ</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => setSelectedInvoiceBooking(b)}
+                                    className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-brand-blue hover:text-white text-slate-700 text-xs font-bold transition-colors inline-flex items-center gap-1"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" />
+                                    ইনভয়েস
+                                  </button>
+                                </td>
+                              </tr>
+                            );})}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
                   </div>
+                )}
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
-                        <tr>
-                          <th className="py-3 px-3">অর্ডার আইডি</th>
-                          <th className="py-3 px-3">গ্রাহক</th>
-                          <th className="py-3 px-3">পদ্ধতি</th>
-                          <th className="py-3 px-3 text-right">মোট বিল</th>
-                          <th className="py-3 px-3 text-center">স্ট্যাটাস</th>
-                          <th className="py-3 px-3 text-center">অ্যাকশন</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {bookings.map((b) => (
-                          <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
-                            <td className="py-3 px-3 font-mono font-bold text-brand-blue">
-                              #{b.id}
-                            </td>
-                            <td className="py-3 px-3">
-                              <strong className="text-slate-800 block">{b.customerName}</strong>
-                              <span className="text-slate-400 text-[11px]">{b.customerPhone}</span>
-                            </td>
-                            <td className="py-3 px-3 uppercase font-bold text-slate-700">
-                              <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px]">
-                                {b.paymentMethod}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-right font-black text-slate-900">
-                              ৳{b.total}
-                            </td>
-                            <td className="py-3 px-3 text-center">
-                              <button
-                                onClick={() => {
-                                  if (b.paymentStatus === 'paid') {
-                                    updateBookingStatus(b.id, b.status, { paymentStatus: 'unpaid' });
-                                  } else {
-                                    confirmPayment(b.id);
-                                  }
-                                }}
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-black transition-colors ${
-                                  b.paymentStatus === 'paid'
-                                    ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                                    : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
-                                }`}
-                                title="ক্লিক করে পেমেন্ট কনফার্ম / পরিবর্তন করুন"
-                              >
-                                {b.paymentStatus === 'paid' ? 'পরিশোধিত ✓' : 'কনফার্ম করুন'}
-                              </button>
-                            </td>
-                            <td className="py-3 px-3 text-center space-x-1.5 whitespace-nowrap">
-                              {b.refundStatus === 'refunded' || b.paymentStatus === 'refunded' ? (
-                                <span className="px-2.5 py-1 rounded-full bg-violet-100 text-violet-800 text-[10px] font-black border border-violet-200 inline-block">
-                                  💸 রিফান্ড সম্পন্ন
-                                </span>
-                              ) : (b.refundStatus === 'requested' || (b.paymentStatus === 'paid' && b.status === 'cancelled')) && (
-                                <button
-                                  type="button"
-                                  onClick={() => processBookingRefund(b.id)}
-                                  className="px-2.5 py-1 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black transition-colors inline-flex items-center gap-1 shadow-xs"
-                                  title="রিফান্ড প্রসেস করে গ্রাহককে নোটিফিকেশন দিন"
-                                >
-                                  <span>💸 রিফান্ড দিন</span>
-                                </button>
-                              )}
-                              {(b.paymentMethod === 'bkash' || b.paymentMethod === 'nagad' || b.paymentMethod === 'rocket' || b.paymentScreenshot || b.paymentSenderNumber) && (
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedPaymentProofBooking(b)}
-                                  className="px-2.5 py-1 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold transition-colors inline-flex items-center gap-1 border border-pink-200"
-                                  title="গ্রাহকের পেমেন্ট স্ক্রিনশট ও প্রেরক নম্বর দেখুন"
-                                >
-                                  <Camera className="w-3.5 h-3.5 text-pink-600" />
-                                  <span>প্রুফ</span>
-                                </button>
-                              )}
-                              <button
-                                onClick={() => setSelectedInvoiceBooking(b)}
-                                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-brand-blue hover:text-white text-slate-700 text-xs font-bold transition-colors inline-flex items-center gap-1"
-                              >
-                                <Printer className="w-3.5 h-3.5" />
-                                ইনভয়েস
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                {/* ====================================================== */}
+                {/* PART 2: STAFF SALE (SERVICE-WISE STAFF EARNINGS)       */}
+                {/* ====================================================== */}
+                {paymentSubTab === 'staff_sale' && (
+                  <div className="space-y-5">
+                    <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                        <div>
+                          <h3 className="text-base sm:text-lg font-black text-[#062E5D]">
+                            ২. Staff Sale — সার্ভিস অনুযায়ী স্টাফের কাজ ও পাওনা হিসাব
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            সার্ভিস মেনু বেছে দেখুন কোন স্টাফ কয়টা কাজ করেছে, কত টাকার কাজ করেছে এবং সেট করা % অনুযায়ী কত টাকা পাবে।
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl shrink-0">
+                          {[
+                            { id: 'month', label: 'এই মাস' },
+                            { id: 'today', label: 'আজকের দিন' },
+                            { id: 'all', label: 'সব সময়' },
+                          ].map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setStaffSalePeriod(p.id)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                                staffSalePeriod === p.id
+                                  ? 'bg-[#062E5D] text-white shadow-xs'
+                                  : 'text-slate-600 hover:bg-white'
+                              }`}
+                            >
+                              {p.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Service-Wise Category Filter Menu */}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setStaffSaleServiceFilter('all')}
+                          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                            staffSaleServiceFilter === 'all'
+                              ? 'bg-[#0B4F9E] text-white border-[#0B4F9E] shadow-xs'
+                              : 'bg-white text-slate-600 border-slate-200 hover:bg-sky-50'
+                          }`}
+                        >
+                          সকল সার্ভিস ({periodBookings.length})
+                        </button>
+                        {categories.map((cat) => {
+                          const catCount = periodBookings.filter((b) => (b.category || b.categoryId) === cat.id).length;
+                          const rule = commissionRules[cat.id] || DEFAULT_COMMISSION_RULES[cat.id] || DEFAULT_COMMISSION_RULES.default;
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => setStaffSaleServiceFilter(cat.id)}
+                              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                                staffSaleServiceFilter === cat.id
+                                  ? 'bg-[#0B4F9E] text-white border-[#0B4F9E] shadow-xs'
+                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-sky-50'
+                              }`}
+                            >
+                              {cat.nameBn} ({rule.staffPct}% স্টাফ • {catCount})
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Staff Earnings Breakdown Table */}
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold">
+                            <tr>
+                              <th className="py-3 px-3">স্টাফের নাম ও আইডি</th>
+                              <th className="py-3 px-3 text-center">মোট কাজ / অর্ডার</th>
+                              <th className="py-3 px-3 text-center">সম্পন্ন কাজ</th>
+                              <th className="py-3 px-3 text-right">মোট কাজের মূল্য</th>
+                              <th className="py-3 px-3 text-right">স্টাফ পাবে (অটো হিসাব)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {staffSummaryRows.map((st) => (
+                              <tr key={st.id} className="hover:bg-slate-50/80">
+                                <td className="py-3 px-3">
+                                  <strong className="text-slate-900 block">{st.name}</strong>
+                                  <span className="text-[11px] text-slate-500">
+                                    📞 {st.phone} • ★ {st.rating || 4.9}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3 text-center font-bold text-slate-700">
+                                  {st.totalJobs} টি
+                                  {st.activeCount > 0 && (
+                                    <span className="block text-[10px] text-amber-600">চলমান: {st.activeCount}</span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-3 text-center font-black text-emerald-700">
+                                  {st.completedCount} টি
+                                </td>
+                                <td className="py-3 px-3 text-right font-bold text-slate-800">
+                                  ৳{st.workValueTotal.toLocaleString()}
+                                  <span className="block text-[10px] text-slate-400">
+                                    সম্পন্ন: ৳{st.workValueCompleted.toLocaleString()}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3 text-right">
+                                  <strong className="text-sm font-black text-emerald-700 block">
+                                    ৳{st.earnedPayable.toLocaleString()}
+                                  </strong>
+                                  {st.projectedPayable > st.earnedPayable && (
+                                    <span className="text-[10px] text-slate-400">
+                                      (সম্ভাব্য মোট ৳{st.projectedPayable.toLocaleString()})
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {/* ====================================================== */}
+                {/* PART 3: ADMIN PAYMENT & SEPARATE SIDE-BY-SIDE VAT      */}
+                {/* ====================================================== */}
+                {paymentSubTab === 'admin_payment' && (
+                  <div className="space-y-6">
+                    {/* Side-by-Side: Admin Payment (Left) + Separate VAT (Right) */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Card A: Admin Net Earnings */}
+                      <div className="bg-gradient-to-br from-[#062E5D] to-[#0B4F9E] rounded-3xl p-6 text-white shadow-lg space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full bg-white/15 text-sky-100">
+                            Admin Payment (অ্যাডমিন আয়)
+                          </span>
+                          <span className="text-xs font-bold text-sky-200">{currentMonthKey}</span>
+                        </div>
+                        <div>
+                          <span className="text-xs text-sky-200 block">এই মাসে অ্যাডমিনের নিট আয়:</span>
+                          <h3 className="text-3xl font-black mt-0.5">৳{monthAdminEarnings.toLocaleString()}</h3>
+                        </div>
+                        <div className="pt-3 border-t border-white/15 flex items-center justify-between text-xs text-sky-100">
+                          <span>সর্বমোট (All-Time) অ্যাডমিন আয়:</span>
+                          <strong className="text-white font-black">৳{allTimeAdminEarnings.toLocaleString()}</strong>
+                        </div>
+                      </div>
+
+                      {/* Card B: Separate VAT Pool */}
+                      <div className="bg-white rounded-3xl p-6 border-2 border-amber-300 shadow-sm space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                            আলাদা VAT / TAX হিসাব
+                          </span>
+                          <span className="text-xs font-bold text-slate-400">ভ্যাট আলাদা সংরক্ষিত</span>
+                        </div>
+                        <div>
+                          <span className="text-xs text-slate-500 block">এই মাসে মোট আলাদা ভ্যাট (VAT):</span>
+                          <h3 className="text-3xl font-black text-amber-700 mt-0.5">৳{monthVatAmount.toLocaleString()}</h3>
+                        </div>
+                        <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                          <span>সর্বমোট সঞ্চিত ভ্যাট:</span>
+                          <strong className="text-amber-800 font-black">৳{allTimeVatAmount.toLocaleString()}</strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Service-Wise Breakdown: Admin Income vs VAT Side-by-Side */}
+                    <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                      <div className="pb-3 border-b border-slate-100">
+                        <h3 className="text-base font-black text-slate-900">
+                          কোন সার্ভিস / কাজ থেকে অ্যাডমিন কত পেল ও আলাদা ভ্যাট হিসাব ({currentMonthKey})
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          প্রতিটি সার্ভিস ক্যাটাগরির মোট কাজ, অ্যাডমিনের নিট অংশ এবং আলাদা VAT পাশাপাশি দেখানো হয়েছে।
+                        </p>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold">
+                            <tr>
+                              <th className="py-2.5 px-3">সার্ভিস</th>
+                              <th className="py-2.5 px-3 text-center">অর্ডার (এই মাস)</th>
+                              <th className="py-2.5 px-3 text-right">মোট সেল</th>
+                              <th className="py-2.5 px-3 text-right">অ্যাডমিন আয় (Admin %)</th>
+                              <th className="py-2.5 px-3 text-right">আলাদা VAT (%)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {categories.map((cat) => {
+                              const catOrders = monthCompletedOrPaid.filter((b) => (b.category || b.categoryId) === cat.id);
+                              const rule = commissionRules[cat.id] || DEFAULT_COMMISSION_RULES[cat.id] || DEFAULT_COMMISSION_RULES.default;
+                              const catTotal = catOrders.reduce((s, b) => s + (b.total || 0), 0);
+                              const catAdmin = catOrders.reduce((s, b) => s + computeBookingSplit(b).adminAmount, 0);
+                              const catVat = catOrders.reduce((s, b) => s + computeBookingSplit(b).vatAmount, 0);
+                              return (
+                                <tr key={cat.id} className="hover:bg-slate-50/70">
+                                  <td className="py-2.5 px-3 font-bold text-slate-900">{cat.nameBn}</td>
+                                  <td className="py-2.5 px-3 text-center font-bold">{catOrders.length} টি</td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-slate-800">৳{catTotal.toLocaleString()}</td>
+                                  <td className="py-2.5 px-3 text-right font-black text-[#0B4F9E]">
+                                    ৳{catAdmin.toLocaleString()} <span className="text-[10px] text-slate-400">({rule.adminPct}%)</span>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right font-black text-amber-700">
+                                    ৳{catVat.toLocaleString()} <span className="text-[10px] text-slate-400">({rule.vatPct}%)</span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+            );})()}
 
             {/* TAB: SITE HEADINGS & CONTENT CUSTOMIZER */}
             {activeTab === 'headings' && (
@@ -3354,7 +3877,20 @@ export default function AdminDashboard() {
                         />
                       </div>
 
-                      <div className="md:col-span-2">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {lang === 'bn' ? 'জরুরি অর্ডার আনলক পাসকোড (Emergency Unlock Code)' : 'Emergency Unlock Passcode'}
+                        </label>
+                        <input
+                          type="text"
+                          value={headingsDraft.emergencyUnlockPasscode || ''}
+                          onChange={(e) => setHeadingsDraft({ ...headingsDraft, emergencyUnlockPasscode: e.target.value })}
+                          placeholder="UNLOCK@2026"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-xs sm:text-sm font-mono font-black bg-amber-50/40 text-amber-900"
+                        />
+                      </div>
+
+                      <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1.5">
                           {lang === 'bn' ? 'টপ এনাউন্সমেন্ট / অফার ব্যানার' : 'Top Promo Banner'}
                         </label>
@@ -3771,7 +4307,7 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="bg-white p-5 rounded-3xl border border-emerald-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-slate-400 block">স্টাফ পারিশ্রমিক (৭০%)</span>
+                    <span className="text-[11px] font-bold text-slate-400 block">স্টাফ পারিশ্রমিক (সার্ভিস রেট)</span>
                     <h3 className="text-2xl font-black text-emerald-700">
                       ৳{monthlyAccountingStats.staffShare70.toLocaleString()}
                     </h3>
@@ -3779,12 +4315,12 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="bg-white p-5 rounded-3xl border border-indigo-200 shadow-sm space-y-1">
-                    <span className="text-[11px] font-bold text-slate-400 block">কোম্পানি নিট আয় (৩০%)</span>
+                    <span className="text-[11px] font-bold text-slate-400 block">কোম্পানি নিট আয় + ভ্যাট</span>
                     <h3 className="text-2xl font-black text-indigo-700">
                       ৳{monthlyAccountingStats.companyNet30.toLocaleString()}
                     </h3>
-                    <span className="text-[11px] text-rose-600 font-semibold">
-                      রিফান্ড: ৳{monthlyAccountingStats.refundedAmount.toLocaleString()}
+                    <span className="text-[11px] text-amber-700 font-semibold">
+                      আলাদা VAT: ৳{(monthlyAccountingStats.vatTotalMonth || 0).toLocaleString()} • রিফান্ড: ৳{monthlyAccountingStats.refundedAmount.toLocaleString()}
                     </span>
                   </div>
                 </div>
@@ -3846,8 +4382,9 @@ export default function AdminDashboard() {
                             <th className="py-2.5 px-3">তারিখ</th>
                             <th className="py-2.5 px-3 text-center">অর্ডার</th>
                             <th className="py-2.5 px-3 text-right">মোট বিক্রয়</th>
-                            <th className="py-2.5 px-3 text-right">স্টাফ ৭০%</th>
-                            <th className="py-2.5 px-3 text-right">কোম্পানি ৩০%</th>
+                            <th className="py-2.5 px-3 text-right">স্টাফ অংশ</th>
+                            <th className="py-2.5 px-3 text-right">অ্যাডমিন আয়</th>
+                            <th className="py-2.5 px-3 text-right">ভ্যাট</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -3865,8 +4402,9 @@ export default function AdminDashboard() {
                                 <td className="py-2.5 px-3 font-mono font-bold text-brand-blue">{d.dateKey}</td>
                                 <td className="py-2.5 px-3 text-center font-bold">{d.count} টি</td>
                                 <td className="py-2.5 px-3 text-right font-black text-slate-900">৳{d.totalValue.toLocaleString()}</td>
-                                <td className="py-2.5 px-3 text-right font-bold text-emerald-700">৳{Math.round(d.completedIncome * 0.7).toLocaleString()}</td>
-                                <td className="py-2.5 px-3 text-right font-bold text-indigo-700">৳{Math.round(d.completedIncome * 0.3).toLocaleString()}</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-emerald-700">৳{(d.staffShare || 0).toLocaleString()}</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-indigo-700">৳{(d.adminShare || 0).toLocaleString()}</td>
+                                <td className="py-2.5 px-3 text-right font-bold text-amber-700">৳{(d.vatShare || 0).toLocaleString()}</td>
                               </tr>
                             ))}
                         </tbody>
@@ -5000,22 +5538,26 @@ export default function AdminDashboard() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                 <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
                   <span className="text-slate-500 block">মোট অর্ডার</span>
                   <strong className="text-lg font-black text-slate-900">{monthlyAccountingStats.totalCount} টি</strong>
                 </div>
                 <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200">
-                  <span className="text-sky-700 block">মোট বিক্রয় মূল্য</span>
+                  <span className="text-sky-700 block">মোট বিক্রয়</span>
                   <strong className="text-lg font-black text-[#062E5D]">৳{monthlyAccountingStats.totalGmv.toLocaleString()}</strong>
                 </div>
                 <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
-                  <span className="text-emerald-700 block">স্টাফ ৭০%</span>
+                  <span className="text-emerald-700 block">স্টাফ অংশ</span>
                   <strong className="text-lg font-black text-emerald-700">৳{monthlyAccountingStats.staffShare70.toLocaleString()}</strong>
                 </div>
                 <div className="p-3 rounded-2xl bg-indigo-50 border border-indigo-200">
-                  <span className="text-indigo-700 block">কোম্পানি নিট ৩০%</span>
+                  <span className="text-indigo-700 block">অ্যাডমিন নিট</span>
                   <strong className="text-lg font-black text-indigo-700">৳{monthlyAccountingStats.companyNet30.toLocaleString()}</strong>
+                </div>
+                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 col-span-2 sm:col-span-1">
+                  <span className="text-amber-800 block">আলাদা VAT</span>
+                  <strong className="text-lg font-black text-amber-800">৳{(monthlyAccountingStats.vatTotalMonth || 0).toLocaleString()}</strong>
                 </div>
               </div>
 
@@ -5066,6 +5608,98 @@ export default function AdminDashboard() {
                   <span>PDF সেভ / প্রিন্ট করুন</span>
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL: EMERGENCY PASSCODE UNLOCK FOR IN-PROGRESS ORDERS        */}
+        {/* ============================================================== */}
+        {emergencyUnlockTarget && (
+          <div className="fixed inset-0 z-[58] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+            <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 border border-amber-200 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                    <Key className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-slate-900 text-sm">জরুরি অর্ডার আনলক (#{emergencyUnlockTarget.id})</h3>
+                    <span className="text-[11px] text-slate-500 block">{emergencyUnlockTarget.serviceName}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEmergencyUnlockTarget(null)}
+                  className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+                এই কাজটি বর্তমানে <strong>চলমান (In Progress)</strong> অবস্থায় লক করা আছে। জরুরি প্রয়োজনে (যেমন গ্রাহকের WhatsApp বাতিল রিকোয়েস্ট বা স্টাফ পরিবর্তন) পাসকোড দিয়ে সাময়িকভাবে আনলক করুন। (সম্পন্ন/Done হলে আর আনলক করা যায় না)।
+              </div>
+
+              {emergencyUnlockError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  {emergencyUnlockError}
+                </div>
+              )}
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const res = unlockInProgressBooking(
+                    emergencyUnlockTarget.id,
+                    emergencyPasscodeInput,
+                    emergencyUnlockReason
+                  );
+                  if (res?.ok) {
+                    setEmergencyUnlockTarget(null);
+                  } else {
+                    setEmergencyUnlockError(res?.message || 'ভুল পাসকোড!');
+                  }
+                }}
+                className="space-y-3 text-xs"
+              >
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">জরুরি পাসকোড দিন *</label>
+                  <input
+                    type="password"
+                    required
+                    placeholder="যেমন: UNLOCK@2026"
+                    value={emergencyPasscodeInput}
+                    onChange={(e) => setEmergencyPasscodeInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 font-mono text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">জরুরি আনলকের কারণ</label>
+                  <input
+                    type="text"
+                    placeholder="যেমন: কাস্টমার WhatsApp-এ বাতিল করেছেন / স্টাফ পরিবর্তন"
+                    value={emergencyUnlockReason}
+                    onChange={(e) => setEmergencyUnlockReason(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-blue text-xs"
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEmergencyUnlockTarget(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold"
+                  >
+                    বাতিল
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black shadow"
+                  >
+                    🔓 আনলক নিশ্চিত করুন
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

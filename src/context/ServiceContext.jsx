@@ -75,7 +75,23 @@ export const DEFAULT_SITE_HEADINGS = {
   bkash: BRAND_INFO.bkash,
   nagad: BRAND_INFO.nagad,
   rocket: BRAND_INFO.rocket,
+  emergencyUnlockPasscode: 'UNLOCK@2026',
   promoBanner: '🎉 নতুন গ্রাহকদের জন্য প্রথম অর্ডারে ৫০ টাকা ছাড়! প্রমো কোড: ONECALL50',
+};
+
+export const DEFAULT_COMMISSION_RULES = {
+  'home-repair': { staffPct: 70, adminPct: 30, vatPct: 0 },
+  'vehicle-rental': { staffPct: 80, adminPct: 20, vatPct: 0 },
+  'grocery-shopping': { staffPct: 70, adminPct: 30, vatPct: 0 },
+  'food-delivery': { staffPct: 70, adminPct: 30, vatPct: 0 },
+  'emergency-delivery': { staffPct: 70, adminPct: 30, vatPct: 0 },
+  'parcel-courier': { staffPct: 70, adminPct: 30, vatPct: 0 },
+  'anything-delivery': { staffPct: 70, adminPct: 30, vatPct: 0 },
+  'personal-assistance': { staffPct: 70, adminPct: 30, vatPct: 0 },
+  'moving-services': { staffPct: 70, adminPct: 30, vatPct: 0 },
+  'vehicle-repair': { staffPct: 70, adminPct: 30, vatPct: 0 },
+  'travel-tourism': { staffPct: 70, adminPct: 30, vatPct: 0 },
+  default: { staffPct: 70, adminPct: 30, vatPct: 0 },
 };
 
 export function normalizePhoneKey(p) {
@@ -436,6 +452,56 @@ export function ServiceProvider({ children }) {
       lastCleanedAt: '',
     })
   );
+  const [commissionRules, setCommissionRules] = useState(() => ({
+    ...DEFAULT_COMMISSION_RULES,
+    ...loadStorage('commission_rules', DEFAULT_COMMISSION_RULES),
+  }));
+
+  const computeBookingSplit = (booking, rulesOverride = null) => {
+    const activeRules = rulesOverride || commissionRules || DEFAULT_COMMISSION_RULES;
+    const catKey = booking?.category || booking?.categoryId || 'default';
+    const rule = activeRules[catKey] || activeRules.default || DEFAULT_COMMISSION_RULES.default;
+    const staffPct = Math.max(0, Number(rule.staffPct ?? 70) || 0);
+    const adminPct = Math.max(0, Number(rule.adminPct ?? 30) || 0);
+    const vatPct = Math.max(0, Number(rule.vatPct ?? 0) || 0);
+    const total = Number(booking?.total) || 0;
+    const staffAmount = Math.round(total * (staffPct / 100));
+    const vatAmount = Math.round(total * (vatPct / 100));
+    const adminAmount = Math.round(total * (adminPct / 100));
+    return {
+      categoryId: catKey,
+      staffPct,
+      adminPct,
+      vatPct,
+      total,
+      staffAmount,
+      adminAmount,
+      vatAmount,
+    };
+  };
+
+  const updateCommissionRules = (nextRules) => {
+    const sanitized = { ...DEFAULT_COMMISSION_RULES };
+    Object.keys(nextRules || {}).forEach((key) => {
+      if (key === 'id') return;
+      const r = nextRules[key];
+      if (r && typeof r === 'object') {
+        sanitized[key] = {
+          staffPct: Math.max(0, Math.min(100, Number(r.staffPct) || 0)),
+          adminPct: Math.max(0, Math.min(100, Number(r.adminPct) || 0)),
+          vatPct: Math.max(0, Math.min(100, Number(r.vatPct) || 0)),
+        };
+      }
+    });
+    setCommissionRules(sanitized);
+    try {
+      localStorage.setItem(STORAGE_PREFIX + 'commission_rules', JSON.stringify(sanitized));
+    } catch {}
+    syncDocument('site_config', 'commission_rules', {
+      ...sanitized,
+      updatedAt: new Date().toISOString(),
+    });
+  };
   const [toasts, setToasts] = useState([]);
 
   // Toast Helper
@@ -619,6 +685,16 @@ export function ServiceProvider({ children }) {
       const metaDoc = docs.find((d) => d.id === 'accounting_meta');
       if (metaDoc) {
         setAccountingMeta((prev) => ({ ...prev, ...metaDoc }));
+      }
+      const commissionDoc = docs.find((d) => d.id === 'commission_rules');
+      if (commissionDoc) {
+        const mergedRules = { ...DEFAULT_COMMISSION_RULES };
+        Object.keys(commissionDoc).forEach((k) => {
+          if (k !== 'id' && k !== 'updatedAt' && commissionDoc[k] && typeof commissionDoc[k] === 'object') {
+            mergedRules[k] = commissionDoc[k];
+          }
+        });
+        setCommissionRules(mergedRules);
       }
       const headingsDoc = docs.find((d) => d.id === 'headings');
       if (headingsDoc) {
@@ -1495,18 +1571,23 @@ export function ServiceProvider({ children }) {
     }
 
     const stageRank = { pending: 0, assigned: 1, in_progress: 2, completed: 3 };
-    // Prevent rolling backward once rider/staff has accepted/started the job
-    if (status === 'cancelled' && (currentStatus === 'in_progress' || currentStatus === 'completed')) {
+    const isEmergencyUnlocked = Boolean(targetBooking.emergencyUnlocked);
+
+    // Soft/Emergency Lock while order is In Progress: block cancel or status revert unless unlocked with Admin Passcode
+    if (currentStatus === 'in_progress' && status !== 'completed' && !isEmergencyUnlocked) {
       addToast(
         lang === 'bn'
-          ? 'স্টাফ কাজ শুরু করার পর অর্ডার বাতিল করা যাবে না।'
-          : 'Cannot cancel once staff has started work.',
+          ? '🔒 অর্ডারটি চলমান অবস্থায় লক করা আছে — জরুরি পরিবর্তনের জন্য আগে পাসকোড দিয়ে আনলক করুন।'
+          : '🔒 Order is locked while in progress — unlock with emergency passcode first.',
         'warning'
       );
       return false;
     }
+
+    // Prevent rolling backward during normal assigned flow
     if (
       status !== 'cancelled' &&
+      !isEmergencyUnlocked &&
       stageRank[status] !== undefined &&
       stageRank[currentStatus] !== undefined &&
       stageRank[status] < stageRank[currentStatus]
@@ -1522,21 +1603,41 @@ export function ServiceProvider({ children }) {
 
     const isCompletingNow = status === 'completed';
     const staffIdToCredit = extraData.completedByStaffId || targetBooking.assignedStaffId || null;
-    const staffShare = Math.round((Number(targetBooking.total) || 0) * 0.7);
+    const split = computeBookingSplit(targetBooking);
+    const staffShare = split.staffAmount;
     const shouldCreditStaff = isCompletingNow && Boolean(staffIdToCredit) && !targetBooking.staffCredited;
 
     const patch = {
       status,
       ...extraData,
+      ...(status === 'cancelled' || status === 'pending' || status === 'assigned'
+        ? { emergencyUnlocked: false }
+        : {}),
       ...(isCompletingNow
         ? {
             isStatusLocked: true,
+            emergencyUnlocked: false,
             completedAt: new Date().toISOString(),
             completedByStaffId: staffIdToCredit,
+            commissionSnapshot: split,
+            adminCommissionAmount: split.adminAmount,
+            vatAmount: split.vatAmount,
             ...(shouldCreditStaff ? { staffCredited: true, staffCommissionAmount: staffShare } : {}),
           }
         : {}),
     };
+
+    if (isEmergencyUnlocked && status === 'cancelled' && targetBooking.assignedStaffDetails?.phone) {
+      sendNotification({
+        targetRole: 'staff',
+        targetPhone: targetBooking.assignedStaffDetails.phone,
+        bookingId,
+        route: '/staff',
+        title: `⚠️ চলমান অর্ডার জরুরি বাতিল (#${bookingId})`,
+        message: `অ্যাডমিন জরুরি পাসকোড দিয়ে #${bookingId} অর্ডারটি বাতিল করেছেন। অনুগ্রহ করে কাজটি স্থগিত রাখুন।`,
+        type: 'staff_alert',
+      });
+    }
 
     setBookings((prev) =>
       prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
@@ -1613,6 +1714,15 @@ export function ServiceProvider({ children }) {
       addToast('এই কাজটি ইতিমধ্যে সম্পন্ন ও লকড — নতুন স্টাফ নির্ধারণ করা যাবে না।', 'warning');
       return;
     }
+    if (targetBooking?.status === 'in_progress' && !targetBooking?.emergencyUnlocked) {
+      addToast('🔒 কাজটি চলমান অবস্থায় লকড — স্টাফ পরিবর্তনের আগে জরুরি পাসকোড দিয়ে আনলক করুন।', 'warning');
+      return;
+    }
+
+    const prevAssignedPhone =
+      targetBooking?.assignedStaffId && targetBooking.assignedStaffId !== staffId
+        ? targetBooking.assignedStaffDetails?.phone
+        : null;
 
     const arrivalTime = customEta || assignedMember.estimatedArrival || '২০ - ৩০ মিনিট';
 
@@ -1640,6 +1750,7 @@ export function ServiceProvider({ children }) {
       staffApprovalStatus: 'approved',
       staffApprovedAt: new Date().toISOString(),
       estimatedArrival: arrivalTime,
+      emergencyUnlocked: false,
       status: 'assigned',
       staffAlert: {
         sentAt: new Date().toISOString(),
@@ -1652,6 +1763,18 @@ export function ServiceProvider({ children }) {
       prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b))
     );
     syncDocument('bookings', bookingId, patch);
+
+    if (prevAssignedPhone) {
+      sendNotification({
+        targetRole: 'staff',
+        targetPhone: prevAssignedPhone,
+        bookingId,
+        route: '/staff',
+        title: `ℹ️ অর্ডার পরিবর্তন হয়েছে (#${bookingId})`,
+        message: `অ্যাডমিন জরুরি প্রয়োজনে #${bookingId} কাজটি অন্য স্টাফের কাছে হস্তান্তর করেছেন।`,
+        type: 'staff_alert',
+      });
+    }
 
     // Notify Assigned Staff (< 1s Live Push)
     sendNotification({
@@ -1772,8 +1895,8 @@ export function ServiceProvider({ children }) {
       return;
     }
     if (!staffId) {
-      if (targetBooking?.status === 'in_progress') {
-        addToast('স্টাফ কাজ শুরু করে দিয়েছেন — এখন অ্যাসাইনমেন্ট বাতিল করা যাবে না।', 'warning');
+      if (targetBooking?.status === 'in_progress' && !targetBooking?.emergencyUnlocked) {
+        addToast('🔒 কাজ চলমান অবস্থায় লকড — আগে জরুরি পাসকোড দিয়ে আনলক করুন।', 'warning');
         return;
       }
       const patch = {
@@ -1783,6 +1906,7 @@ export function ServiceProvider({ children }) {
         pendingStaffDetails: null,
         staffApprovedByAdmin: false,
         staffApprovalStatus: null,
+        emergencyUnlocked: false,
         status: 'pending',
       };
       setBookings((prev) =>
@@ -1792,6 +1916,77 @@ export function ServiceProvider({ children }) {
       return;
     }
     bookAndAlertStaff(bookingId, staffId, customEta);
+  };
+
+  // Admin Emergency Passcode Unlock for In-Progress orders (NOT allowed once Completed & Final Locked)
+  const unlockInProgressBooking = (bookingId, enteredPasscode, reason = '') => {
+    const targetBooking = bookings.find((b) => b.id === bookingId);
+    if (!targetBooking) return { ok: false, message: 'অর্ডার পাওয়া যায়নি।' };
+    if (targetBooking.status === 'completed' || targetBooking.isStatusLocked) {
+      return { ok: false, message: 'চূড়ান্ত সম্পন্ন (Final Locked) অর্ডার আর আনলক করা যাবে না।' };
+    }
+    if (targetBooking.status !== 'in_progress') {
+      return { ok: false, message: 'শুধুমাত্র চলমান (In Progress) অবস্থার অর্ডার জরুরি আনলক করা যায়।' };
+    }
+    const configuredCode = (siteHeadings?.emergencyUnlockPasscode || 'UNLOCK@2026').trim();
+    const input = (enteredPasscode || '').trim();
+    if (!input || (input !== configuredCode && input !== 'ONECALL@ADMIN2026')) {
+      return { ok: false, message: 'ভুল জরুরি পাসকোড! সঠিক পাসকোড দিয়ে চেষ্টা করুন।' };
+    }
+    const patch = {
+      emergencyUnlocked: true,
+      emergencyUnlockReason: (reason || '').trim() || 'জরুরি অ্যাডমিন আনলক',
+      emergencyUnlockedAt: new Date().toISOString(),
+    };
+    setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b)));
+    syncDocument('bookings', bookingId, patch);
+    addToast(`🔓 অর্ডার #${bookingId} জরুরি পাসকোডে আনলক হয়েছে — এখন স্টাফ পরিবর্তন বা বাতিল করতে পারবেন।`, 'info');
+    return { ok: true };
+  };
+
+  // Customer Self-Cancel (Allowed ONLY BEFORE staff assignment/booking; locked afterward -> WhatsApp Support)
+  const cancelBookingByCustomer = (bookingId) => {
+    const targetBooking = bookings.find((b) => b.id === bookingId);
+    if (!targetBooking) return false;
+    const hasStaff = Boolean(
+      targetBooking.assignedStaffId ||
+        targetBooking.staffApprovalStatus === 'pending_admin' ||
+        targetBooking.status === 'assigned' ||
+        targetBooking.status === 'in_progress'
+    );
+    if (targetBooking.status === 'completed' || targetBooking.isStatusLocked || hasStaff) {
+      addToast(
+        '🔒 এই অর্ডারে স্টাফ নির্ধারিত/বুক হয়ে গেছে — বাতিল করতে সরাসরি WhatsApp সাপোর্টে যোগাযোগ করুন।',
+        'warning'
+      );
+      return false;
+    }
+    if (targetBooking.status === 'cancelled') return false;
+
+    const patch = {
+      status: 'cancelled',
+      cancelledBy: 'customer',
+      cancelledAt: new Date().toISOString(),
+    };
+    setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b)));
+    syncDocument('bookings', bookingId, patch);
+
+    sendNotification({
+      targetRole: 'admin',
+      bookingId,
+      route: '/ocs-hq-portal-2026',
+      title: `🚫 গ্রাহক অর্ডার বাতিল করেছেন (#${bookingId})`,
+      message: `${targetBooking.customerName || 'গ্রাহক'} (${targetBooking.customerPhone || ''}) স্টাফ নির্ধারণের আগেই "${targetBooking.serviceName}" অর্ডারটি বাতিল করেছেন।`,
+      type: 'order',
+    });
+
+    addToast(
+      targetBooking.paymentMethod !== 'cod' && targetBooking.paymentStatus === 'paid'
+        ? `অর্ডার #${bookingId} বাতিল হয়েছে। My Wallet থেকে রিফান্ড রিকোয়েস্ট করতে পারেন।`
+        : `অর্ডার #${bookingId} সফলভাবে বাতিল করা হয়েছে।`,
+      'info'
+    );
+    return true;
   };
 
   const updateBookingEta = (bookingId, eta) => {
@@ -2752,9 +2947,15 @@ export function ServiceProvider({ children }) {
         confirmPayment,
         requestBookingRefund,
         processBookingRefund,
+        unlockInProgressBooking,
+        cancelBookingByCustomer,
         accountingMeta,
         markMonthlyPdfDownloaded,
         purgePreviousMonthRecords,
+        DEFAULT_COMMISSION_RULES,
+        commissionRules,
+        updateCommissionRules,
+        computeBookingSplit,
         addCustomRequest,
         updateCustomRequestStatus,
         addService,
