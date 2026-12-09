@@ -70,8 +70,8 @@ export default function NativeAppHeader() {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-black text-[15px] tracking-tight truncate">
-                  <span className="text-orange-400">One Call</span>{' '}
-                  <span className="text-sky-400">Service</span>
+                  <span className="text-sky-400">One</span>{' '}
+                  <span className="text-orange-400">Call Service</span>
                 </span>
                 <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">
                   24/7

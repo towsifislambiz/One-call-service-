@@ -1944,6 +1944,121 @@ export function ServiceProvider({ children }) {
     return { ok: true };
   };
 
+  // Admin Cash Collect for Completed COD Bookings (Irreversible once Locked)
+  const collectStaffCash = (bookingId) => {
+    const targetBooking = bookings.find((b) => b.id === bookingId);
+    if (!targetBooking) return false;
+    if (targetBooking.cashCollected || targetBooking.cashCollectLocked) {
+      addToast(`🔒 অর্ডার #${bookingId}-এর ক্যাশ ইতিমধ্যেই সংগ্রহ ও লক করা হয়েছে — পরিবর্তন করা যাবে না।`, 'warning');
+      return false;
+    }
+    if (targetBooking.status !== 'completed') {
+      addToast('কাজটি এখনো সম্পন্ন হয়নি — সম্পন্ন হওয়ার পর ক্যাশ কালেক্ট করা যাবে।', 'warning');
+      return false;
+    }
+    if ((targetBooking.paymentMethod || 'cod') !== 'cod') {
+      addToast('এটি অনলাইন পেমেন্ট অর্ডার (ক্যাশ স্টাফের হাতে নয়)।', 'info');
+      return false;
+    }
+
+    const split = computeBookingSplit(targetBooking);
+    const adminCollectAmount = split.adminAmount + split.vatAmount;
+    const nowIso = new Date().toISOString();
+    const patch = {
+      cashCollected: true,
+      cashCollectLocked: true,
+      cashCollectedAmount: adminCollectAmount,
+      cashCollectedAt: nowIso,
+      paymentStatus: 'paid',
+    };
+
+    setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, ...patch } : b)));
+    syncDocument('bookings', bookingId, patch);
+
+    if (targetBooking.assignedStaffDetails?.phone) {
+      sendNotification({
+        targetRole: 'staff',
+        targetPhone: targetBooking.assignedStaffDetails.phone,
+        bookingId,
+        route: '/staff',
+        title: `💵 ক্যাশ কালেকশন সম্পন্ন (#${bookingId})`,
+        message: `অর্ডার #${bookingId}-এর অ্যাডমিন অংশ ৳${adminCollectAmount} বুঝে নেওয়া হয়েছে ও লক করা হয়েছে।`,
+        type: 'staff_alert',
+      });
+    }
+
+    addToast(`🔒 অর্ডার #${bookingId}-এর ৳${adminCollectAmount} Cash Collect সম্পন্ন ও লকড হয়েছে!`, 'success');
+    return true;
+  };
+
+  // Batch Cash Collect for a specific Staff member's eligible Completed COD orders
+  const collectAllStaffCash = (staffId) => {
+    if (!staffId) return 0;
+    const eligible = bookings.filter(
+      (b) =>
+        b.assignedStaffId === staffId &&
+        b.status === 'completed' &&
+        (b.paymentMethod || 'cod') === 'cod' &&
+        !b.cashCollected &&
+        !b.cashCollectLocked
+    );
+    if (eligible.length === 0) {
+      addToast('এই স্টাফের কাছে কোনো বাকি (Due) ক্যাশ নেই।', 'info');
+      return 0;
+    }
+
+    const nowIso = new Date().toISOString();
+    const eligibleIds = new Set(eligible.map((b) => b.id));
+    let totalCollectedNow = 0;
+
+    setBookings((prev) =>
+      prev.map((b) => {
+        if (!eligibleIds.has(b.id)) return b;
+        const split = computeBookingSplit(b);
+        const amt = split.adminAmount + split.vatAmount;
+        return {
+          ...b,
+          cashCollected: true,
+          cashCollectLocked: true,
+          cashCollectedAmount: amt,
+          cashCollectedAt: nowIso,
+          paymentStatus: 'paid',
+        };
+      })
+    );
+
+    eligible.forEach((b) => {
+      const split = computeBookingSplit(b);
+      const amt = split.adminAmount + split.vatAmount;
+      totalCollectedNow += amt;
+      syncDocument('bookings', b.id, {
+        cashCollected: true,
+        cashCollectLocked: true,
+        cashCollectedAmount: amt,
+        cashCollectedAt: nowIso,
+        paymentStatus: 'paid',
+      });
+    });
+
+    const staffMember = staff.find((s) => s.id === staffId);
+    if (staffMember?.phone) {
+      sendNotification({
+        targetRole: 'staff',
+        targetPhone: staffMember.phone,
+        route: '/staff',
+        title: `💵 সব বাকি ক্যাশ জমা সম্পন্ন (${eligible.length}টি কাজ)`,
+        message: `অ্যাডমিন আপনার কাছ থেকে ${eligible.length}টি কাজের মোট ৳${totalCollectedNow} ক্যাশ বুঝে নিয়েছেন ও লক করেছেন।`,
+        type: 'staff_alert',
+      });
+    }
+
+    addToast(
+      `🔒 ${staffMember?.name || 'স্টাফ'}-এর ${eligible.length}টি কাজের মোট ৳${totalCollectedNow} Cash Collect সম্পন্ন ও লকড হয়েছে!`,
+      'success'
+    );
+    return totalCollectedNow;
+  };
+
   // Customer Self-Cancel (Allowed ONLY BEFORE staff assignment/booking; locked afterward -> WhatsApp Support)
   const cancelBookingByCustomer = (bookingId) => {
     const targetBooking = bookings.find((b) => b.id === bookingId);
@@ -2947,6 +3062,8 @@ export function ServiceProvider({ children }) {
         confirmPayment,
         requestBookingRefund,
         processBookingRefund,
+        collectStaffCash,
+        collectAllStaffCash,
         unlockInProgressBooking,
         cancelBookingByCustomer,
         accountingMeta,

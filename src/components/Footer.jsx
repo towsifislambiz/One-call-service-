@@ -110,8 +110,8 @@ export default function Footer() {
               />
               <div>
                 <span className="text-xl font-black tracking-tight">
-                  <span className="text-orange-400">One Call</span>{' '}
-                  <span className="text-sky-400">Service</span>
+                  <span className="text-sky-400">One</span>{' '}
+                  <span className="text-orange-400">Call Service</span>
                 </span>
                 <p className="text-xs text-slate-400">onecallservicebd.com</p>
               </div>

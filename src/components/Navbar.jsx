@@ -169,8 +169,8 @@ export default function Navbar() {
             <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-1 min-w-0">
                 <span className="font-black text-[13px] sm:text-lg tracking-tight truncate whitespace-nowrap">
-                  <span className="text-[#FF6B00]">One Call</span>{' '}
-                  <span className="text-[#0B4F9E]">Service</span>
+                  <span className="text-[#0B4F9E]">One</span>{' '}
+                  <span className="text-[#FF6B00]">Call Service</span>
                 </span>
               </div>
               <span className="text-[9.5px] sm:text-[11px] font-medium text-slate-500 -mt-0.5 truncate">
