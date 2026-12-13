@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /ocs-hq-portal-2026
+
+Sitemap: https://www.onecallservicebd.com/sitemap.xml

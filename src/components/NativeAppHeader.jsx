@@ -79,7 +79,9 @@ export default function NativeAppHeader() {
               </div>
               <p className="text-[11px] text-sky-200/90 truncate">
                 {customerUser?.name
-                  ? `স্বাগতম, ${customerUser.name.split(' ')[0]} 👋`
+                  ? lang === 'en'
+                    ? `Welcome, ${customerUser.name.split(' ')[0]} 👋`
+                    : `স্বাগতম, ${customerUser.name.split(' ')[0]} 👋`
                   : lang === 'bn'
                   ? 'কক্সবাজারের দ্রুততম অন-ডিমান্ড সেবা'
                   : 'Cox’s Bazar 24/7 Instant Service'}

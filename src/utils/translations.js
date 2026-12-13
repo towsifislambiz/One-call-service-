@@ -827,6 +827,19 @@ export const BADGE_TRANSLATIONS = {
   'হোম ডোরস্টেপ': 'At Doorstep',
   '২৪/৭ ইমারজেন্সি': '24/7 Emergency',
   'ভেরিফাইড মিস্ত্রী': 'Verified Carpenter',
+  'ট্যুরিজম': 'Tourism',
+  'সেন্ট মার্টিন স্পেশাল': 'Saint Martin Special',
+  'এয়ার টিকেটিং': 'Air Ticketing',
+  'সরাসরি ডেলিভারি': 'Direct Delivery',
+  'ফাস্ট ফুড': 'Fast Food',
+  '২৪/৭ Priority': '24/7 Priority',
+  'ঘণ্টা/দৈনিক': 'Hourly / Daily',
+  'সেম ডে': 'Same Day',
+  'কোর সার্ভিস': 'Core Service',
+  'দৈনন্দিন কাজ': 'Daily Tasks',
+  'নিরাপদ পরিবহন': 'Safe Transit',
+  'ট্যুর স্পেশাল': 'Tour Special',
+  'লোকাল ট্রাভেল': 'Local Travel',
 };
 
 /**
@@ -848,6 +861,38 @@ export const UNIT_TRANSLATIONS = {
   'বক্স': 'Box',
   'পিস': 'Pc',
   'প্যাকেট': 'Pack',
+  'প্যাকেজ / শিপ টিকেট': 'Package / Ship Ticket',
+  'সার্ভিস + রুম ডিসকাউন্ট': 'Service + Room Discount',
+  'সার্ভিস চার্জ + টিকেট মূল্য': 'Service Fee + Ticket',
+  'প্রসেসিং চার্জ': 'Processing Fee',
+  '২-৩ বেডরুম বাসা': '2-3 Bed Home',
+  'এক্সপার্ট মিস্ত্রী': 'Expert Tech',
+  'প্রতি বাইক': 'Per Bike',
+  'স্পট ভিজিট': 'Spot Visit',
+  'ইন্সপেকশন + কাজ': 'Inspection + Work',
+  'কাজ অনুযায়ী': 'Per Job',
+  'প্রতি গাড়ি': 'Per Vehicle',
+  'শপিং সার্ভিস ফি': 'Shopping Fee',
+  'ডেলিভারি চার্জ': 'Delivery Fee',
+  'নিরাপদ হ্যান্ডেলিং': 'Safe Handling',
+  'এক্সপ্রেস চার্জ': 'Express Charge',
+  'অর্জেন্ট রাইডার': 'Urgent Rider',
+  'কক্সবাজার সিটি চার্জ': "Cox's Bazar City Fee",
+  'ডেলিভারি + র‍্যাপিং': 'Delivery + Wrapping',
+  'প্রতি পার্সেল (৫+ অর্ডার)': 'Per Parcel (5+)',
+  'দূরত্ব ও আইটেম অনুযায়ী': 'By Distance & Item',
+  'সিটি পিকাপ চার্জ': 'City Pickup Fee',
+  'প্রতি কাজ': 'Per Task',
+  'ঘণ্টা অনুযায়ী': 'Hourly',
+  'প্রতি সেশন': 'Per Session',
+  'ট্রিপ + পিকআপ': 'Trip + Pickup',
+  'প্যাকেজ অনুযায়ী': 'By Package',
+  'ট্রিপ + লেবার': 'Trip + Labor',
+  '৪ ঘণ্টা প্যাকেজ': '4-Hour Package',
+  'দূরত্ব ও সময় অনুযায়ী': 'By Distance & Time',
+  'দৈনিক প্যাকেজ': 'Daily Package',
+  'দৈনিক (১০ ঘণ্টা)': 'Daily (10 hrs)',
+  'একমুখী ট্রিপ (কক্সবাজার জোন)': "One-Way Trip (Cox's Bazar)",
 };
 
 /**
@@ -858,16 +903,33 @@ export const DURATION_TRANSLATIONS = {
   '৩০ - ৪৫ মিনিট': '30-45 mins',
   '৪৫ মিনিট': '45 mins',
   '৪৫-৬০ মিনিট': '45-60 mins',
+  '৪৫ - ৬০ মিনিট': '45-60 mins',
+  '৩০ - ৫০ মিনিট': '30-50 mins',
+  '২০ - ৪০ মিনিট': '20-40 mins',
+  '১০ - ১৫ মিনিট': '10-15 mins',
+  '১৫ - ২০ মিনিট': '15-20 mins',
   '১ ঘণ্টা': '1 hour',
+  '২ ঘণ্টা': '2 hours',
   '১ - ১.৫ ঘণ্টা': '1 - 1.5 hours',
+  '১.৫ - ২ ঘণ্টা': '1.5 - 2 hours',
   '১-২ ঘণ্টা': '1-2 hours',
   '১ - ২ ঘণ্টা': '1-2 hours',
   '২-৩ ঘণ্টা': '2-3 hours',
   '২ - ৩ ঘণ্টা': '2-3 hours',
   '৩-৪ ঘণ্টা': '3-4 hours',
+  '৩ - ৪ ঘণ্টা': '3-4 hours',
+  '৪ - ৫ ঘণ্টা': '4-5 hours',
+  '১ দিন': '1 day',
   'সময়ানুযায়ী': 'As needed',
+  'কাজ অনুযায়ী': 'By job scope',
   'তাত্ক্ষণিক': 'Instant',
   'তাৎক্ষণিক': 'Instant',
+  'ইনস্ট্যান্ট কনফার্মেশন': 'Instant Confirm',
+  'শিডিউল বুকিং': 'Scheduled Booking',
+  'তাৎক্ষণিক / শিডিউল': 'Instant / Scheduled',
+  'অন-টাইম গ্যারান্টি': 'On-Time Guaranteed',
+  '১৫ মিনিট': '15 mins',
+  '৩০ মিনিট': '30 mins',
 };
 
 /**
@@ -884,7 +946,7 @@ export const CATEGORY_TAGLINES_EN = {
   'personal-assistance': 'Utility bill pay, office paper submissions & queue assistance',
   'moving-services': 'Home or office relocation, pickup vans, covered trucks & labor support',
   'vehicle-rental': 'CNG, bike, private cars, SUVs & airport transfer rentals',
-  'travel-tourism': 'Hotel booking, long-distance bus tickets & domestic air tickets',
+  'travel-tourism': 'Hotel booking, Saint Martin tour & ship tickets, bus & air tickets',
 };
 
 /**
@@ -951,7 +1013,8 @@ export const SERVICE_DESCRIPTIONS_EN = {
   'rent-airport-drop': "24/7 on-time pickup and drop-off for Cox's Bazar Airport and major bus terminals.",
 
   // 11. Travel & Tourism
-  'travel-hotel-booking': 'Verified hotel and resort bookings in Cox\'s Bazar, Sylhet, and Sajek with corporate discounts.',
+  'travel-saint-martin': 'Saint Martin cruise ship tickets, beach resort booking & complete island tour packages from Cox\'s Bazar / Teknaf.',
+  'travel-hotel-booking': 'Verified hotel and resort bookings in Cox\'s Bazar, Saint Martin, Sylhet, and Sajek with corporate discounts.',
   'travel-bus-tickets': 'Advance long-distance AC/non-AC bus ticket booking for Green Line, Hanif, Ena, and Shyamoli.',
   'travel-air-tickets': 'Domestic and international flight ticketing assistance with instant confirmation.',
 };
@@ -976,7 +1039,13 @@ export function getUnitTranslation(unit, lang) {
 export function getDurationTranslation(time, lang) {
   if (!time) return '';
   if (lang !== 'en') return time;
-  return DURATION_TRANSLATIONS[time.trim()] || time;
+  const trimmed = time.trim();
+  if (DURATION_TRANSLATIONS[trimmed]) return DURATION_TRANSLATIONS[trimmed];
+  return trimmed
+    .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
+    .replace(/ঘণ্টা/g, 'hours')
+    .replace(/মিনিট/g, 'mins')
+    .replace(/দিন/g, 'days');
 }
 
 export function getServiceDescTranslation(service, lang) {

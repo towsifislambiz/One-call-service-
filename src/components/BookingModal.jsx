@@ -85,6 +85,7 @@ export default function BookingModal() {
       : null
   );
   const [rentalType, setRentalType] = useState('ড্রাইভার সহ - দৈনিক প্যাকেজ');
+  const [travelPackage, setTravelPackage] = useState('সেন্ট মার্টিন শিপ টিকেট ও ট্যুর প্যাকেজ');
   const [attachmentName, setAttachmentName] = useState('');
 
   // Parcel & Courier Dedicated Fields (Book a Parcel Delivery)
@@ -129,6 +130,15 @@ export default function BookingModal() {
       setPaymentError('');
       if (activeBookingService) {
         setSelectedServiceId(activeBookingService.id);
+        if (activeBookingService.id === 'travel-saint-martin') {
+          setTravelPackage(isEn ? 'Saint Martin — Ship Ticket & Full Tour Package' : 'সেন্ট মার্টিন শিপ টিকেট ও ট্যুর প্যাকেজ');
+        } else if (activeBookingService.id === 'travel-hotel-booking') {
+          setTravelPackage(isEn ? "Cox's Bazar — Verified Hotel / Resort Booking" : 'কক্সবাজার — হোটেল ও রিসোর্ট বুকিং');
+        } else if (activeBookingService.id === 'travel-bus-tickets') {
+          setTravelPackage(isEn ? 'Long Distance AC / Sleeper Bus Ticket' : 'দূরপাল্লার এসি / স্লিপার বাস টিকেট');
+        } else if (activeBookingService.id === 'travel-air-tickets') {
+          setTravelPackage(isEn ? 'Domestic / International Flight Ticket' : 'অভ্যন্তরীণ ও আন্তর্জাতিক বিমান টিকেট');
+        }
         setModalStep('details');
       } else {
         setModalStep('select');
@@ -237,6 +247,7 @@ export default function BookingModal() {
   ].includes(currentService?.categoryId);
 
   const isVehicleRental = currentService?.categoryId === 'vehicle-rental';
+  const isTravelTourism = currentService?.categoryId === 'travel-tourism';
   const isEmergencyOrGrocery = [
     'emergency-delivery',
     'grocery-shopping',
@@ -256,15 +267,17 @@ export default function BookingModal() {
   const totalPrice = Math.max(0, subTotal - discountAmount);
 
   const categoryChips = [
-    { id: 'all', label: '🌟 সব সেবা' },
-    { id: 'home-repair', label: '❄️ এসি ও মেরামত' },
-    { id: 'vehicle-repair', label: '🔧 বাইক ও অটো' },
-    { id: 'emergency-delivery', label: '💊 জরুরি ওষুধ' },
-    { id: 'grocery-shopping', label: '🧺 কাঁচাবাজার' },
-    { id: 'parcel-courier', label: '📦 পার্সেল ও কুরিয়ার' },
-    { id: 'vehicle-rental', label: '🚗 রেন্ট-এ-কার' },
-    { id: 'personal-assistance', label: '🧹 ক্লিনিং ও হেল্পার' },
-    { id: 'moving-services', label: '🚚 বাসা বদল' },
+    { id: 'all', label: isEn ? '🌟 All Services' : '🌟 সব সেবা' },
+    { id: 'food-delivery', label: isEn ? '🍽️ Food Delivery' : '🍽️ খাবার ডেলিভারি' },
+    { id: 'grocery-shopping', label: isEn ? '🧺 Grocery' : '🧺 কাঁচাবাজার' },
+    { id: 'emergency-delivery', label: isEn ? '💊 Medicine' : '💊 জরুরি ওষুধ' },
+    { id: 'vehicle-rental', label: isEn ? '🚗 Vehicle Rental' : '🚗 গাড়ি ভাড়া' },
+    { id: 'travel-tourism', label: isEn ? '✈️ Travel & Saint Martin' : '✈️ ট্রাভেল ও সেন্ট মার্টিন' },
+    { id: 'home-repair', label: isEn ? '❄️ Home Repair' : '❄️ এসি ও মেরামত' },
+    { id: 'parcel-courier', label: isEn ? '📦 Parcel & Courier' : '📦 পার্সেল ও কুরিয়ার' },
+    { id: 'vehicle-repair', label: isEn ? '🔧 Vehicle Service' : '🔧 বাইক ও গাড়ি সার্ভিস' },
+    { id: 'personal-assistance', label: isEn ? '🧹 Assistant' : '🧹 পার্সোনাল অ্যাসিস্ট্যান্ট' },
+    { id: 'moving-services', label: isEn ? '🚚 Moving' : '🚚 বাসা বদল' },
   ];
 
   const filteredServicesForPicker = services.filter((srv) => {
@@ -428,6 +441,9 @@ export default function BookingModal() {
     }
     if (isVehicleRental) {
       combinedNotes = `[ভাড়ার ধরন: ${rentalType}]${pickupAddress.trim() ? ` [From (উঠবেন): ${pickupAddress.trim()} → To (যাবেন): ${customerAddress.trim()}]` : ''} ` + combinedNotes;
+    }
+    if (isTravelTourism) {
+      combinedNotes = `[ট্রাভেল / প্যাকেজ: ${travelPackage}] ` + combinedNotes;
     }
     if (attachmentName) {
       combinedNotes += ` [ফাইল সংযুক্ত: ${attachmentName}]`;
@@ -813,6 +829,36 @@ export default function BookingModal() {
                   </option>
                   <option value={isEn ? 'Airport Pickup / Drop-off' : 'এয়ারপোর্ট পিকআপ / ড্রপ-অফ'}>
                     {isEn ? 'Airport Pickup / Drop-off' : 'এয়ারপোর্ট পিকআপ / ড্রপ-অফ'}
+                  </option>
+                </select>
+              </div>
+            )}
+
+            {/* Context-Aware Travel & Saint Martin Package Options */}
+            {isTravelTourism && (
+              <div className="bg-sky-50/80 p-4 rounded-2xl border border-sky-200 space-y-2">
+                <label className="block text-xs font-bold text-[#062E5D]">
+                  {isEn ? 'Select Destination / Travel Package' : 'গন্তব্য ও ট্রাভেল প্যাকেজ নির্বাচন করুন'}
+                </label>
+                <select
+                  value={travelPackage}
+                  onChange={(e) => setTravelPackage(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 text-xs font-bold bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400/50"
+                >
+                  <option value={isEn ? 'Saint Martin — Ship Ticket & Full Tour Package' : 'সেন্ট মার্টিন শিপ টিকেট ও ট্যুর প্যাকেজ'}>
+                    {isEn ? 'Saint Martin — Ship Ticket & Full Tour Package' : 'সেন্ট মার্টিন শিপ টিকেট ও ট্যুর প্যাকেজ'}
+                  </option>
+                  <option value={isEn ? 'Saint Martin — Beach Resort Room Only' : 'সেন্ট মার্টিন — বিচ রিসোর্ট বুকিং'}>
+                    {isEn ? 'Saint Martin — Beach Resort Room Only' : 'সেন্ট মার্টিন — বিচ রিসোর্ট বুকিং'}
+                  </option>
+                  <option value={isEn ? "Cox's Bazar — Verified Hotel / Resort Booking" : 'কক্সবাজার — হোটেল ও রিসোর্ট বুকিং'}>
+                    {isEn ? "Cox's Bazar — Verified Hotel / Resort Booking" : 'কক্সবাজার — হোটেল ও রিসোর্ট বুকিং'}
+                  </option>
+                  <option value={isEn ? 'Long Distance AC / Sleeper Bus Ticket' : 'দূরপাল্লার এসি / স্লিপার বাস টিকেট'}>
+                    {isEn ? 'Long Distance AC / Sleeper Bus Ticket' : 'দূরপাল্লার এসি / স্লিপার বাস টিকেট'}
+                  </option>
+                  <option value={isEn ? 'Domestic / International Flight Ticket' : 'অভ্যন্তরীণ ও আন্তর্জাতিক বিমান টিকেট'}>
+                    {isEn ? 'Domestic / International Flight Ticket' : 'অভ্যন্তরীণ ও আন্তর্জাতিক বিমান টিকেট'}
                   </option>
                 </select>
               </div>

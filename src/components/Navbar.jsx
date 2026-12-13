@@ -363,7 +363,13 @@ export default function Navbar() {
                         : 'bg-emerald-500/20 text-emerald-300'
                     }`}
                   >
-                    {customerUser.role === 'staff' ? 'সার্ভিস কর্মী' : 'ভেরিফাইড গ্রাহক'}
+                    {customerUser.role === 'staff'
+                      ? lang === 'en'
+                        ? 'Service Staff'
+                        : 'সার্ভিস কর্মী'
+                      : lang === 'en'
+                      ? 'Verified Customer'
+                      : 'ভেরিফাইড গ্রাহক'}
                   </span>
                 </div>
               </div>

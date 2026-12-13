@@ -47,7 +47,7 @@ const CATEGORY_TAGS_BN = {
   'personal-assistance': ['বিদ্যুৎ বিল পে', 'লাইনে দাঁড়ানো', 'অফিস সাপোর্ট'],
   'moving-services': ['বাসা পরিবর্তন', 'পিকআপ ভ্যান', 'লোডিং লেবার'],
   'vehicle-rental': ['সিএনজি রিজার্ভ', 'বাইক রেন্টাল', 'প্রাইভেট কার ও জিপ'],
-  'travel-tourism': ['হোটেল বুকিং', 'বাস টিকেট', 'অভ্যন্তরীণ বিমান'],
+  'travel-tourism': ['হোটেল বুকিং', 'সেন্ট মার্টিন', 'বাস ও বিমান টিকেট'],
 };
 
 const CATEGORY_TAGS_EN = {
@@ -61,7 +61,7 @@ const CATEGORY_TAGS_EN = {
   'personal-assistance': ['Utility Bill Pay', 'Line Standing', 'Office Filing'],
   'moving-services': ['Home Shifting', 'Pickup Van', 'Loading Labor'],
   'vehicle-rental': ['CNG Reserve', 'Bike Rental', 'Private Car & SUV'],
-  'travel-tourism': ['Hotel Booking', 'Bus Tickets', 'Domestic Flights'],
+  'travel-tourism': ['Saint Martin', 'Hotel Booking', 'Bus & Air Tickets'],
 };
 
 // Theme Palette for 11 Service Categories (Clean soft tints for website + vibrant icons for app)
@@ -188,6 +188,16 @@ export default function HomePage() {
 
   const isEn = lang === 'en';
   const isNativeApp = isNativeAndroidApp();
+
+  // Resolve site headings cleanly in English mode even if default/Firebase heading stores Bangla text
+  const getSiteText = (customVal, bnDefault, enFallback) => {
+    if (!isEn) return customVal || bnDefault;
+    const trimmed = String(customVal || '').trim();
+    if (trimmed && trimmed !== bnDefault && !/[\u0980-\u09FF]/.test(trimmed)) {
+      return trimmed;
+    }
+    return enFallback;
+  };
   const { visibleNotifications } = useFilteredNotifications('auto');
   const categoryTags = isEn ? CATEGORY_TAGS_EN : CATEGORY_TAGS_BN;
 
@@ -274,7 +284,7 @@ export default function HomePage() {
             <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-700 text-white rounded-3xl p-4 shadow-lg flex items-center justify-between gap-3">
               <div className="space-y-1">
                 <span className="inline-block text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-white/20 text-amber-200">
-                  ⚡ প্রোমো: ONECALL50
+                  {isEn ? '⚡ PROMO: ONECALL50' : '⚡ প্রোমো: ONECALL50'}
                 </span>
                 <h3 className="font-black text-sm sm:text-base leading-snug">
                   {isEn ? '50 BDT Off First App Booking!' : 'অ্যাপ থেকে প্রথম অর্ডারে ৫০৳ ছাড়!'}
@@ -300,7 +310,7 @@ export default function HomePage() {
                 {isEn ? 'All Services' : 'সব সার্ভিস ক্যাটাগরি'}
               </h2>
               <span className="text-[11px] font-bold text-brand-blue bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">
-                {categories.length}টি সেবা
+                {isEn ? `${categories.length} Services` : `${categories.length}টি সেবা`}
               </span>
             </div>
 
@@ -349,7 +359,7 @@ export default function HomePage() {
                   <Bell className="w-4 h-4 text-amber-500" />
                   <span>{isEn ? 'Recent Notifications' : 'সাম্প্রতিক নোটিফিকেশন ও অ্যালার্ট'}</span>
                 </h3>
-                <span className="text-[10px] text-slate-400 font-semibold">লাইভ</span>
+                <span className="text-[10px] text-slate-400 font-semibold">{isEn ? 'Live' : 'লাইভ'}</span>
               </div>
               <div className="space-y-2">
                 {visibleNotifications.slice(0, 2).map((ntf) => {
@@ -416,7 +426,7 @@ export default function HomePage() {
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                     <span className="font-black text-sm text-slate-900">
-                      {srv.priceType === 'quote' ? 'কোটেশন' : `৳${srv.price}`}
+                      {srv.priceType === 'quote' ? (isEn ? 'Quote' : 'কোটেশন') : `৳${srv.price}`}
                     </span>
                     <button
                       type="button"
@@ -451,7 +461,7 @@ export default function HomePage() {
               >
                 {services.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {getServiceName(s)} — {s.priceType === 'quote' ? 'কোটেশন' : `৳${s.price}`}
+                    {getServiceName(s)} — {s.priceType === 'quote' ? (isEn ? 'Quote' : 'কোটেশন') : `৳${s.price}`}
                   </option>
                 ))}
               </select>
@@ -466,7 +476,7 @@ export default function HomePage() {
                   <strong className="text-base font-black text-brand-darkBlue">
                     {calculatedService?.priceType === 'quote'
                       ? areaCharge > 0
-                        ? `কোটেশন + ৳${areaCharge}`
+                        ? `${isEn ? 'Quote' : 'কোটেশন'} + ৳${areaCharge}`
                         : (isEn ? 'By Quotation' : 'কোটেশন সাপেক্ষে')
                       : `৳${calcTotalPrice}`}
                   </strong>
@@ -503,7 +513,7 @@ export default function HomePage() {
                     className="min-w-[260px] bg-white rounded-3xl p-4 border border-slate-200 shadow-xs space-y-2 snap-start"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-900">{rev.customerName || 'সম্মানিত গ্রাহক'}</span>
+                      <span className="text-xs font-bold text-slate-900">{rev.customerName || (isEn ? 'Valued Customer' : 'সম্মানিত গ্রাহক')}</span>
                       <span className="text-[11px] font-black text-amber-500">★ {rev.rating || 5}.0</span>
                     </div>
                     <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-3">
@@ -520,29 +530,45 @@ export default function HomePage() {
             <div className="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center gap-2.5">
               <ShieldCheck className="w-5 h-5 text-brand-blue shrink-0" />
               <div>
-                <h4 className="text-[11px] font-black text-slate-900">১০০% NID ভেরিফাইড</h4>
-                <p className="text-[10px] text-slate-500">নিরাপদ সার্ভিস টিম</p>
+                <h4 className="text-[11px] font-black text-slate-900">
+                  {isEn ? '100% NID Verified' : '১০০% NID ভেরিফাইড'}
+                </h4>
+                <p className="text-[10px] text-slate-500">
+                  {isEn ? 'Trusted Service Team' : 'নিরাপদ সার্ভিস টিম'}
+                </p>
               </div>
             </div>
             <div className="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center gap-2.5">
               <Clock className="w-5 h-5 text-emerald-600 shrink-0" />
               <div>
-                <h4 className="text-[11px] font-black text-slate-900">৩০-৪৫ মি. উপস্থিতি</h4>
-                <p className="text-[10px] text-slate-500">২৪/৭ এক্সপ্রেস সার্ভিস</p>
+                <h4 className="text-[11px] font-black text-slate-900">
+                  {isEn ? '30–45 Min Arrival' : '৩০-৪৫ মি. উপস্থিতি'}
+                </h4>
+                <p className="text-[10px] text-slate-500">
+                  {isEn ? '24/7 Express Service' : '২৪/৭ এক্সপ্রেস সার্ভিস'}
+                </p>
               </div>
             </div>
             <div className="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center gap-2.5">
               <Award className="w-5 h-5 text-amber-500 shrink-0" />
               <div>
-                <h4 className="text-[11px] font-black text-slate-900">৭ দিনের ওয়ারেন্টি</h4>
-                <p className="text-[10px] text-slate-500">মানিব্যাক নিশ্চয়তা</p>
+                <h4 className="text-[11px] font-black text-slate-900">
+                  {isEn ? '7-Day Warranty' : '৭ দিনের ওয়ারেন্টি'}
+                </h4>
+                <p className="text-[10px] text-slate-500">
+                  {isEn ? 'Service Guarantee' : 'মানিব্যাক নিশ্চয়তা'}
+                </p>
               </div>
             </div>
             <div className="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center gap-2.5">
               <PhoneCall className="w-5 h-5 text-rose-500 shrink-0" />
               <div>
-                <h4 className="text-[11px] font-black text-slate-900">কাজের পর পেমেন্ট</h4>
-                <p className="text-[10px] text-slate-500">বিকাশ, নগদ ও ক্যাশ</p>
+                <h4 className="text-[11px] font-black text-slate-900">
+                  {isEn ? 'Pay After Work' : 'কাজের পর পেমেন্ট'}
+                </h4>
+                <p className="text-[10px] text-slate-500">
+                  {isEn ? 'bKash, Nagad & Cash' : 'বিকাশ, নগদ ও ক্যাশ'}
+                </p>
               </div>
             </div>
           </section>
@@ -596,10 +622,11 @@ export default function HomePage() {
               )}
             </h1>
             <p className="text-xs sm:text-base text-slate-800 font-semibold leading-relaxed">
-              {siteHeadings?.heroSubHeading ||
-                (isEn
-                  ? 'Home repair, delivery, transport & travel — all in one place.'
-                  : 'ঘর মেরামত, ডেলিভারি, গাড়ি ও ভ্রমণ—সব সেবা এক জায়গায়।')}
+              {getSiteText(
+                siteHeadings?.heroSubHeading,
+                'ঘর মেরামত, ডেলিভারি, গাড়ি ও ভ্রমণ—সব সেবা এক জায়গায়।',
+                'Home repair, delivery, transport & travel — all in one place.'
+              )}
             </p>
           </div>
 
@@ -760,13 +787,18 @@ export default function HomePage() {
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight">
-              {siteHeadings?.categoriesTitle || (isEn ? 'Our Services' : 'আমাদের সেবাসমূহ')}
+              {getSiteText(
+                siteHeadings?.categoriesTitle,
+                'আমাদের সেবাসমূহ',
+                'Our Services'
+              )}
             </h2>
             <p className="text-[11px] sm:text-sm text-slate-500 font-medium">
-              {siteHeadings?.categoriesSubtitle ||
-                (isEn
-                  ? 'Select a category to book cleanly in minutes'
-                  : 'প্রয়োজনীয় ক্যাটাগরি বেছে সহজেই বুক করুন')}
+              {getSiteText(
+                siteHeadings?.categoriesSubtitle,
+                'প্রয়োজনীয় ক্যাটাগরি বেছে সহজেই বুক করুন',
+                'Select a category to book cleanly in minutes'
+              )}
             </p>
           </div>
           <span className="text-[11px] font-bold text-[#0B4F9E] bg-sky-50 px-2.5 py-1 rounded-full border border-sky-200/80 shrink-0">
@@ -1152,12 +1184,18 @@ export default function HomePage() {
                 <span>{isEn ? '24/7 Emergency Support' : '২৪/৭ জরুরি সেবা'}</span>
               </div>
               <h3 className="text-xl sm:text-3xl font-black leading-snug">
-                {siteHeadings?.emergencyTitle || (isEn ? 'Need Urgent Help? One Call Away!' : 'হঠাৎ জরুরি প্রয়োজনে এক কলেই সমাধান')}
+                {getSiteText(
+                  siteHeadings?.emergencyTitle,
+                  'হঠাৎ জরুরি প্রয়োজনে এক কলেই সমাধান',
+                  'Need Urgent Help? One Call Away!'
+                )}
               </h3>
               <p className="text-xs sm:text-sm text-rose-100/90 leading-relaxed">
-                {siteHeadings?.emergencySubtitle || (isEn
-                  ? 'Emergency medicine delivery, roadside assistance, or electrical faults — call anytime 24/7.'
-                  : 'মধ্যরাতে জরুরি ওষুধ, রোডসাইড হেল্প বা ইলেকট্রিক সমস্যায় যেকোনো সময় কল করুন।')}
+                {getSiteText(
+                  siteHeadings?.emergencySubtitle,
+                  'মধ্যরাতে জরুরি ওষুধ, রোডসাইড হেল্প বা ইলেকট্রিক সমস্যায় যেকোনো সময় কল করুন।',
+                  'Emergency medicine delivery, roadside assistance, or electrical faults — call anytime 24/7.'
+                )}
               </p>
 
               {/* Emergency highlights */}

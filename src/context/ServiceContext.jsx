@@ -131,26 +131,40 @@ function stripHeavyBlobsForStorage(value) {
   return out;
 }
 
+const mergeCatalogServices = (rawList) => {
+  if (!Array.isArray(rawList) || rawList.length === 0) return ALL_SERVICES;
+  const merged = rawList.map((s) => {
+    const base = ALL_SERVICES.find((a) => a.id === s.id);
+    return base ? { ...base, ...s, vehicleImage: s.vehicleImage || base.vehicleImage } : s;
+  });
+  const seenIds = new Set(merged.map((s) => s.id));
+  ALL_SERVICES.forEach((base) => {
+    if (!seenIds.has(base.id)) {
+      merged.push(base);
+    }
+  });
+  return merged;
+};
+
 export function ServiceProvider({ children }) {
   const [services, setServices] = useState(() => {
     const loaded = loadStorage('services', ALL_SERVICES);
     if (
       Array.isArray(loaded) &&
       (!loaded.some((s) => s.id === 'rent-auto-tomtom') ||
+        !loaded.some((s) => s.id === 'travel-saint-martin') ||
         loaded.some((s) => s.shortDesc?.includes('শাহজালাল')) ||
         !loaded[0]?.categoryId)
     ) {
+      const normalized = mergeCatalogServices(
+        Array.isArray(loaded) && loaded[0]?.categoryId ? loaded : ALL_SERVICES
+      );
       try {
-        localStorage.setItem(STORAGE_PREFIX + 'services', JSON.stringify(ALL_SERVICES));
+        localStorage.setItem(STORAGE_PREFIX + 'services', JSON.stringify(normalized));
       } catch (e) {}
-      return ALL_SERVICES;
+      return normalized;
     }
-    return Array.isArray(loaded)
-      ? loaded.map((s) => {
-          const base = ALL_SERVICES.find((a) => a.id === s.id);
-          return base ? { ...base, ...s, vehicleImage: s.vehicleImage || base.vehicleImage } : s;
-        })
-      : ALL_SERVICES;
+    return mergeCatalogServices(loaded);
   });
   const [bookings, setBookings] = useState(() => loadStorage('bookings', INITIAL_BOOKINGS));
   const [staff, setStaff] = useState(() => {
@@ -602,14 +616,7 @@ export function ServiceProvider({ children }) {
     // Live Snapshot: Services Catalog
     const unsubServices = subscribeToCollection('services', (liveServices) => {
       if (Array.isArray(liveServices) && liveServices.length > 0) {
-        setServices(
-          liveServices.map((s) => {
-            const base = ALL_SERVICES.find((a) => a.id === s.id);
-            return base
-              ? { ...base, ...s, vehicleImage: s.vehicleImage || base.vehicleImage }
-              : s;
-          })
-        );
+        setServices(mergeCatalogServices(liveServices));
       }
     });
 

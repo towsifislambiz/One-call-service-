@@ -42,7 +42,7 @@ export default function ServicesPage() {
     : [];
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24">
+    <div className="min-h-screen bg-slate-50 pb-32 sm:pb-24">
       {/* Blue & White Clean Header */}
       <div className="bg-gradient-to-br from-[#062E5D] via-[#0B4F9E] to-sky-800 text-white px-4 sm:px-6 py-6 sm:py-8">
         <div className="max-w-5xl mx-auto space-y-4">

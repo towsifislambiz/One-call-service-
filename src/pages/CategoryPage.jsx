@@ -40,6 +40,7 @@ import {
   Smartphone,
   UtensilsCrossed,
   Store,
+  Ship,
 } from 'lucide-react';
 
 // Dedicated Sub-Category and Vehicle Data for All 11 Categories
@@ -249,7 +250,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Fish & Meat',
       tagline: 'তাজা মাছ, মুরগি ও খাসি',
       color: 'from-rose-500 to-pink-600',
-      serviceId: 'groc-fish-meat',
+      serviceId: 'groc-fresh-bazaar',
     },
     {
       id: 'staples',
@@ -257,7 +258,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Daily Staples',
       tagline: 'চাল, ডাল, তেল ও মসলা',
       color: 'from-amber-500 to-orange-600',
-      serviceId: 'groc-daily-essentials',
+      serviceId: 'groc-supermarket',
     },
     {
       id: 'supermarket',
@@ -265,7 +266,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Superstore',
       tagline: 'ব্র্যান্ডেড সামগ্রী ও স্ন্যাক্স',
       color: 'from-teal-500 to-cyan-600',
-      serviceId: 'groc-superstore-bazaar',
+      serviceId: 'groc-supermarket',
     },
   ],
   'food-delivery': [
@@ -275,7 +276,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Restaurant Food',
       tagline: 'বিরিয়ানি, গ্রিল ও বার্গার',
       color: 'from-amber-500 to-red-600',
-      serviceId: 'food-restaurant-order',
+      serviceId: 'food-restaurant-pick',
     },
     {
       id: 'homemade',
@@ -283,7 +284,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Homemade Lunch',
       tagline: 'ঘরের তৈরি স্বাস্থ্যকর মিল',
       color: 'from-emerald-500 to-teal-600',
-      serviceId: 'food-homemade-lunch',
+      serviceId: 'food-homemade-tiffin',
     },
     {
       id: 'bakery',
@@ -299,7 +300,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Street Snacks',
       tagline: 'চা, চমুচা, সিঙ্গাড়া ও ফুচকা',
       color: 'from-orange-500 to-amber-600',
-      serviceId: 'food-street-snacks',
+      serviceId: 'food-restaurant-pick',
     },
   ],
   'emergency-delivery': [
@@ -317,7 +318,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'First Aid Kit',
       tagline: 'ব্যান্ডেজ, স্যাভলন ও অয়েন্টমেন্ট',
       color: 'from-emerald-500 to-teal-600',
-      serviceId: 'emerg-first-aid-kit',
+      serviceId: 'emerg-first-aid',
     },
     {
       id: 'baby',
@@ -325,7 +326,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Baby Care Express',
       tagline: 'ডায়াপার, ল্যাকটোজেন ও ওয়াইপস',
       color: 'from-pink-500 to-purple-600',
-      serviceId: 'emerg-baby-care-express',
+      serviceId: 'emerg-baby-care',
     },
     {
       id: 'devices',
@@ -333,7 +334,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Medical Devices',
       tagline: 'অক্সিজেন, বিপি ও থার্মোমিটার',
       color: 'from-blue-500 to-indigo-600',
-      serviceId: 'emerg-oxygen-medical-device',
+      serviceId: 'emerg-first-aid',
     },
   ],
   'parcel-courier': [
@@ -351,7 +352,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Document Drop',
       tagline: 'অফিসিয়াল পেপার ও ফাইল',
       color: 'from-blue-500 to-sky-600',
-      serviceId: 'parcel-urgent-document',
+      serviceId: 'parcel-point-to-point',
     },
     {
       id: 'gift',
@@ -359,7 +360,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Gift Delivery',
       tagline: 'ফুল, কেক ও উপহার',
       color: 'from-pink-500 to-rose-600',
-      serviceId: 'parcel-gift-drop',
+      serviceId: 'parcel-gift-surprise',
     },
     {
       id: 'bulk',
@@ -411,7 +412,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Hospital Escort',
       tagline: 'বয়স্কদের ডাক্তার দেখানো সহায়তা',
       color: 'from-sky-500 to-blue-600',
-      serviceId: 'assist-elderly-hospital',
+      serviceId: 'assist-elderly-care',
     },
     {
       id: 'queue-support',
@@ -419,7 +420,7 @@ const CATEGORY_SUBCATEGORIES = {
       nameEn: 'Queue Support',
       tagline: 'ব্যাংক ও সরকারি অফিস লাইন',
       color: 'from-purple-500 to-indigo-600',
-      serviceId: 'assist-queue-paper',
+      serviceId: 'assist-queue-bank',
     },
   ],
   'moving-services': [
@@ -450,10 +451,20 @@ const CATEGORY_SUBCATEGORIES = {
   ],
   'travel-tourism': [
     {
+      id: 'saint-martin',
+      nameBn: 'সেন্ট মার্টিন ট্যুর ও শিপ',
+      nameEn: 'Saint Martin Tour & Ship',
+      tagline: 'সেন্ট মার্টিন ক্রুজ শিপ টিকেট ও রিসোর্ট প্যাকেজ',
+      taglineEn: 'Saint Martin cruise ship tickets & island resort packages',
+      color: 'from-cyan-500 to-blue-700',
+      serviceId: 'travel-saint-martin',
+    },
+    {
       id: 'hotel-booking',
       nameBn: 'হোটেল ও রিসোর্ট বুকিং',
       nameEn: 'Hotels & Resorts',
-      tagline: 'কক্সবাজার বিচ ভিউ হোটেল',
+      tagline: 'কক্সবাজার ও সেন্ট মার্টিন হোটেল বুকিং',
+      taglineEn: "Cox's Bazar & Saint Martin verified beach resorts",
       color: 'from-sky-500 to-blue-600',
       serviceId: 'travel-hotel-booking',
     },
@@ -462,16 +473,18 @@ const CATEGORY_SUBCATEGORIES = {
       nameBn: 'দূরপাল্লার বাস টিকেট',
       nameEn: 'Bus Tickets',
       tagline: 'ঢাকা-কক্সবাজার এসি/স্লিপার বাস',
+      taglineEn: "Dhaka-Cox's Bazar AC/Sleeper bus tickets",
       color: 'from-emerald-500 to-teal-600',
-      serviceId: 'travel-bus-ticket',
+      serviceId: 'travel-bus-tickets',
     },
     {
       id: 'air-ticket',
       nameBn: 'অভ্যন্তরীণ এয়ার টিকেট',
       nameEn: 'Air Tickets',
       tagline: 'কক্সবাজার-ঢাকা বিমান টিকেট',
+      taglineEn: "Cox's Bazar-Dhaka domestic & international flights",
       color: 'from-indigo-500 to-blue-700',
-      serviceId: 'travel-air-ticket',
+      serviceId: 'travel-air-tickets',
     },
   ],
 };
@@ -623,6 +636,8 @@ function renderSubcategoryIcon(iconType, className = 'w-7 h-7 text-white') {
     case 'bulk':
     case 'pickup-van':
       return <Truck className={className} />;
+    case 'saint-martin':
+      return <Ship className={className} />;
     case 'office-shift':
     case 'hotel-booking':
       return <Building className={className} />;
@@ -716,7 +731,7 @@ export default function CategoryPage() {
   const isRepairCat = currentCategory.id === 'home-repair' || currentCategory.id === 'vehicle-repair';
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 pb-24">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 pb-32 sm:pb-24">
       {/* Compact Category Header (Premium Blue & White Theme) */}
       <div className="bg-gradient-to-br from-[#062E5D] via-[#093A73] to-[#0B4F9E] text-white border-b-4 border-sky-400/70">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-3.5">
@@ -747,7 +762,7 @@ export default function CategoryPage() {
                   <h1 className="text-lg sm:text-2xl font-black leading-snug">{getCategoryName(currentCategory)}</h1>
                   {currentCategory.badge && (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-white border border-white/20 shrink-0">
-                      {currentCategory.badge}
+                      {getBadgeLabel(currentCategory.badge)}
                     </span>
                   )}
                 </div>
@@ -771,7 +786,7 @@ export default function CategoryPage() {
                 className="px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>{t('nav.customRequest', 'কাস্টম রিকুয়েস্ট')}</span>
+                <span>{lang === 'en' ? 'Custom Request' : 'কাস্টম রিকুয়েস্ট'}</span>
               </button>
             </div>
           </div>
@@ -820,6 +835,8 @@ export default function CategoryPage() {
               <span className="text-[11px] font-bold text-[#0B4F9E] bg-sky-50 px-3 py-1 rounded-full border border-sky-100">
                 {lang === 'bn'
                   ? `${filteredServices.length}টি প্যাকেজ পাওয়া গেছে`
+                  : filteredServices.length === 1
+                  ? '1 package found'
                   : `${filteredServices.length} packages found`}
               </span>
             </div>
@@ -846,7 +863,7 @@ export default function CategoryPage() {
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  {activeSubObj.specs || activeSubObj.tagline}
+                  {activeSubObj.specs || (lang === 'en' ? activeSubObj.taglineEn || activeSubObj.tagline : activeSubObj.tagline)}
                 </p>
               </div>
             </div>
