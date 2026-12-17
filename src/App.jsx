@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
 import { ServiceProvider, useService } from './context/ServiceContext';
 import Navbar from './components/Navbar';
@@ -132,6 +132,11 @@ function AppContent() {
             <Route path="/staff" element={<StaffDashboard />} />
             <Route path="/app-update" element={<AppUpdatePage />} />
             <Route path="/ocs-hq-portal-2026" element={<AdminDashboard />} />
+            <Route path="/store" element={<Navigate to="/" replace />} />
+            <Route path="/store/*" element={<Navigate to="/" replace />} />
+            <Route path="/shop" element={<Navigate to="/" replace />} />
+            <Route path="/shop/*" element={<Navigate to="/" replace />} />
+            <Route path="/coming-soon" element={<Navigate to="/" replace />} />
             <Route path="/admin" element={<NotFoundPage />} />
             <Route path="/admin/*" element={<NotFoundPage />} />
             <Route path="*" element={<NotFoundPage />} />

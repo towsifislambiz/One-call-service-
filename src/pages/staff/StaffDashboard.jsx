@@ -1316,11 +1316,26 @@ export default function StaffDashboard() {
                           <span className="text-[11px] text-slate-500 block">
                             {cj.date} • {cj.customerName} • {isCodJob ? 'ক্যাশ (COD)' : 'অনলাইন পেমেন্ট'}
                           </span>
-                          {isCodJob && (
-                            <span className={`inline-block mt-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${isCashDone ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-amber-100 text-amber-800 border-amber-200'}`}>
-                              {isCashDone ? `🔒 অ্যাডমিন ৳${adminOwedAmt} জমা সম্পন্ন ✓` : `⏳ অ্যাডমিন প্রাপ্য ৳${adminOwedAmt} বাকি (Due)`}
-                            </span>
-                          )}
+                          {isCodJob && (() => {
+                            const methodTag =
+                              cj.cashCollectMethod === 'bkash'
+                                ? 'বিকাশ'
+                                : cj.cashCollectMethod === 'nagad'
+                                ? 'নগদ'
+                                : 'ক্যাশ';
+                            return (
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                <span className={`inline-block text-[10px] font-black px-2 py-0.5 rounded-full border ${isCashDone ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-amber-100 text-amber-800 border-amber-200'}`}>
+                                  {isCashDone ? `🔒 অ্যাডমিন ৳${adminOwedAmt} জমা সম্পন্ন (${methodTag}) ✓` : `⏳ অ্যাডমিন প্রাপ্য ৳${adminOwedAmt} বাকি (Due)`}
+                                </span>
+                                {isCashDone && cj.cashCollectNote && (
+                                  <span className="text-[10px] text-slate-500 font-semibold">
+                                    • {cj.cashCollectNote}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                         <div className="text-right shrink-0">
                           <strong className="text-sm font-black text-emerald-600 block">

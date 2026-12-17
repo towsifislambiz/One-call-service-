@@ -4,7 +4,6 @@ import { useService } from '../context/ServiceContext';
 import NotificationBell from './NotificationBell';
 import {
   Phone,
-  PhoneCall,
   MapPin,
   Search,
   Sparkles,
@@ -272,23 +271,8 @@ export default function Navbar() {
               )}
             </Link>
 
-            {/* Call CTA & Menu on Same Line */}
-            <a
-              href={`tel:${brandInfo.hotline}`}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#0B4F9E] hover:bg-[#062E5D] text-white font-bold text-xs shadow-xs transition-all active:scale-95 shrink-0"
-            >
-              <PhoneCall className="w-3.5 h-3.5" />
-              <span>{lang === 'bn' ? 'কল করুন' : 'Call Now'}</span>
-            </a>
-
-            <div className="flex lg:hidden items-center gap-1 shrink-0">
-              <a
-                href={`tel:${brandInfo.hotline}`}
-                className="sm:hidden w-8 h-8 rounded-full bg-[#0B4F9E] text-white flex items-center justify-center shadow-xs active:scale-95 shrink-0"
-                aria-label="Call Hotline"
-              >
-                <PhoneCall className="w-3.5 h-3.5" />
-              </a>
+            {/* Mobile Drawer Toggle */}
+            <div className="flex lg:hidden items-center shrink-0">
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="w-8 h-8 sm:w-9 sm:h-9 rounded-full text-slate-800 bg-slate-100 hover:bg-slate-200 active:scale-95 transition-colors border border-slate-200 flex items-center justify-center"

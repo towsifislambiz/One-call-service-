@@ -1951,8 +1951,22 @@ export function ServiceProvider({ children }) {
     return { ok: true };
   };
 
+  const normalizeCashSettlement = (settlement) => {
+    const methodRaw = typeof settlement === 'string' ? settlement : settlement?.method;
+    const cashCollectMethod = ['cash', 'bkash', 'nagad'].includes(methodRaw) ? methodRaw : 'cash';
+    const cashCollectNote =
+      typeof settlement === 'object' && settlement?.note ? String(settlement.note).trim() : '';
+    const methodLabel =
+      cashCollectMethod === 'bkash'
+        ? 'বিকাশ (bKash)'
+        : cashCollectMethod === 'nagad'
+        ? 'নগদ (Nagad)'
+        : 'ক্যাশ (Cash)';
+    return { cashCollectMethod, cashCollectNote, methodLabel };
+  };
+
   // Admin Cash Collect for Completed COD Bookings (Irreversible once Locked)
-  const collectStaffCash = (bookingId) => {
+  const collectStaffCash = (bookingId, settlement = {}) => {
     const targetBooking = bookings.find((b) => b.id === bookingId);
     if (!targetBooking) return false;
     if (targetBooking.cashCollected || targetBooking.cashCollectLocked) {
@@ -1971,11 +1985,14 @@ export function ServiceProvider({ children }) {
     const split = computeBookingSplit(targetBooking);
     const adminCollectAmount = split.adminAmount + split.vatAmount;
     const nowIso = new Date().toISOString();
+    const { cashCollectMethod, cashCollectNote, methodLabel } = normalizeCashSettlement(settlement);
     const patch = {
       cashCollected: true,
       cashCollectLocked: true,
       cashCollectedAmount: adminCollectAmount,
       cashCollectedAt: nowIso,
+      cashCollectMethod,
+      ...(cashCollectNote ? { cashCollectNote } : {}),
       paymentStatus: 'paid',
     };
 
@@ -1988,18 +2005,18 @@ export function ServiceProvider({ children }) {
         targetPhone: targetBooking.assignedStaffDetails.phone,
         bookingId,
         route: '/staff',
-        title: `💵 ক্যাশ কালেকশন সম্পন্ন (#${bookingId})`,
-        message: `অর্ডার #${bookingId}-এর অ্যাডমিন অংশ ৳${adminCollectAmount} বুঝে নেওয়া হয়েছে ও লক করা হয়েছে।`,
+        title: `💵 কালেকশন সম্পন্ন (${methodLabel} • #${bookingId})`,
+        message: `অর্ডার #${bookingId}-এর অ্যাডমিন অংশ ৳${adminCollectAmount} (${methodLabel}${cashCollectNote ? ` • নোট: ${cashCollectNote}` : ''}) বুঝে নেওয়া হয়েছে ও লক করা হয়েছে।`,
         type: 'staff_alert',
       });
     }
 
-    addToast(`🔒 অর্ডার #${bookingId}-এর ৳${adminCollectAmount} Cash Collect সম্পন্ন ও লকড হয়েছে!`, 'success');
+    addToast(`🔒 অর্ডার #${bookingId}-এর ৳${adminCollectAmount} [${methodLabel}] কালেক্ট সম্পন্ন ও লকড হয়েছে!`, 'success');
     return true;
   };
 
   // Batch Cash Collect for a specific Staff member's eligible Completed COD orders
-  const collectAllStaffCash = (staffId) => {
+  const collectAllStaffCash = (staffId, settlement = {}) => {
     if (!staffId) return 0;
     const eligible = bookings.filter(
       (b) =>
@@ -2015,6 +2032,7 @@ export function ServiceProvider({ children }) {
     }
 
     const nowIso = new Date().toISOString();
+    const { cashCollectMethod, cashCollectNote, methodLabel } = normalizeCashSettlement(settlement);
     const eligibleIds = new Set(eligible.map((b) => b.id));
     let totalCollectedNow = 0;
 
@@ -2029,6 +2047,8 @@ export function ServiceProvider({ children }) {
           cashCollectLocked: true,
           cashCollectedAmount: amt,
           cashCollectedAt: nowIso,
+          cashCollectMethod,
+          ...(cashCollectNote ? { cashCollectNote } : {}),
           paymentStatus: 'paid',
         };
       })
@@ -2043,6 +2063,8 @@ export function ServiceProvider({ children }) {
         cashCollectLocked: true,
         cashCollectedAmount: amt,
         cashCollectedAt: nowIso,
+        cashCollectMethod,
+        ...(cashCollectNote ? { cashCollectNote } : {}),
         paymentStatus: 'paid',
       });
     });
@@ -2053,14 +2075,14 @@ export function ServiceProvider({ children }) {
         targetRole: 'staff',
         targetPhone: staffMember.phone,
         route: '/staff',
-        title: `💵 সব বাকি ক্যাশ জমা সম্পন্ন (${eligible.length}টি কাজ)`,
-        message: `অ্যাডমিন আপনার কাছ থেকে ${eligible.length}টি কাজের মোট ৳${totalCollectedNow} ক্যাশ বুঝে নিয়েছেন ও লক করেছেন।`,
+        title: `💵 সব বাকি জমা সম্পন্ন (${methodLabel} • ${eligible.length}টি কাজ)`,
+        message: `অ্যাডমিন আপনার কাছ থেকে ${eligible.length}টি কাজের মোট ৳${totalCollectedNow} (${methodLabel}${cashCollectNote ? ` • নোট: ${cashCollectNote}` : ''}) বুঝে নিয়েছেন ও লক করেছেন।`,
         type: 'staff_alert',
       });
     }
 
     addToast(
-      `🔒 ${staffMember?.name || 'স্টাফ'}-এর ${eligible.length}টি কাজের মোট ৳${totalCollectedNow} Cash Collect সম্পন্ন ও লকড হয়েছে!`,
+      `🔒 ${staffMember?.name || 'স্টাফ'}-এর ${eligible.length}টি কাজের মোট ৳${totalCollectedNow} [${methodLabel}] কালেক্ট সম্পন্ন ও লকড হয়েছে!`,
       'success'
     );
     return totalCollectedNow;

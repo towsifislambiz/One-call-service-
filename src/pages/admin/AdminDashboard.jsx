@@ -317,6 +317,36 @@ export default function AdminDashboard() {
   const [selectedCashStaffId, setSelectedCashStaffId] = useState('all');
   const [cashCollectStatusFilter, setCashCollectStatusFilter] = useState('all'); // all | due | collected
   const [cashCollectConfirmModal, setCashCollectConfirmModal] = useState(null);
+  const [cashCollectMethodDraft, setCashCollectMethodDraft] = useState('cash'); // cash | bkash | nagad
+  const [cashCollectNoteDraft, setCashCollectNoteDraft] = useState('');
+
+  const getCashMethodMeta = (method) => {
+    if (method === 'bkash') {
+      return {
+        label: 'বিকাশ (bKash)',
+        shortLabel: '📱 বিকাশ',
+        badgeClass: 'bg-pink-100 text-pink-800 border-pink-300',
+      };
+    }
+    if (method === 'nagad') {
+      return {
+        label: 'নগদ (Nagad)',
+        shortLabel: '📲 নগদ',
+        badgeClass: 'bg-orange-100 text-orange-800 border-orange-300',
+      };
+    }
+    return {
+      label: 'ক্যাশ (Cash)',
+      shortLabel: '💵 ক্যাশ',
+      badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    };
+  };
+
+  const openCashCollectModal = (payload) => {
+    setCashCollectMethodDraft('cash');
+    setCashCollectNoteDraft('');
+    setCashCollectConfirmModal(payload);
+  };
   const [commissionDraft, setCommissionDraft] = useState(() => ({
     ...DEFAULT_COMMISSION_RULES,
     ...(commissionRules || {}),
@@ -3398,11 +3428,16 @@ export default function AdminDashboard() {
                                     <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-violet-100 text-violet-800 border border-violet-200 inline-block">
                                       রিফান্ডেড
                                     </span>
-                                  ) : (b.cashCollected || b.cashCollectLocked) ? (
-                                    <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 inline-block">
-                                      🔒 ক্যাশ সংগৃহীত
-                                    </span>
-                                  ) : (b.paymentStatus === 'paid' && (b.status === 'completed' || b.isStatusLocked)) ? (
+                                  ) : (b.cashCollected || b.cashCollectLocked) ? (() => {
+                                    const methodMeta = getCashMethodMeta(b.cashCollectMethod);
+                                    return (
+                                      <div className="inline-flex flex-col items-center gap-0.5">
+                                        <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 inline-block">
+                                          🔒 ক্যাশ সংগৃহীত • {methodMeta.shortLabel}
+                                        </span>
+                                      </div>
+                                    );
+                                  })() : (b.paymentStatus === 'paid' && (b.status === 'completed' || b.isStatusLocked)) ? (
                                     <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 inline-block">
                                       🔒 পরিশোধিত ✓
                                     </span>
@@ -3650,7 +3685,9 @@ export default function AdminDashboard() {
                                                       </span>
                                                       {isCod && mo.status === 'completed' && (
                                                         <span className={`block text-[10px] font-black ${mo.cashCollected || mo.cashCollectLocked ? 'text-emerald-700' : 'text-amber-700'}`}>
-                                                          {mo.cashCollected || mo.cashCollectLocked ? '🔒 Cash Collected' : '⏳ Cash Due'}
+                                                          {mo.cashCollected || mo.cashCollectLocked
+                                                            ? `🔒 Cash Collected (${getCashMethodMeta(mo.cashCollectMethod).shortLabel})`
+                                                            : '⏳ Cash Due'}
                                                         </span>
                                                       )}
                                                     </div>
@@ -3885,7 +3922,7 @@ export default function AdminDashboard() {
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      setCashCollectConfirmModal({
+                                      openCashCollectModal({
                                         type: 'batch',
                                         staffMember: sc.member,
                                         amount: sc.dueAmount,
@@ -3992,18 +4029,29 @@ export default function AdminDashboard() {
                                       )}
                                     </td>
                                     <td className="py-3 px-3 text-center">
-                                      {isDoneLocked ? (
-                                        <div className="inline-flex flex-col items-center">
-                                          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-black whitespace-nowrap">
-                                            🔒 Cash Collect সম্পন্ন
-                                          </span>
-                                          {b.cashCollectedAt && (
-                                            <span className="text-[9px] text-slate-400 mt-0.5">
-                                              {new Date(b.cashCollectedAt).toLocaleDateString('bn-BD')}
+                                      {isDoneLocked ? (() => {
+                                        const methodMeta = getCashMethodMeta(b.cashCollectMethod);
+                                        return (
+                                          <div className="inline-flex flex-col items-center gap-1">
+                                            <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-black whitespace-nowrap">
+                                              🔒 Cash Collect সম্পন্ন
                                             </span>
-                                          )}
-                                        </div>
-                                      ) : canCollectNow ? (
+                                            <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black whitespace-nowrap ${methodMeta.badgeClass}`}>
+                                              {methodMeta.shortLabel}
+                                            </span>
+                                            {b.cashCollectNote && (
+                                              <span className="text-[9px] text-slate-600 font-semibold max-w-[140px] truncate" title={b.cashCollectNote}>
+                                                নোট: {b.cashCollectNote}
+                                              </span>
+                                            )}
+                                            {b.cashCollectedAt && (
+                                              <span className="text-[9px] text-slate-400">
+                                                {new Date(b.cashCollectedAt).toLocaleDateString('bn-BD')}
+                                              </span>
+                                            )}
+                                          </div>
+                                        );
+                                      })() : canCollectNow ? (
                                         <div className="inline-flex flex-col sm:flex-row items-center gap-1.5">
                                           <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black">
                                             ⏳ Due ৳{adminPayable}
@@ -4011,7 +4059,7 @@ export default function AdminDashboard() {
                                           <button
                                             type="button"
                                             onClick={() =>
-                                              setCashCollectConfirmModal({
+                                              openCashCollectModal({
                                                 type: 'single',
                                                 booking: b,
                                                 staffMember: staffObj,
@@ -6218,6 +6266,56 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
+              {/* Settlement Medium Selector: Cash vs bKash vs Nagad */}
+              <div className="space-y-2">
+                <label className="block text-xs font-black text-slate-800">
+                  স্টাফ কোন মাধ্যমে টাকা জমা দিয়েছেন? *
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'cash', label: '💵 ক্যাশ', sub: 'হাতে হাতে' },
+                    { id: 'bkash', label: '📱 বিকাশ', sub: 'bKash' },
+                    { id: 'nagad', label: '📲 নগদ', sub: 'Nagad' },
+                  ].map((opt) => {
+                    const active = cashCollectMethodDraft === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setCashCollectMethodDraft(opt.id)}
+                        className={`p-2.5 rounded-xl border text-center transition-all ${
+                          active
+                            ? opt.id === 'bkash'
+                              ? 'bg-pink-600 text-white border-pink-600 shadow-sm'
+                              : opt.id === 'nagad'
+                              ? 'bg-orange-600 text-white border-orange-600 shadow-sm'
+                              : 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span className="block text-xs font-black">{opt.label}</span>
+                        <span className={`block text-[10px] font-semibold ${active ? 'text-white/90' : 'text-slate-400'}`}>
+                          {opt.sub}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  type="text"
+                  value={cashCollectNoteDraft}
+                  onChange={(e) => setCashCollectNoteDraft(e.target.value)}
+                  placeholder={
+                    cashCollectMethodDraft === 'bkash'
+                      ? 'ঐচ্ছিক: বিকাশ TrxID বা নম্বর লিখুন'
+                      : cashCollectMethodDraft === 'nagad'
+                      ? 'ঐচ্ছিক: নগদ TrxID বা নম্বর লিখুন'
+                      : 'ঐচ্ছিক নোট (যেমন: অফিসে ক্যাশ জমা)'
+                  }
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white"
+                />
+              </div>
+
               <p className="text-[11px] text-amber-800 bg-amber-50 p-3 rounded-xl border border-amber-200 leading-relaxed">
                 ⚠️ <strong>সতর্কতা:</strong> একবার <strong>Cash Collect সম্পন্ন</strong> করলে এই হিসাব স্থায়ীভাবে <strong>🔒 লক</strong> হয়ে যাবে এবং পরে আর পরিবর্তন করা যাবে না।
               </p>
@@ -6233,12 +6331,18 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   onClick={() => {
+                    const settlementPayload = {
+                      method: cashCollectMethodDraft,
+                      note: cashCollectNoteDraft.trim(),
+                    };
                     if (cashCollectConfirmModal.type === 'single' && cashCollectConfirmModal.booking?.id) {
-                      collectStaffCash(cashCollectConfirmModal.booking.id);
+                      collectStaffCash(cashCollectConfirmModal.booking.id, settlementPayload);
                     } else if (cashCollectConfirmModal.type === 'batch' && cashCollectConfirmModal.staffMember?.id) {
-                      collectAllStaffCash(cashCollectConfirmModal.staffMember.id);
+                      collectAllStaffCash(cashCollectConfirmModal.staffMember.id, settlementPayload);
                     }
                     setCashCollectConfirmModal(null);
+                    setCashCollectNoteDraft('');
+                    setCashCollectMethodDraft('cash');
                   }}
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow"
                 >
