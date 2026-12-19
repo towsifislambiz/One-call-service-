@@ -535,10 +535,15 @@ export function ServiceProvider({ children }) {
   const isInitialNotifSnapRef = useRef(true);
   const notifBootMsRef = useRef(Date.now());
   const isAdminSessionActiveRef = useRef(isAdminSessionActive);
+  const customerUserRef = useRef(customerUser);
 
   useEffect(() => {
     isAdminSessionActiveRef.current = isAdminSessionActive;
   }, [isAdminSessionActive]);
+
+  useEffect(() => {
+    customerUserRef.current = customerUser;
+  }, [customerUser]);
 
   // Sync device role for real-time notifications: keep 'admin' active until explicit Admin Log Out
   useEffect(() => {
@@ -736,6 +741,13 @@ export function ServiceProvider({ children }) {
           const createdMs = n.createdAt ? Date.parse(n.createdAt) : 0;
           // On the very first Firestore snapshot at startup, ignore stale pre-existing docs
           if (isInitialSnap && (!createdMs || createdMs < notifBootMsRef.current - 15000)) {
+            return;
+          }
+
+          const hasActiveSession = Boolean(
+            isAdminSessionActiveRef.current || customerUserRef.current
+          );
+          if (!hasActiveSession) {
             return;
           }
 
@@ -1317,6 +1329,10 @@ export function ServiceProvider({ children }) {
     setCustomerUser(null);
     try {
       localStorage.removeItem(STORAGE_PREFIX + 'customer_user');
+      if (!isAdminSessionActive) {
+        localStorage.removeItem('onecall_bd_device_role');
+        localStorage.removeItem('onecall_bd_device_phone');
+      }
     } catch (err) {}
     addToast(lang === 'bn' ? 'আপনার অ্যাকাউন্ট থেকে লগআউট সম্পন্ন হয়েছে।' : 'You have been logged out.', 'info');
   };
@@ -2401,6 +2417,95 @@ export function ServiceProvider({ children }) {
     addToast('স্টাফ এভেইলেবিলিটি আপডেট হয়েছে।', 'info');
   };
 
+  // Permanently Remove / Cancel an Inactive or Discontinued Staff Member
+  const deleteStaffMember = async (staffId, reason = '') => {
+    const targetStaff = staff.find((s) => s.id === staffId);
+    if (!targetStaff) return { ok: false };
+
+    const normPhone = normalizePhoneKey(targetStaff.phone);
+    const nowIso = new Date().toISOString();
+    const cleanReason =
+      String(reason || '').trim() || 'অ্যাডমিন কর্তৃক স্টাফ তালিকা থেকে বাতিল ও অপসারণ করা হয়েছে';
+
+    // Revert any active non-completed jobs back to pending so customers aren't stranded; keep completed history intact
+    const activeAssigned = bookings.filter(
+      (b) =>
+        b.assignedStaffId === staffId &&
+        (b.status === 'assigned' || b.status === 'in_progress')
+    );
+    if (activeAssigned.length > 0) {
+      const activeIds = new Set(activeAssigned.map((b) => b.id));
+      const revertPatch = {
+        status: 'pending',
+        isStatusLocked: false,
+        assignedStaffId: null,
+        assignedStaffDetails: null,
+        staffApprovalStatus: null,
+        etaMinutes: null,
+        etaLabel: null,
+      };
+      setBookings((prev) =>
+        prev.map((b) => (activeIds.has(b.id) ? { ...b, ...revertPatch } : b))
+      );
+      activeAssigned.forEach((b) => {
+        syncDocument('bookings', b.id, revertPatch);
+      });
+    }
+
+    // Remove from staff roster state + Firestore
+    setStaff((prev) => prev.filter((s) => s.id !== staffId));
+    await removeDocument('staff', staffId);
+
+    // Revoke matching approved/pending staff application so they cannot auto-login again
+    const matchingApps = staffApplications.filter(
+      (a) => a.id === staffId || (normPhone && normalizePhoneKey(a.phone) === normPhone)
+    );
+    if (matchingApps.length > 0) {
+      const matchAppIds = new Set(matchingApps.map((a) => a.id));
+      setStaffApplications((prev) =>
+        prev.map((a) =>
+          matchAppIds.has(a.id)
+            ? { ...a, status: 'rejected', rejectReason: cleanReason, removedAt: nowIso }
+            : a
+        )
+      );
+      matchingApps.forEach((a) => {
+        syncDocument('staff_applications', a.id, {
+          status: 'rejected',
+          rejectReason: cleanReason,
+          removedAt: nowIso,
+        });
+      });
+    }
+
+    // Log out current tab cleanly if this browser is holding the removed staff session
+    if (
+      customerUser?.role === 'staff' &&
+      (customerUser?.id === staffId ||
+        (normPhone && normalizePhoneKey(customerUser?.phone) === normPhone))
+    ) {
+      logoutCustomer();
+    }
+
+    if (targetStaff.phone) {
+      sendNotification({
+        targetRole: 'staff',
+        targetPhone: targetStaff.phone,
+        route: '/staff',
+        title: '⚠️ আপনার স্টাফ একাউন্ট বাতিল করা হয়েছে',
+        message: `${targetStaff.name}, আপনার কর্মী একাউন্ট অ্যাডমিন কর্তৃক বাতিল করা হয়েছে। কারণ: ${cleanReason}`,
+        type: 'staff_alert',
+        silent: true,
+      });
+    }
+
+    addToast(
+      `🗑️ স্টাফ "${targetStaff.name}"-কে তালিকা থেকে বাতিল ও ডিলিট করা হয়েছে।`,
+      'success'
+    );
+    return { ok: true, revertedOrders: activeAssigned.length };
+  };
+
   // Staff Applications Management
   const addStaffApplication = async (applicationData) => {
     setStaffApplications((prev) => [applicationData, ...prev]);
@@ -3110,6 +3215,7 @@ export function ServiceProvider({ children }) {
         deleteService,
         addStaffMember,
         toggleStaffStatus,
+        deleteStaffMember,
         updateAreaFee,
         validateCoupon,
         addCoupon,

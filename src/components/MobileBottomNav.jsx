@@ -34,12 +34,12 @@ export default function MobileBottomNav() {
 
   return (
     <>
-      {/* Floating Quick Call Button (accessible across Website + App) */}
+      {/* Floating Quick Call Button (accessible across Website + App, clears bottom nav safe-area) */}
       <a
         href={`tel:${brandInfo.hotline}`}
         aria-label={isEn ? 'Call One Call Service Hotline' : 'সরাসরি কল দিন'}
         title={`${isEn ? 'Call:' : 'কল:'} ${brandInfo.hotline}`}
-        className="fixed bottom-20 right-3.5 md:bottom-6 md:right-6 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-[#062E5D] to-[#0B4F9E] text-white shadow-lg shadow-sky-900/30 border border-white/25 hover:scale-105 active:scale-95 transition-all"
+        className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-3.5 md:bottom-6 md:right-6 z-[45] inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-[#062E5D] to-[#0B4F9E] text-white shadow-lg shadow-sky-900/30 border border-white/25 hover:scale-105 active:scale-95 transition-all"
       >
         <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center shrink-0">
           <PhoneCall className="w-4 h-4 text-emerald-300" />

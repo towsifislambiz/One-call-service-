@@ -17,6 +17,15 @@ import {
 export function useFilteredNotifications(explicitRole = 'auto', explicitPhone = null) {
   const { notifications, customerUser, isAdminSessionActive } = useService();
 
+  const isAuthenticatedSession =
+    explicitRole === 'admin'
+      ? isAdminSessionActive
+      : explicitRole === 'staff'
+      ? Boolean(customerUser?.role === 'staff' || explicitPhone)
+      : explicitRole === 'user'
+      ? Boolean(customerUser)
+      : Boolean(isAdminSessionActive || customerUser);
+
   const effectiveRole =
     explicitRole !== 'auto'
       ? explicitRole
@@ -31,6 +40,9 @@ export function useFilteredNotifications(explicitRole = 'auto', explicitPhone = 
   const readerKey = effectiveRole === 'admin' ? 'admin' : effectivePhone || effectiveRole;
 
   const visibleNotifications = useMemo(() => {
+    // Do not expose broadcast or user notifications to unauthenticated visitors
+    if (!isAuthenticatedSession) return [];
+
     return (notifications || []).filter((n) => {
       if (effectiveRole === 'admin') {
         return n.targetRole === 'admin' || n.targetRole === 'all';
@@ -46,13 +58,15 @@ export function useFilteredNotifications(explicitRole = 'auto', explicitPhone = 
       const matchesPhone = !hasTargetPhone || (effectivePhone && normTarget === effectivePhone);
       return matchesRole && matchesPhone;
     });
-  }, [notifications, effectiveRole, effectivePhone]);
+  }, [notifications, effectiveRole, effectivePhone, isAuthenticatedSession]);
 
   const unreadCount = useMemo(() => {
+    if (!isAuthenticatedSession) return 0;
     return visibleNotifications.filter((n) => !(Array.isArray(n.readBy) && n.readBy.includes(readerKey))).length;
-  }, [visibleNotifications, readerKey]);
+  }, [visibleNotifications, readerKey, isAuthenticatedSession]);
 
   return {
+    isAuthenticatedSession,
     effectiveRole,
     readerKey,
     visibleNotifications,
@@ -70,7 +84,7 @@ export default function NotificationBell({
   const { lang, markNotificationRead, markAllNotificationsRead } = useService();
   const [isOpen, setIsOpen] = useState(false);
   useModalScrollLock(isOpen);
-  const { effectiveRole, readerKey, visibleNotifications, unreadCount } = useFilteredNotifications(role, targetPhone);
+  const { isAuthenticatedSession, effectiveRole, readerKey, visibleNotifications, unreadCount } = useFilteredNotifications(role, targetPhone);
 
   const getTypeIcon = (type) => {
     if (type === 'staff_alert') return <Briefcase className="w-4 h-4 text-amber-600" />;
@@ -175,7 +189,27 @@ export default function NotificationBell({
 
             {/* Notification List */}
             <div className="p-4 overflow-y-auto overscroll-contain touch-pan-y space-y-2.5 flex-1 min-h-0 bg-slate-50/70">
-              {visibleNotifications.length === 0 ? (
+              {!isAuthenticatedSession ? (
+                <div className="py-10 px-4 text-center space-y-3">
+                  <Bell className="w-10 h-10 mx-auto text-slate-300" />
+                  <p className="text-sm font-black text-slate-800">
+                    {lang === 'bn' ? 'অ্যাকাউন্টে লগইন করা নেই' : 'Sign in to view notifications'}
+                  </p>
+                  <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
+                    {lang === 'bn'
+                      ? 'আপনার অর্ডার আপডেট, কুপন অফার ও জরুরি অ্যালার্ট পেতে অনুগ্রহ করে অ্যাকাউন্টে লগইন করুন।'
+                      : 'Please log in to see your order updates, promo offers, and alerts.'}
+                  </p>
+                  <Link
+                    to="/account"
+                    onClick={() => setIsOpen(false)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-darkBlue text-white text-xs font-bold shadow-xs transition-colors"
+                  >
+                    <span>{lang === 'bn' ? 'লগইন / অ্যাকাউন্ট খুলুন' : 'Login / Sign Up'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              ) : visibleNotifications.length === 0 ? (
                 <div className="py-12 text-center space-y-2 text-slate-400">
                   <Bell className="w-10 h-10 mx-auto text-slate-300" />
                   <p className="text-xs font-bold text-slate-600">

@@ -104,6 +104,7 @@ export default function AdminDashboard() {
     deleteService,
     addStaffMember,
     toggleStaffStatus,
+    deleteStaffMember,
     staffApplications,
     approveStaffApplication,
     rejectStaffApplication,
@@ -319,6 +320,8 @@ export default function AdminDashboard() {
   const [cashCollectConfirmModal, setCashCollectConfirmModal] = useState(null);
   const [cashCollectMethodDraft, setCashCollectMethodDraft] = useState('cash'); // cash | bkash | nagad
   const [cashCollectNoteDraft, setCashCollectNoteDraft] = useState('');
+  const [staffDeleteModal, setStaffDeleteModal] = useState(null);
+  const [staffDeleteReason, setStaffDeleteReason] = useState('');
 
   const getCashMethodMeta = (method) => {
     if (method === 'bkash') {
@@ -2486,58 +2489,100 @@ export default function AdminDashboard() {
                 {/* SUB-TAB 2: ACTIVE STAFF ROSTER                                 */}
                 {/* ============================================================== */}
                 {staffSubTab === 'roster' && (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {staff.map((s) => {
-                      const isAvail = s.status === 'available';
-                      return (
-                        <div
-                          key={s.id}
-                          className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-3">
-                              <div className="w-11 h-11 rounded-xl bg-brand-blue text-white font-black text-lg flex items-center justify-center shrink-0">
-                                {s.name.charAt(0)}
+                  staff.length === 0 ? (
+                    <div className="text-center py-12 bg-slate-50 rounded-3xl border border-dashed border-slate-300 space-y-2">
+                      <Users className="w-9 h-9 mx-auto text-slate-300" />
+                      <p className="text-xs font-bold text-slate-600">
+                        বর্তমানে সক্রিয় তালিকায় কোনো স্টাফ নেই।
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        নতুন আবেদন অনুমোদন করলে বা নতুন স্টাফ যোগ করলে এখানে দেখাবে।
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {staff.map((s) => {
+                        const isAvail = s.status === 'available';
+                        const activeAssignedCount = bookings.filter(
+                          (b) =>
+                            b.assignedStaffId === s.id &&
+                            (b.status === 'assigned' || b.status === 'in_progress')
+                        ).length;
+                        const completedCount = bookings.filter(
+                          (b) => b.assignedStaffId === s.id && b.status === 'completed'
+                        ).length;
+
+                        return (
+                          <div
+                            key={s.id}
+                            className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3 flex flex-col justify-between"
+                          >
+                            <div className="space-y-3">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-11 h-11 rounded-xl bg-brand-blue text-white font-black text-lg flex items-center justify-center shrink-0">
+                                    {(s.name || 'S').charAt(0)}
+                                  </div>
+                                  <div>
+                                    <h4 className="font-bold text-slate-900 text-sm">{s.name}</h4>
+                                    <p className="text-[11px] text-slate-500">{s.roleBn || s.role || s.trade}</p>
+                                  </div>
+                                </div>
                               </div>
-                              <div>
-                                <h4 className="font-bold text-slate-900 text-sm">{s.name}</h4>
-                                <p className="text-[11px] text-slate-500">{s.roleBn || s.role || s.trade}</p>
+
+                              <div className="text-xs space-y-1 text-slate-600 pt-2 border-t border-slate-200">
+                                <p>
+                                  <strong>ফোন:</strong> {s.phone}
+                                </p>
+                                <p>
+                                  <strong>এরিয়া কভারেজ:</strong> {s.coverageArea || s.assignedArea || 'কক্সবাজার জোন'}
+                                </p>
+                                <p>
+                                  <strong>সম্পন্ন কাজ:</strong> {completedCount || s.tasksCompleted || s.completedJobs || 0} টি
+                                </p>
+                                <p>
+                                  <strong>রেটিং:</strong> ★ {s.rating || '5.0'}
+                                </p>
                               </div>
                             </div>
-                          </div>
 
-                          <div className="text-xs space-y-1 text-slate-600 pt-2 border-t border-slate-200">
-                            <p>
-                              <strong>ফোন:</strong> {s.phone}
-                            </p>
-                            <p>
-                              <strong>এরিয়া কভারেজ:</strong> {s.coverageArea || s.assignedArea || 'কক্সবাজার জোন'}
-                            </p>
-                            <p>
-                              <strong>সম্পন্ন কাজ:</strong> {s.tasksCompleted || s.completedJobs || 0} টি
-                            </p>
-                            <p>
-                              <strong>রেটিং:</strong> ★ {s.rating || '5.0'}
-                            </p>
-                          </div>
+                            <div className="pt-2 space-y-2 border-t border-slate-200">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold text-slate-500">ডিউটি স্ট্যাটাস:</span>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleStaffStatus(s.id)}
+                                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors ${
+                                    isAvail
+                                      ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                      : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                                  }`}
+                                >
+                                  {isAvail ? '● ফ্রি আছেন (Available)' : '● কাজে ব্যস্ত (Busy)'}
+                                </button>
+                              </div>
 
-                          <div className="pt-2 flex items-center justify-between border-t border-slate-200">
-                            <span className="text-[11px] font-bold text-slate-500">ডিউটি স্ট্যাটাস:</span>
-                            <button
-                              onClick={() => toggleStaffStatus(s.id)}
-                              className={`px-3 py-1 rounded-full text-[11px] font-bold ${
-                                isAvail
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-amber-100 text-amber-800'
-                              }`}
-                            >
-                              {isAvail ? '● ফ্রি আছেন (Available)' : '● কাজে ব্যস্ত (Busy)'}
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setStaffDeleteReason('');
+                                  setStaffDeleteModal({
+                                    staff: s,
+                                    activeAssignedCount,
+                                    completedCount: completedCount || s.tasksCompleted || s.completedJobs || 0,
+                                  });
+                                }}
+                                className="w-full py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-black flex items-center justify-center gap-1.5 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>স্টাফ বাতিল / ডিলিট করুন</span>
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  )
                 )}
 
                 {/* MODAL: DOCUMENT PREVIEW MODAL */}
@@ -6347,6 +6392,95 @@ export default function AdminDashboard() {
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow"
                 >
                   ✓ হ্যাঁ, টাকা বুঝে নিয়েছি — লক করুন
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL 8: STAFF DELETE / REMOVE CONFIRMATION                    */}
+        {/* ============================================================== */}
+        {staffDeleteModal?.staff && (
+          <div className="fixed inset-0 z-[59] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+            <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 border border-rose-200 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">
+                    Staff Removal
+                  </span>
+                  <h3 className="font-black text-slate-900 text-base mt-1">
+                    স্টাফ বাতিল / ডিলিট নিশ্চিত করুন
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStaffDeleteModal(null)}
+                  className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="bg-rose-50/70 border border-rose-200 rounded-2xl p-4 space-y-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">স্টাফ নাম:</span>
+                  <strong className="text-slate-900">{staffDeleteModal.staff.name}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">ফোন নম্বর:</span>
+                  <strong className="font-mono text-slate-800">{staffDeleteModal.staff.phone}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">ট্রেড / স্কিল:</span>
+                  <strong className="text-slate-800">
+                    {staffDeleteModal.staff.roleBn || staffDeleteModal.staff.trade || 'সার্ভিস কর্মী'}
+                  </strong>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-rose-200/70">
+                  <span className="text-slate-600">সম্পন্ন কাজ (হিসাব সুরক্ষিত থাকবে):</span>
+                  <strong className="text-emerald-700">{staffDeleteModal.completedCount} টি</strong>
+                </div>
+              </div>
+
+              {staffDeleteModal.activeAssignedCount > 0 && (
+                <p className="text-[11px] text-amber-800 bg-amber-50 p-3 rounded-xl border border-amber-200 leading-relaxed">
+                  ⚠️ এই স্টাফের হাতে বর্তমানে <strong>{staffDeleteModal.activeAssignedCount} টি চলমান কাজ</strong> আছে। ডিলিট করলে ওই কাজগুলো আবার <strong>পেন্ডিং (Pending)</strong> অবস্থায় ফিরে যাবে যাতে অন্য স্টাফকে দেওয়া যায়।
+                </p>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700">
+                  বাতিলের কারণ (ঐচ্ছিক):
+                </label>
+                <input
+                  type="text"
+                  value={staffDeleteReason}
+                  onChange={(e) => setStaffDeleteReason(e.target.value)}
+                  placeholder="যেমন: নিয়মিত কাজ না করায় বা কাজ ছেড়ে দেওয়ায় বাতিল"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-rose-400 focus:bg-white"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setStaffDeleteModal(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                >
+                  থাক (বাতিল)
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await deleteStaffMember(staffDeleteModal.staff.id, staffDeleteReason);
+                    setStaffDeleteModal(null);
+                    setStaffDeleteReason('');
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>হ্যাঁ, স্টাফ ডিলিট করুন</span>
                 </button>
               </div>
             </div>
